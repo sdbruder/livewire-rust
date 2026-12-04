@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Components — livewire·rust</title>
+<meta name="description" content="The authoring model: a Rust struct with typed wire fields, an annotated impl that publishes actions, the lifecycle order, Jinja views, and provider registration.">
+<link rel="canonical" href="https://localdev.it/livewire-rust/components.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Components — livewire·rust">
+<meta property="og:description" content="The authoring model: a Rust struct with typed wire fields, an annotated impl that publishes actions, the lifecycle order, Jinja views, and provider registration.">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%23fb70a9' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#fb70a9"/></svg>livewire<span class="brand-dim">·rust</span></a>
+  <nav class="site">
+    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
+  </nav>
+</div></header>
+<div class="wrap docs-layout">
+  <aside class="toc">
+    <p class="toc-title">Guide</p>
+    <a href="docs.html">Getting started</a>
+    <a href="components.html" aria-current="page">Components</a>
+    <a href="actions.html">Actions &amp; validation</a>
+    <a href="composition.html">Composition</a>
+    <a href="uploads.html">File uploads</a>
+    <a href="streaming.html">Streaming</a>
+    <a href="pages.html">Pages &amp; guards</a>
+    <a href="persistence.html">Models &amp; persistence</a>
+    <a href="internals.html">Protocol internals</a>
+    <a href="reference.html">Reference</a>
+  </aside>
+  <article class="prose">
+    <h1>Components</h1>
+    <p class="lede">A component is a Rust struct whose fields are the state on the wire, plus an impl block that publishes its actions.</p>
+
+    <p>The derive writes the field table. The attribute macro writes the lifecycle forwarding and the action dispatch. Nothing is reflected over at runtime, and the server never builds a type whose name came from the browser.</p>
+
+    <h2>A component in full</h2>
+    <p>This is the demo counter: a typed field, a locked field, a query-string field, a session-backed field, a listener, and four method options.</p>
+<pre><code>use livewire::{LivewireComponent, component};
+use livewire::component::ComponentContext;
+
+#[derive(Default, LivewireComponent)]
+#[livewire(view = "livewire.counter")]
+pub struct Counter {
+    pub count: i32,
+    pub step: i32,
+    #[livewire(validate(required, max_length(10)))]
+    pub label: String,
+    #[livewire(url(as = "q", use = "replace"))]
+    pub search: String,
+    #[livewire(session(key = "counter-selection"))]
+    pub selection: i64,
+    #[livewire(locked)]
+    pub id: String,
+    #[livewire(skip)]
+    pub renders: u32,
+}
+
+#[component(isolate, transition = "fade")]
+impl Counter {
+    pub fn mount(&amp;mut self, count: Option&lt;i32&gt;) {
+        self.count = count.unwrap_or(0);
+        self.step = 1;
+        self.id = laravel::str::random(20);
+    }
+
+    pub fn increment(&amp;mut self) {
+        self.count += self.step.max(1);
+    }
+
+    #[livewire(on = "counter-reset")]
+    pub fn reset_from_event(&amp;mut self) {
+        self.count = 0;
+    }
+
+    #[livewire(computed)]
+    pub fn doubled(&amp;self) -&gt; i32 {
+        self.count * 2
+    }
+
+    #[livewire(json)]
+    pub fn report(&amp;mut self) -&gt; serde_json::Value {
+        serde_json::json!({"count": self.count})
+    }
+
+    #[livewire(renderless)]
+    pub fn quietly(&amp;mut self) {}
+
+    #[livewire(authorize(deny))]
+    pub fn secret(&amp;mut self) -&gt; &amp;'static str {
+        "the answer is 42"
+    }
+}</code></pre>
+
+    <h2>The struct</h2>
+    <p>The type must implement <code>Default</code>, must use named fields, and must not be generic: a later request rebuilds it from a snapshot and then reads the fields the snapshot holds.</p>
+    <p>One attribute selects the template. <code>#[livewire(view = "livewire.counter")]</code> names a <code>.livewire</code> file through the view finder. <code>#[livewire(inline = "&lt;div&gt;...&lt;/div&gt;")]</code> stores the source in the struct. With neither, the view is <code>livewire.{kebab-case type name}</code>, so <code>PostEditor</code> renders <code>livewire.post-editor</code>. Declaring both is a compile error.</p>
+<pre><code>#[derive(Default, LivewireComponent)]
+#[livewire(inline = "&lt;p&gt;count: {{ count }}&lt;/p&gt;")]
+pub struct Badge {
+    pub count: i32,
+}</code></pre>
+
+    <h2>Field forms</h2>
+    <p>Fields cross the wire in declaration order. Every attribute is optional; a field with none is plain JSON state.</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Attribute</th><th>Crosses the wire</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>skip</code></td><td>no</td><td>Never serialized and never accepted from the browser. The field keeps its default from one render to the next in one request.</td></tr>
+        <tr><td><code>locked</code></td><td>yes</td><td>The browser may read it, never change it: an update or a <code>$set</code> answers <code>419</code>. <code>mount</code> does not read a locked field from a prop either.</td></tr>
+        <tr><td><code>modelable</code></td><td>yes</td><td>Recorded in the field table as bindable. Parent-to-child binding (<code>memo.bindings</code>) is not implemented, so nothing reads the flag yet.</td></tr>
+        <tr><td><code>reactive</code></td><td>yes</td><td>A value the parent passed in this request replaces the field before the child renders, and an unchanged child answers <code>{"skip":true}</code>.</td></tr>
+        <tr><td><code>synth(path::to::Synth)</code></td><td>yes</td><td>The field's value goes through that synthesizer, whose <code>KEY</code> the snapshot records. The field declares the adapter's own type.</td></tr>
+        <tr><td><code>model</code></td><td>yes</td><td>Shorthand for the model reference: declare <code>ModelRef&lt;Post&gt;</code>, the snapshot keeps a key, and the row is fetched before the hooks and the render.</td></tr>
+        <tr><td><code>form</code></td><td>yes</td><td>A struct of wire-public fields crosses as one plain JSON object. Dotted updates are consolidated into the object path.</td></tr>
+        <tr><td><code>url(..)</code></td><td>yes</td><td>Reads its first value from the page's query string and describes itself to the client in <code>effects.url</code>.</td></tr>
+        <tr><td><code>session(..)</code></td><td>no</td><td>Renders on the page, persists in the session, and is removed from <code>data</code> before the snapshot is signed.</td></tr>
+        <tr><td><code>validate(..)</code></td><td>yes</td><td>Rules the component runs against itself. See <a href="actions.html">Actions &amp; validation</a>.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Query-string fields</h3>
+    <p><code>url</code> takes <code>as</code>, <code>use</code>, <code>always_show</code>, and <code>except</code>. <code>use</code> accepts only <code>"push"</code> or <code>"replace"</code>; anything else is a compile error.</p>
+<pre><code>#[livewire(url(as = "page", use = "push", always_show = true, except = "keep"))]
+pub page: i64,</code></pre>
+    <p>The mount writes this effect, which the client keeps for the life of the component:</p>
+<pre><code>"url": {
+  "page": { "as": "page", "use": "push", "alwaysShow": true, "except": "keep" }
+}</code></pre>
+    <p>An update has no query string of its own, so the first value is read from the <code>Referer</code> query, which is what upstream reads.</p>
+
+    <h3>Session-backed fields</h3>
+    <p>A field with <code>session</code> is written to the session when the component dehydrates and read back when it hydrates, with the snapshot value taking precedence. <code>session(key = "counter-selection")</code> names the key; without it the key is <code>lw{crc32}</code> of the component and field names, so two components with a field of the same name do not share a value. A <code>{path}</code> in a configured key is filled from the component's current state.</p>
+
+    <h2>The impl block</h2>
+    <p>Only an inherent method that appears in the annotated implementation is reachable from the browser, and only when it is public and is not a lifecycle method. Class options go on the attribute, method options on the method.</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Class option</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td><code>lazy</code>, <code>defer</code></td><td>The first render is a placeholder with <code>wire:init="__lazyLoad"</code>; the update that follows renders the view and sets <code>memo.lazyLoaded</code>.</td></tr>
+        <tr><td><code>isolate</code></td><td>The snapshot records <code>memo.isolate</code>, so the client sends this component's requests alone.</td></tr>
+        <tr><td><code>transition = "fade"</code></td><td>Every render adds <code>effects.transition = {"type": "fade"}</code>.</td></tr>
+        <tr><td><code>layout = "layouts.app"</code>, <code>title = "Posts"</code></td><td>Accepted and recorded, but not read yet: a page component names its layout in its own view with <code>{% extends "layouts.app" %}</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Method option</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td><code>on = "event"</code></td><td>The method listens for that event. The name reaches the browser in <code>effects.listeners</code>.</td></tr>
+        <tr><td><code>renderless</code></td><td>The response carries <code>effects.skipRender = true</code>, so no new markup is sent.</td></tr>
+        <tr><td><code>json</code></td><td>The return value is the response body. The method is listed in <code>memo.json</code> and <code>memo.async</code>.</td></tr>
+        <tr><td><code>async</code></td><td>The client sends this call ahead of the others; the method is listed in <code>memo.async</code>.</td></tr>
+        <tr><td><code>authorize(path::to::policy)</code></td><td>A refused call is <code>403</code>. The policy is <code>async fn(&amp;mut Self) -&gt; Result&lt;bool, String&gt;</code>.</td></tr>
+        <tr><td><code>computed</code></td><td>The method's value is available to the template like a field, memoized for the request. It is not dispatchable. <code>computed(..)</code> with options is refused at compile time.</td></tr>
+      </tbody>
+    </table></div>
+    <p>A method named <code>authorize</code> in the impl is refused: the macro generates the trait's method from the actions' policy paths. A private method is ignored rather than published.</p>
+
+    <h2>Lifecycle</h2>
+    <p>Every method has a default, so a component implements only what it needs. The order is upstream's, and the browser depends on it.</p>
+    <p><strong>First render.</strong> <code>boot</code>, <code>initialize</code>, <code>mount</code>, <code>booted</code>, <code>render</code>, <code>dehydrate</code>, <code>destroy</code>. The <code>BeforeMount</code> hook runs first and the <code>Mount</code> hook last, once the wire attributes are injected.</p>
+    <p><strong>Update.</strong> The snapshot's fields hydrate, then <code>boot</code>, <code>initialize</code>, <code>hydrate</code>. Model references resolve. A reactive field takes the parent's value. <code>BeforeUpdate</code> runs, then each update: <code>updating</code>, the assignment, and after all assignments one <code>updated</code> per distinct root field. The calls run in the order the browser sent them, then model references resolve again, the <code>Update</code> hook runs, <code>returns</code> is written, and the component renders unless an action or a redirect said not to. Finally <code>dehydrate</code> and <code>destroy</code>.</p>
+    <p><code>render</code> returns a <code>ComponentView</code>. Its markup must have exactly one root element: none answers <code>RootTagMissing</code>, several answer <code>MultipleRootElements</code>, both <code>500</code>.</p>
+
+    <h2>Watching every component</h2>
+    <p>A hook is registered once on the registry and sees each step for each component.</p>
+<pre><code>use livewire::hooks::HookEvent;
+
+components.hook(|event| {
+    if let HookEvent::Call { name, id, method } = event {
+        println!("{name} {id} ran {method}");
+    }
+});</code></pre>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Event</th><th>When</th></tr></thead>
+      <tbody>
+        <tr><td><code>BeforeMount { name }</code></td><td>Before <code>mount</code>, with no instance ID yet.</td></tr>
+        <tr><td><code>Mount { name, id }</code></td><td>After the first render and the attribute injection.</td></tr>
+        <tr><td><code>BeforeUpdate { name, id }</code></td><td>Before the fields change.</td></tr>
+        <tr><td><code>Update { name, id }</code></td><td>After the calls, before the response is written.</td></tr>
+        <tr><td><code>BeforeCall { name, id, method }</code></td><td>Before one action runs.</td></tr>
+        <tr><td><code>Call { name, id, method }</code></td><td>After it ran, whether it succeeded or failed.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>The view</h2>
+    <p>A component view is a MiniJinja template with the <code>.livewire</code> extension, at <code>resources/views/livewire/{name}.livewire</code>. The component's fields are its data; <code>{{ name }}</code> prints a field, and <code>{% if %}</code> and <code>{% for %}</code> are ordinary Jinja. The framework's helpers are present: <code>url</code>, <code>route</code>, <code>csrf_token</code>, <code>csrf_field</code>, <code>session</code>, <code>vite</code>, <code>attributes</code>, and the <code>date</code>, <code>for_humans</code>, and <code>js</code> filters.</p>
+<pre><code>&lt;div class="card" wire:key="counter-{{ id }}"&gt;
+    &lt;h2&gt;{{ label }}&lt;/h2&gt;
+    &lt;p&gt;Count: &lt;strong&gt;{{ count }}&lt;/strong&gt; doubled: {{ doubled }}&lt;/p&gt;
+
+    &lt;label&gt;Step
+        &lt;input type="number" wire:model.live="step"&gt;
+    &lt;/label&gt;
+
+    &lt;button type="button" wire:click="increment"&gt;+&lt;/button&gt;
+    &lt;button type="button" wire:click="reset"&gt;Reset&lt;/button&gt;
+&lt;/div&gt;</code></pre>
+    <p>Inside a component view, <code>{{ livewire("child", {"post": 3}, "row-3") }}</code> mounts a child, and <code>&lt;livewire:child&gt;</code> does the same. The nesting rules are on <a href="composition.html">Composition</a>.</p>
+
+    <h2>Registration</h2>
+    <p>The application registers components once, in its provider. The name is what the template and the snapshot use.</p>
+<pre><code>use livewire::{ComponentRegistry, LivewireServiceProvider};
+
+providers.add(LivewireServiceProvider::new(
+    |components: &amp;mut ComponentRegistry| {
+        components
+            .register::&lt;Counter&gt;("counter")
+            .expect("the counter is registered once");
+        components
+            .register::&lt;PostBrowser&gt;("post-browser")
+            .expect("the page component is registered once");
+
+        components.hook(|event| { /* see above */ });
+    },
+));</code></pre>
+    <p><code>register::&lt;C&gt;(name)</code> builds each instance with <code>C::default()</code>; <code>register_with::&lt;C&gt;(name, factory)</code> uses a closure instead. A duplicate name or a name with characters outside letters, digits, dashes, dots, slashes and <code>::</code> stops the provider. <code>register_synth::&lt;S&gt;()</code> adds a synthesizer key, and <code>templates(|environment| ...)</code> extends the <code>.livewire</code> environment.</p>
+
+    <div class="callout"><p>The registry is shared through the container and frozen before the application boots, so two applications in one test process keep their own components. There is no global component table.</p></div>
+
+    <h2>What this port leaves out</h2>
+    <p>There is no attribute for trait-based form objects or a policy object registered once: a form object is a struct annotated with the derive and marked <code>#[livewire(form)]</code>, and a policy is a per-action function. PHP-style container injection into actions is absent: an action that needs a service takes it from the request it is given.</p>
+  </article>
+</div>
+<footer class="site"><div class="wrap">
+  <p>livewire-rust — the Livewire 4 protocol, implemented in Rust for Laravel Rust.</p>
+  <p class="muted">Content follows the upstream documentation; behaviour follows the pinned Livewire 4.x source.</p>
+</div></footer>
+</body>
+</html>

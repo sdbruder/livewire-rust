@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Actions &amp; validation — livewire·rust</title>
+<meta name="description" content="What a browser call does to a component: parameter decoding, internal calls, return values, validation errors, events, and the effects map that carries redirects, downloads, scripts, and query-string state.">
+<link rel="canonical" href="https://localdev.it/livewire-rust/actions.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Actions &amp; validation — livewire·rust">
+<meta property="og:description" content="What a browser call does to a component: parameter decoding, internal calls, return values, validation errors, events, and the effects map.">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%23fb70a9' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#fb70a9"/></svg>livewire<span class="brand-dim">·rust</span></a>
+  <nav class="site">
+    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
+  </nav>
+</div></header>
+<div class="wrap docs-layout">
+  <aside class="toc">
+    <p class="toc-title">Guide</p>
+    <a href="docs.html">Getting started</a>
+    <a href="components.html">Components</a>
+    <a href="actions.html" aria-current="page">Actions &amp; validation</a>
+    <a href="composition.html">Composition</a>
+    <a href="uploads.html">File uploads</a>
+    <a href="streaming.html">Streaming</a>
+    <a href="pages.html">Pages &amp; guards</a>
+    <a href="persistence.html">Models &amp; persistence</a>
+    <a href="internals.html">Protocol internals</a>
+    <a href="reference.html">Reference</a>
+  </aside>
+  <article class="prose">
+    <h1>Actions &amp; validation</h1>
+    <p class="lede">An action is one entry in a call list. It decodes its parameters, runs, and answers through the effects map beside the new markup.</p>
+
+    <h2>A call on the wire</h2>
+    <p>An update names a signed snapshot, the fields the browser changed, and the calls it made. One call is <code>{method, params, metadata}</code>.</p>
+<pre><code>{
+  "components": [
+    {
+      "snapshot": "{\"data\":{\"count\":3},\"memo\":{...},\"checksum\":\"...\"}",
+      "updates": { "step": "5" },
+      "calls": [
+        { "method": "increment", "params": [], "metadata": {} }
+      ]
+    }
+  ]
+}</code></pre>
+    <p>The answer holds one entry per component, in the order the request sent them, plus the assets the render added:</p>
+<pre><code>{
+  "components": [
+    {
+      "snapshot": "{\"data\":{\"count\":4,...},\"memo\":{...},\"checksum\":\"...\"}",
+      "effects": {
+        "html": "&lt;div wire:id=\"...\" wire:snapshot=\"...\"&gt;...&lt;/div&gt;",
+        "returns": [null]
+      }
+    }
+  ],
+  "assets": []
+}</code></pre>
+    <p>The properties are applied before any call runs, so an action reads the values the browser just sent. <code>effects.html</code> has its own <code>wire:snapshot</code> and <code>wire:effects</code>, because the client keeps the component only while the root still names it.</p>
+
+    <h2>Parameters</h2>
+    <p><code>params</code> is a list or an object; anything else is a malformed payload and answers <code>404</code>. A parameter is read positionally, or by name, or by the decimal index as a key, so a call written as <code>add(10)</code> and one written as <code>add({by: 10})</code> reach the same method.</p>
+<pre><code>pub fn add(&amp;mut self, by: i32) {
+    self.count += by;
+}
+
+pub fn label(&amp;mut self, text: Option&lt;String&gt;) {
+    self.label = text.unwrap_or_default();
+}</code></pre>
+    <p><code>Option&lt;T&gt;</code> makes the parameter optional; a missing required parameter is a <code>404</code>. The <code>Params</code> type is public: <code>arg(name, index)</code>, <code>optional(name, index)</code>, <code>decode::&lt;T&gt;()</code> for one struct, and <code>is_empty()</code>. Values are read with <code>serde_json</code>, so a JSON object, an array, a number, and a string all decode into their Rust type.</p>
+    <p>A parameter declared as <code>&amp;mut ComponentContext</code> (or <code>&amp;ComponentContext</code>) is the call's context, not a wire parameter. That is how an action dispatches an event, adds an effect, records an error, or skips its render.</p>
+
+    <h2>Internal calls</h2>
+    <p>The client sends some calls that do not name a method of the component. The macro's dispatch handles them before the action arms.</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Call</th><th>Parameters</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>$refresh</code></td><td>none</td><td>Runs nothing and renders again.</td></tr>
+        <tr><td><code>$commit</code></td><td>none</td><td>The model commit. An unchanged reactive child whose calls are all <code>$commit</code> answers <code>{"skip":true}</code> instead of a render.</td></tr>
+        <tr><td><code>$set</code></td><td><code>property</code>, <code>value</code></td><td>Writes one field through its setter, so a locked field is refused with <code>419</code>.</td></tr>
+        <tr><td><code>$sync</code></td><td>none</td><td>No-op; the client's sync signal.</td></tr>
+        <tr><td><code>__dispatch</code></td><td><code>name</code>, <code>params</code></td><td>Resolves a declared listener to its method, which then goes through the action allowlist.</td></tr>
+        <tr><td><code>__lazyLoad</code></td><td>none</td><td>The first update of a lazy or deferred component. It renders the real view and sets <code>memo.lazyLoaded</code>.</td></tr>
+        <tr><td><code>__lazyLoadIsland</code></td><td>island metadata</td><td>Accepted by the dispatcher; islands answer through <code>effects.islandFragments</code>.</td></tr>
+        <tr><td><code>_startUpload</code>, <code>_finishUpload</code>, <code>_uploadErrored</code>, <code>_removeUpload</code></td><td>from the runtime</td><td>The upload handshake. These are the client's own and never reach an action of the same name.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Return values</h2>
+    <p>Every call occupies one slot in <code>effects.returns</code>, always. A call that returns <code>()</code> or <code>Result&lt;()&gt;</code> writes <code>null</code>; a call that returns a value writes it, and the browser's promise for that call resolves with it.</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Method</th><th>Answer</th></tr></thead>
+      <tbody>
+        <tr><td><code>fn reset(&amp;mut self)</code></td><td><code>returns[i] = null</code>, then the component renders.</td></tr>
+        <tr><td><code>fn count(&amp;mut self) -&gt; i32</code></td><td><code>returns[i] = 3</code>, then the component renders.</td></tr>
+        <tr><td><code>#[livewire(renderless)]</code></td><td><code>effects.skipRender = true</code>. The entry has effects but no <code>snapshot</code>; the client keeps the one it has.</td></tr>
+        <tr><td><code>#[livewire(json)]</code></td><td>The value is the body. The method is listed in <code>memo.json</code> and <code>memo.async</code>, and the render is skipped.</td></tr>
+        <tr><td><code>#[livewire(async)]</code></td><td>The client sends the call ahead of the others; the method is listed in <code>memo.async</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <p>A denied JSON action does not fail the batch: it writes <code>returnsMeta[i] = {"status": 403}</code> and a <code>null</code> return. Any other error from a JSON action becomes <code>returnsMeta[i].status</code>, carrying the status that error has. A denied ordinary action fails the whole response with <code>403</code>.</p>
+
+    <h2>Validation</h2>
+    <p>Rules are declared on the field and compiled into the framework's rule constructors. Four exist: <code>required</code>, <code>string</code>, <code>min_length(n)</code>, and <code>max_length(n)</code>. Any other rule name is a compile error, and so is a rule written with <code>=</code>.</p>
+<pre><code>#[derive(Default, LivewireComponent)]
+#[livewire(view = "livewire.contact")]
+pub struct Contact {
+    #[livewire(validate(required, max_length(10)))]
+    pub name: String,
+}
+
+#[component]
+impl Contact {
+    pub async fn save(&amp;mut self, context: &amp;mut ComponentContext) {
+        context.validate(self).await.ok();
+    }
+}</code></pre>
+    <p><code>context.validate(self)</code> runs every declared rule against the component's current state. A failure is not an HTTP failure: the messages go to <code>memo.errors</code> in the new snapshot, the response is <code>200</code>, and the component still renders, so the field keeps what the browser typed. <code>context.add_error(field, message)</code> records one message without running a rule.</p>
+    <p><code>memo.errors</code> is an object keyed by field. Each value is one message string. Upstream sends a list per field; this port sends the first message as a plain string, and the client's <code>$errors</code> bag reads the object as it is. Errors belong to the request that produced them, so the next update starts with none.</p>
+    <div class="callout warn"><p>There is no <code>@error</code> directive and the server does not flash old input. The <code>error(field)</code> and <code>old(field)</code> template helpers exist, but nothing fills them from a failed validation: read the messages in the browser from <code>$errors</code>.</p></div>
+
+    <h2>Events</h2>
+    <p>A listener is declared on the method. The event name reaches the browser in <code>effects.listeners</code>, the client registers it, and a dispatch comes back as <code>__dispatch</code> with the event name and its params.</p>
+<pre><code>#[livewire(on = "counter-reset")]
+pub fn reset_from_event(&amp;mut self) {
+    self.count = 0;
+}
+
+pub fn announce(&amp;mut self, context: &amp;mut ComponentContext) {
+    context.push_effect(
+        "dispatches",
+        serde_json::json!({"name": "counter-announced", "params": {"count": self.count}}),
+    );
+}</code></pre>
+    <p>The server resolves a dispatch only for an event the component declares, and the resolved method must still be reachable: a dispatch cannot call a method an ordinary call could not. An undeclared event is a <code>500</code>. The dispatch entry may carry <code>self</code>, <code>component</code>, <code>ref</code>, or <code>el</code> to target the page, another component, a <code>wire:ref</code>, or one element instead of broadcasting.</p>
+    <p><code>effects.listeners</code> and <code>effects.url</code> are written at mount only. The client keeps them from the first render, so they do not reappear in later responses.</p>
+
+    <h2>Effects</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Key</th><th>Written by</th><th>What the browser does</th></tr></thead>
+      <tbody>
+        <tr><td><code>html</code></td><td>the render</td><td>Morphs the new markup over the component's element.</td></tr>
+        <tr><td><code>islandFragments</code></td><td>an action that came from an island</td><td>Morphs each named island fragment instead of the whole component.</td></tr>
+        <tr><td><code>slotFragments</code></td><td>a parent that stubbed a child</td><td>Morphs the slot content inside the child that was not re-rendered.</td></tr>
+        <tr><td><code>skipRender</code></td><td><code>renderless</code>, <code>json</code>, a download</td><td>Leaves the markup alone.</td></tr>
+        <tr><td><code>redirect</code></td><td><code>add_effect("redirect", url)</code></td><td>Leaves the page. The render is skipped unless <code>render_on_redirect</code> is enabled.</td></tr>
+        <tr><td><code>redirectUsingNavigate</code></td><td><code>add_effect("redirectUsingNavigate", url)</code></td><td>The same, through <code>wire:navigate</code>.</td></tr>
+        <tr><td><code>download</code></td><td><code>context.download(name, content, content_type)</code></td><td>Saves a file from <code>{name, content, contentType}</code>, with the content base64. The render is skipped.</td></tr>
+        <tr><td><code>dispatches</code></td><td><code>push_effect</code>, or a mount-time list</td><td>Dispatches each <code>{name, params}</code> after the DOM morphs.</td></tr>
+        <tr><td><code>listeners</code></td><td>the declared <code>on</code> methods</td><td>Registers the events the component listens for.</td></tr>
+        <tr><td><code>url</code></td><td>the <code>url</code> fields at mount</td><td>Describes the query-string bindings, as <code>{as, use, alwaysShow, except}</code>.</td></tr>
+        <tr><td><code>transition</code></td><td>the class <code>transition</code> option</td><td>Runs the named Alpine transition around the change.</td></tr>
+        <tr><td><code>xjs</code></td><td><code>add_effect("xjs", "js")</code></td><td>Evaluates the string in the browser. The legacy <code>js</code> key is read by the same client code and is not written by the server.</td></tr>
+        <tr><td><code>returns</code></td><td>every update with calls</td><td>One entry per call, aligned with the order the calls were sent.</td></tr>
+        <tr><td><code>returnsMeta</code></td><td>a JSON call that failed or was denied</td><td>Per-call metadata keyed by call index, such as <code>{"status": 403}</code>.</td></tr>
+      </tbody>
+    </table></div>
+<pre><code>pub fn celebrate(&amp;mut self, context: &amp;mut ComponentContext) {
+    context.add_effect("xjs", serde_json::json!("window.celebrated = true"));
+}
+
+pub fn leave(&amp;mut self, context: &amp;mut ComponentContext) {
+    context.add_effect("redirect", serde_json::json!("/posts"));
+}
+
+pub fn export(&amp;mut self, context: &amp;mut ComponentContext) {
+    context.download("counter.csv", format!("count,{}\n", self.count), "text/csv");
+}</code></pre>
+    <p><code>context.stream(name, content)</code> is the one effect that leaves through a different transport: it becomes a frame sent before the response body. <a href="streaming.html">Streaming</a> covers it.</p>
+
+    <h2>Properties the browser may not set</h2>
+    <p>A locked field is in the snapshot, so the page can print it, but an update that names it answers <code>419</code>. A field with <code>session</code> is written to the session and removed from <code>data</code> before signing, so nothing about it crosses the wire; it is read back from the session on the next request. A field with <code>url</code> is ordinary wire state whose first value comes from the page's query string.</p>
+
+    <h2>When a call fails</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Failure</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td><code>params</code> is neither a list nor an object, or a required parameter is missing or does not decode</td><td><code>404</code></td></tr>
+        <tr><td>The method is not in the annotated impl</td><td><code>419</code></td></tr>
+        <tr><td>The field is locked, or its value cannot be hydrated</td><td><code>419</code></td></tr>
+        <tr><td>The update names a field the component does not publish</td><td><code>500</code></td></tr>
+        <tr><td>The dispatch names an event the component does not listen for</td><td><code>500</code></td></tr>
+        <tr><td>A policy refuses the call</td><td><code>403</code>, unless the action is a JSON one</td></tr>
+      </tbody>
+    </table></div>
+    <p>Three of these render the framework's detailed error page in debug mode instead of the bare status: corrupt snapshot, release-token mismatch, and unknown method. In production the status alone is the answer.</p>
+  </article>
+</div>
+<footer class="site"><div class="wrap">
+  <p>livewire-rust — the Livewire 4 protocol, implemented in Rust for Laravel Rust.</p>
+  <p class="muted">Content follows the upstream documentation; behaviour follows the pinned Livewire 4.x source.</p>
+</div></footer>
+</body>
+</html>
