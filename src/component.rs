@@ -169,8 +169,6 @@ pub struct ComponentContext {
     /// The browser's request, so an action can read the signed-in user, run a policy, or use a
     /// service without the framework cloning the request per component.
     pub request: Option<Arc<Request>>,
-    /// Values the component's actions returned, in call order.
-    pub returns: Vec<Value>,
 }
 
 impl ComponentContext {
@@ -185,7 +183,6 @@ impl ComponentContext {
             effects: Map::new(),
             memo: Map::new(),
             request,
-            returns: Vec::new(),
         }
     }
 
@@ -223,11 +220,6 @@ impl ComponentContext {
     /// Adds a memo entry.
     pub fn add_memo(&mut self, key: &str, value: Value) {
         self.memo.insert(key.to_owned(), value);
-    }
-
-    /// Records what an action returned, which the response carries back to the browser.
-    pub fn returning(&mut self, value: Value) {
-        self.returns.push(value);
     }
 
     /// Sends `content` to the browser as a file, instead of replacing the component's markup.
@@ -518,6 +510,11 @@ pub trait Component: LivewireState {
 
     /// The actions the browser sends ahead of the others.
     fn async_methods(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// The actions that answer with JSON instead of new markup.
+    fn json_methods(&self) -> &'static [&'static str] {
         &[]
     }
 

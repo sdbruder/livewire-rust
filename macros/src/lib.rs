@@ -1215,7 +1215,11 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
         }
     };
 
-    let json_methods = methods.iter().filter(|method| method.json).map(|method| method.name.to_string());
+    let json_methods: Vec<String> = methods
+        .iter()
+        .filter(|method| method.json)
+        .map(|method| method.name.to_string())
+        .collect();
     let async_methods = methods
         .iter()
         .filter(|method| method.asynchronous)
@@ -1284,6 +1288,10 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
                 }
             }
 
+            fn json_methods(&self) -> &'static [&'static str] {
+                &[#(#json_methods),*]
+            }
+
             fn class_options(&self) -> ::livewire::component::ClassOptions {
                 ::livewire::component::ClassOptions {
                     layout: #layout,
@@ -1339,8 +1347,9 @@ fn action_arm(method: &Method) -> TokenStream2 {
         });
     }
     if method.json {
+        // The snapshot's `json` list tells the browser how to answer; the render is skipped either
+        // way, as upstream's `BaseJson` does.
         flags.push(quote! {
-            context.add_effect("json", ::livewire::__private::serde_json::Value::Bool(true));
             context.add_effect("skipRender", ::livewire::__private::serde_json::Value::Bool(true));
         });
     }

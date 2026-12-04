@@ -147,6 +147,12 @@ pub enum LivewireError {
         /// The component that rendered several elements.
         name: String,
     },
+    /// The browser dispatched an event the component does not listen for.
+    #[error("Handler for event [{event}] does not exist")]
+    EventListenerMissing {
+        /// The event the browser dispatched.
+        event: String,
+    },
     /// The component's policy denied the action.
     #[error("This action is unauthorized.")]
     Unauthorized {
@@ -206,6 +212,7 @@ impl LivewireError {
             | Self::TooManyComponents { .. }
             | Self::TooManyCalls { .. }
             | Self::NestingDepthExceeded { .. }
+            | Self::EventListenerMissing { .. }
             | Self::RootTagMissing
             | Self::MultipleRootElements { .. }
             | Self::ViewNotFound { .. } => StatusCode::INTERNAL_SERVER_ERROR,
@@ -219,7 +226,10 @@ impl LivewireError {
     pub const fn renders_framework_error(&self) -> bool {
         matches!(
             self,
-            Self::CorruptPayload | Self::ReleaseTokenMismatch | Self::MethodNotFound { .. }
+            Self::CorruptPayload
+                | Self::ReleaseTokenMismatch
+                | Self::MethodNotFound { .. }
+                | Self::EventListenerMissing { .. }
         )
     }
 

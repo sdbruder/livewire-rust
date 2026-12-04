@@ -47,6 +47,9 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Query-string properties: read on mount, described to the client | done | `tests/livewire.rs` (`as`, `use`, `alwaysShow`, `except`) |
 | Downloads: `download` effect with base64 content and no render | done | `tests/livewire.rs` |
 | Computed properties: template-visible, memoized per request, not dispatchable | done | `cargo test --lib component`, `tests/livewire.rs` |
+| Server events: `__dispatch` resolves a declared listener, then the action allowlist | done | `tests/livewire.rs` |
+| JSON actions: `memo.json`, aligned `returns`, `returnsMeta` with a status | done | `tests/livewire.rs` |
+| `memo.async`, `memo.isolate`, and the `transition` effect | done | `tests/livewire.rs` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet
@@ -55,8 +58,9 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
 
 1. **Validation.** No `validate`/`add_error` helpers, no `memo.errors`, no old-input flashing from
    a component. The derive records `rules` in `WireField`, but no lifecycle step runs them.
-2. **Authorization.** The macro accepts `authorize(path::to::policy)` and the update path answers
-   `403`, but there is no policy API on `ComponentContext` to write one against.
+2. **Authorization.** `#[livewire(authorize(..))]` and the deny paths are wired (a `403` for an
+   action, a `returnsMeta` status for a JSON one), but there is no policy API on
+   `ComponentContext` to write a policy against, and no test exercises a denial.
 3. **Computed property options.** `#[livewire(computed)]` works and memoizes per request, but
    `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at compile time:
    caching needs the cache store and an async phase this port does not have.

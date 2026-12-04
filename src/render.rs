@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 
 use crate::checksum;
 use crate::component::{
-    Call, Component, ComponentContext, ComponentView, Params, WireField,
+    ActionResultKind, Call, Component, ComponentContext, ComponentView, Params, WireField,
 };
 use crate::context::{Child, ComponentState, Download, LivewireRequest};
 use crate::error::LivewireError;
@@ -151,6 +151,7 @@ fn mount_with(
     if let Some(url) = query_effect(fields) {
         context.add_effect("url", Value::Object(url));
     }
+    class_effects(&*component, &mut context);
 
     let snapshot = snapshot_for(
         registry,
@@ -386,6 +387,44 @@ fn query_effect(fields: &[WireField]) -> Option<Map<String, Value>> {
     (!effect.is_empty()).then_some(effect)
 }
 
+/// Resolves a `__dispatch` call to the listener method that handles its event.
+///
+/// The browser may only dispatch an event the component listens for, and the resolved method still
+/// goes through the action allowlist, so a dispatch can never reach a method an ordinary call
+/// could not.
+fn resolve_event_call(component: &dyn Component, call: Call) -> Result<Call, LivewireError> {
+    if call.method != "__dispatch" {
+        return Ok(call);
+    }
+
+    let event: String = call.params.arg("name", 0)?;
+    let params = call
+        .params
+        .optional::<Value>("params", 1)?
+        .unwrap_or(Value::Array(Vec::new()));
+
+    let listener = component
+        .listeners()
+        .iter()
+        .find(|listener| listener.event == event)
+        .ok_or_else(|| LivewireError::EventListenerMissing {
+            event: event.clone(),
+        })?;
+
+    Ok(Call {
+        method: listener.method.unwrap_or(listener.event).to_owned(),
+        params: Params::from_json(params)?,
+        metadata: call.metadata,
+    })
+}
+
+/// The effects a component's class options add on every render.
+fn class_effects(component: &dyn Component, context: &mut ComponentContext) {
+    if let Some(transition) = component.class_options().transition {
+        context.add_effect("transition", serde_json::json!({"type": transition}));
+    }
+}
+
 /// Builds the snapshot the browser round-trips.
 fn snapshot_for(
     registry: &Arc<ComponentRegistry>,
@@ -425,6 +464,29 @@ fn snapshot_for(
         "release".to_owned(),
         Value::from(release_token(registry, component)),
     );
+
+    // The browser reads these three from the snapshot: which actions answer with JSON, which it may
+    // send ahead of the others, and whether this component's requests skip the components around it.
+    let json = component.json_methods();
+    if !json.is_empty() {
+        memo.insert(
+            "json".to_owned(),
+            Value::Array(json.iter().map(|name| Value::from(*name)).collect()),
+        );
+    }
+
+    let mut asynchronous: Vec<&'static str> = component.async_methods().to_vec();
+    asynchronous.extend(json.iter().copied());
+    if !asynchronous.is_empty() {
+        memo.insert(
+            "async".to_owned(),
+            Value::Array(asynchronous.iter().map(|name| Value::from(*name)).collect()),
+        );
+    }
+
+    if component.class_options().isolate {
+        memo.insert("isolate".to_owned(), Value::Bool(true));
+    }
 
     for (key, value) in &context.memo {
         memo.insert(key.clone(), value.clone());
@@ -739,36 +801,55 @@ pub async fn update(
         component.updated(property, &mut context)?;
     }
 
-    for call in calls {
+    let call_count = calls.len();
+    let mut returns: Vec<Value> = Vec::with_capacity(call_count);
+    let mut returns_meta = Map::new();
+    let mut all_calls_are_json = call_count > 0;
+
+    for (index, call) in calls.into_iter().enumerate() {
+        let call = resolve_event_call(&*component, call)?;
+        let json = component.action_result_kind(&call.method) == ActionResultKind::Json;
+        all_calls_are_json &= json;
+
         if !component.authorize(&call.method, &context).await? {
-            return Err(LivewireError::Unauthorized {
-                method: call.method,
-            });
+            if !json {
+                return Err(LivewireError::Unauthorized { method: call.method });
+            }
+
+            // A denied JSON action answers the caller with a status instead of failing the batch.
+            returns_meta.insert(index.to_string(), serde_json::json!({"status": 403}));
+            returns.push(Value::Null);
+            continue;
         }
 
         match component.call(call, &mut context).await {
-            Ok(value) => {
-                if let Some(value) = value {
-                    context.returning(value);
-                }
-            }
+            Ok(value) => returns.push(value.unwrap_or(Value::Null)),
             Err(error) => {
-                component.exception(&error, &mut context);
-                return Err(error);
+                if !json {
+                    component.exception(&error, &mut context);
+                    return Err(error);
+                }
+
+                let status = u16::from(error.status());
+                returns_meta.insert(index.to_string(), serde_json::json!({"status": status}));
+                returns.push(Value::Null);
             }
         }
     }
 
-    if !context.returns.is_empty() {
-        context.add_effect("returns", Value::Array(context.returns.clone()));
+    // The browser aligns these with the calls it sent, so one entry per call, always.
+    context.add_effect("returns", Value::Array(returns));
+    if !returns_meta.is_empty() {
+        context.add_effect("returnsMeta", Value::Object(returns_meta));
     }
 
     let config = registry.config();
     let redirecting = context.effects.contains_key("redirect") || context.effects.contains_key("redirectUsingNavigate");
-    let skipping = context
-        .effects
-        .get("skipRender")
-        .is_some_and(|value| value.as_bool().unwrap_or(false));
+    let skipping = all_calls_are_json
+        || context
+            .effects
+            .get("skipRender")
+            .is_some_and(|value| value.as_bool().unwrap_or(false));
 
     if skipping || (redirecting && !config.render_on_redirect) {
         let effects = std::mem::take(&mut context.effects);
@@ -788,6 +869,7 @@ pub async fn update(
 
     component.dehydrate(&mut context)?;
     context.add_effect("html", Value::from(html));
+    class_effects(&*component, &mut context);
 
 
     let snapshot = snapshot_for(
