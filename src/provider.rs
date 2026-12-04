@@ -96,6 +96,10 @@ where
 
         crate::routes::register(app.routing(), endpoints);
 
+        app.commands().add::<crate::commands::MakeLivewire>();
+        app.commands().add::<crate::commands::LivewireMake>();
+        app.commands().add::<crate::commands::LivewireConfigCommand>();
+
         if registry.config().inject_assets {
             app.middleware().append(InjectAssets {
                 assets: Arc::clone(&assets),
