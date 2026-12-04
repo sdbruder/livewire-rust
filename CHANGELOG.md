@@ -7,6 +7,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The site's primary colour is violet (`#7c3aed`, `#6d28d9` in light mode) instead of Livewire's pink, and
+  the primary button carries white text.
 - The overview page now carries the release's four tables as first-class sections: the features, the
   known shortcomings with their consequences, the ordered path to parity, and the differences that
   are inherent to the platform. The reference matrix links each of them.
