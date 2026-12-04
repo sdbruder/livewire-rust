@@ -67,11 +67,14 @@ every component keeps working). `render::update` calls it once.
 
 ```
 decode snapshot → verify checksum → hydrate_fields → hydrate_models (await)
-                → reactive props → updating/updated hooks → calls → render → dehydrate
+                → reactive props → updating/updated hooks → calls
+                → hydrate_models again (unresolved refs only) → render → dehydrate
 ```
 
 Before `updating`/`updated` and before actions, because both may read the model; before render,
-because a template writes `{{ post.title }}` and MiniJinja is synchronous.
+because a template writes `{{ post.title }}` and MiniJinja is synchronous. The second pass exists
+because an action or `$set` can write a new key after the first one ran; it is idempotent — only
+references that are still unresolved fetch.
 
 `mount` does **not** resolve: mount props are plain values, and a `ModelRef` field starts empty
 (`ModelRef::default()`). A page that wants a model in a component passes
@@ -107,7 +110,37 @@ reference (`Default`), which `unresolved()` reports as `None`.
 `hydrate_models`, not `hydrate`: `hydrate` is a lifecycle method a component may write itself, and
 shadowing it would make the resolution invisible or run twice.
 
-### 7. `ModelRef<T>`
+### 7. A browser update writes the key, not the row
+
+`{"updates": {"post": 13}}` and `$set('post', 13)` both reach `set_field`, and the derive emits the
+arm for every model field:
+
+```rust
+"post" => {
+    let key: <Post as Model>::Key = decode(value).map_err(/* 419 */)?;
+    self.post = ModelRef::referencing(key);
+}
+```
+
+The class is not read from the request: it comes from `T::META.morph` at compile time. The reference
+starts unresolved, and the second `hydrate_models` pass fetches it before the same response renders,
+so a key written by `$set` shows its row immediately instead of a blank element.
+
+The default serde arm cannot do this — it would try to decode a `ModelRef<T>` from a bare key — so
+the arm is generated, not inherited.
+
+### 8. Dehydrate always has a key
+
+`Model::META.key.get(&row)` returns `&M::Key`, not an option, so a reference that holds a row always
+has a key to write: `data.post = key`. There is no "unsaved model" state to refuse at dehydrate, and
+`LivewireState::dehydrate_fields` stays non-fallible for that reason.
+
+A row whose key names nothing — a default-constructed model, or a row deleted before the next
+request — answers `404 ModelNotFound` when the reference is resolved, rather than being written as a
+null reference the browser would lose. `ModelRef::found(Some(row))` reads the key from the row, so a
+created row dehydrates as its real key.
+
+### 9. `ModelRef<T>`
 
 ```rust
 pub struct ModelRef<T: Model> {
