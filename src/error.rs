@@ -25,6 +25,15 @@ pub enum LivewireError {
     /// A component's snapshot is not the structure the protocol defines.
     #[error("Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].")]
     InvalidSnapshot,
+    /// An action's policy failed, which is a server fault rather than a refusal: a policy that
+    /// refuses returns `Ok(false)`.
+    #[error("The policy guarding [{method}] failed: {message}")]
+    PolicyFailed {
+        /// The method whose policy failed.
+        method: String,
+        /// What the policy reported.
+        message: String,
+    },
     /// A call's parameters mix positional and named parameters.
     #[error("a call's parameters mix positional and named parameters")]
     MixedParameters,
@@ -205,7 +214,8 @@ impl LivewireError {
             Self::InvalidSignedReference => StatusCode::FORBIDDEN,
             Self::UploadValidation(_) => StatusCode::UNPROCESSABLE_ENTITY,
 
-            Self::ComponentNotFound { .. }
+            Self::PolicyFailed { .. }
+            | Self::ComponentNotFound { .. }
             | Self::SynthNotFound { .. }
             | Self::UnknownProperty { .. }
             | Self::PayloadTooLarge { .. }

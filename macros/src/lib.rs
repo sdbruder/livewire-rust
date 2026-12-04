@@ -1228,7 +1228,10 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
         let policy = method.authorize.as_ref()?;
         Some(quote! {
             #name => #policy(self).await.map_err(|error| {
-                ::livewire::error::LivewireError::MalformedPayload(error.to_string())
+                ::livewire::error::LivewireError::PolicyFailed {
+                    method: ::std::string::String::from(#name),
+                    message: error.to_string(),
+                }
             }),
         })
     });

@@ -93,6 +93,7 @@ pub mod __private {
     pub use async_trait::async_trait;
     pub use serde_json;
 }
+pub use self::component::Result;
 pub use self::error::LivewireError;
 
 /// The string helpers the component IDs use, from the framework.
