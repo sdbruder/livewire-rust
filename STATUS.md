@@ -58,6 +58,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `livewire:stubs` publishes the templates `make:livewire` then copies | done | `cargo test --lib commands`, `tests/commands.rs` |
 | Component module routes: `/js/{file}` and `/css/{file}` with encoded names | done | `cargo test --lib frontend`, `tests/livewire.rs` |
 | `@script`/`@assets` run once per component type and land in `memo.scripts`/`memo.assets` | done | `tests/livewire.rs` |
+| Protocol fixtures: the envelope, effects, and memo shapes, each citing its pinned PHP source | done | `tests/protocol.rs` in both crates |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet

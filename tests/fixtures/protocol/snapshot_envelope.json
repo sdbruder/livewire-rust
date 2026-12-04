@@ -1,0 +1,22 @@
+{
+  "source": {
+    "snapshot": "src/Mechanisms/HandleComponents/HandleComponents.php:266-284 (snapshot())",
+    "checksum": "src/Mechanisms/HandleComponents/Checksum.php:generate()",
+    "release": "src/Features/SupportReleaseTokens/ReleaseToken.php:generate()",
+    "children": "src/Features/SupportNestingComponents/SupportNestingComponents.php:110-113"
+  },
+  "snapshot": {
+    "data": { "count": 3, "label": "Counter" },
+    "memo": {
+      "id": "abc123def456ghi789jk",
+      "name": "counter",
+      "children": { "child-1": ["div", "xyz"] },
+      "release": "a-a-a"
+    },
+    "checksum": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "signed": {
+    "keys": ["data", "memo"],
+    "memo_keys": ["id", "name", "release"]
+  }
+}
