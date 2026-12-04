@@ -5,6 +5,24 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.2] 2026-12-05
+
+The upload endpoint is public, so it now treats a visitor's bytes as a stranger's.
+
+### Added
+
+- `uploads::trim(directory, max_bytes, unused)` deletes abandoned files, then the oldest until the
+  directory fits. Every successful upload runs it, so a burst cannot fill the disk between
+  scheduled cleanups.
+
+### Fixed
+
+- A preview answers with `X-Content-Type-Options: nosniff`, `Content-Security-Policy:
+  default-src 'none'; sandbox`, and a sanitized `Content-Disposition`; an uploaded SVG can no longer
+  run script when opened, and the browser cannot guess a type.
+- The page-component deviation is documented: `page::render_page` returns the component's fragment,
+  which the route wraps in the layout, so an update morphs the fragment and never the document.
+
 ### Changed
 
 - The site's header links the live example on every page.
