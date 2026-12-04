@@ -59,12 +59,14 @@ pub enum LivewireError {
         component: String,
     },
     /// A value cannot be hydrated into the field it belongs to.
-    #[error("Unable to hydrate [{property}] into component [{component}]")]
+    #[error("Unable to hydrate [{property}] into component [{component}]: {message}")]
     HydrationFailed {
         /// The property being hydrated.
         property: String,
         /// The component being hydrated.
         component: String,
+        /// What the value could not be read as.
+        message: String,
     },
     /// The client sent too many corrupt snapshots.
     #[error("Too many invalid Livewire requests. Please try again later.")]

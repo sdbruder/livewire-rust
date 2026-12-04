@@ -80,6 +80,14 @@ pub mod synthesizers;
 pub mod testing;
 
 pub use self::config::LivewireConfig;
+pub use livewire_rust_macros::{LivewireComponent, component};
+
+/// The items generated code names, which an application never writes.
+#[doc(hidden)]
+pub mod __private {
+    pub use async_trait::async_trait;
+    pub use serde_json;
+}
 pub use self::error::LivewireError;
 
 /// The string helpers the component IDs use, from the framework.
