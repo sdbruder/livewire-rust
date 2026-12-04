@@ -477,6 +477,8 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                     None => quote!(::core::option::Option::None),
                     Some(key) => quote!(::core::option::Option::Some(#key)),
                 };
+                // The value still reaches the template, which renders it; the snapshot builder drops
+                // it again so that it does not also cross the wire.
                 return quote! {
                     {
                         let session_key = ::livewire::session::property_key(
@@ -485,7 +487,9 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                             #key,
                             |path| ::livewire::component::lookup_scalar(data, path),
                         );
-                        ::livewire::session::put(&session_key, &::livewire::component::to_wire(&self.#ident));
+                        let value = ::livewire::component::to_wire(&self.#ident);
+                        ::livewire::session::put(&session_key, &value);
+                        data.insert(::std::string::String::from(#field_name), value);
                     }
                 };
             }

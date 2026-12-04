@@ -77,6 +77,9 @@ pub struct ComponentState {
     pub errors: Map<String, Value>,
     /// The file the component asked the browser to download.
     pub download: Option<Download>,
+    /// The query string values the page arrived with, keyed by their query key, so an update only
+    /// reports the keys whose value actually changed.
+    pub query_originals: Map<String, Value>,
 }
 
 impl ComponentState {

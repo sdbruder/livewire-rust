@@ -230,6 +230,29 @@ impl ComponentContext {
         self.returns.push(value);
     }
 
+    /// Sends `content` to the browser as a file, instead of replacing the component's markup.
+    ///
+    /// The response carries the file base64-encoded in the `download` effect, which the runtime
+    /// turns into a save dialog; the component renders nothing.
+    pub fn download(
+        &mut self,
+        name: impl Into<String>,
+        content: impl AsRef<[u8]>,
+        content_type: impl Into<String>,
+    ) {
+        use base64::Engine as _;
+
+        self.add_effect(
+            "download",
+            serde_json::json!({
+                "name": name.into(),
+                "content": base64::engine::general_purpose::STANDARD.encode(content.as_ref()),
+                "contentType": content_type.into(),
+            }),
+        );
+        self.add_effect("skipRender", Value::Bool(true));
+    }
+
     /// The browser's request, or `None` when the component rendered outside a request.
     #[must_use]
     pub fn request(&self) -> Option<&Request> {

@@ -43,6 +43,10 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Macro compile contract: accepted and rejected forms | done | `tests/macro_contract.rs` with 8 `tests/ui` cases |
 | `url(as, use, always_show, except)` accepts Rust keywords | done | `tests/ui/pass_component.rs` |
 | Auto-injection that never doubles an explicit helper | done | `tests/livewire.rs` (runtime appears once) |
+| Session-backed properties: render, persist, stay out of the snapshot | done | `tests/livewire.rs` |
+| Query-string properties: read on mount, report changed keys | done | `tests/livewire.rs` |
+| Downloads: `download` effect with base64 content and no render | done | `tests/livewire.rs` |
+| Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet
 
@@ -69,14 +73,12 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
    answers with one JSON body.
 9. **Page components and persistent middleware.** No `RouterLivewireExt::livewire`, no
    `memo.path`/`origin`/`route`, no replay of the route's middleware on update.
-10. **Query-string and session property binding end to end.** The derive writes session values and
-   the `effects.url` slot exists in the config, but neither path is wired or tested.
-11. **Console commands.** No `make:livewire`, `livewire:config`, `livewire:publish`, and so on.
-12. **PHP protocol fixtures.** The plan's oracle capture was not produced; the protocol is pinned
+10. **Console commands.** No `make:livewire`, `livewire:config`, `livewire:publish`, and so on.
+11. **PHP protocol fixtures.** The plan's oracle capture was not produced; the protocol is pinned
     instead by literal request/response tests in `tests/livewire.rs` and the JS payload spec.
-13. **Playwright suite.** No browser test runs. The server side is verified by HTTP tests, and the
+12. **Playwright suite.** No browser test runs. The server side is verified by HTTP tests, and the
     runtime by upstream's Vitest suite; the DOM behaviour of the vendored client is unverified here.
-14. **Integration application.** Only `Counter` exists. `PostBrowser`, `PostRow`, and
+13. **Integration application.** Only `Counter` exists. `PostBrowser`, `PostRow`, and
     `ContactForm` are not written, and the app has no paginated or uploaded demonstration.
 
 ## Running it
