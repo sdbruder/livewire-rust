@@ -81,3 +81,18 @@ test('a reactive child renders when its parent moves the prop', async ({ page })
   await expect(page.locator('[data-child-step]')).toHaveText('1')
   expect(errors, 'the page logs no console errors').toEqual([])
 })
+
+test('a file uploads through the signed URL', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/upload')
+  await page.locator('[data-file]').setInputFiles({
+    name: 'note.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('hello from the browser'),
+  })
+
+  // The field holds the temporary file the server stored.
+  await expect(page.locator('[data-photo]')).toContainText('livewire-file:', { timeout: 10_000 })
+  expect(errors, 'the page logs no console errors').toEqual([])
+})

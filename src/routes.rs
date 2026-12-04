@@ -33,8 +33,11 @@ pub fn register(routing: &mut Routing, endpoints: Endpoints) {
 
     // The update endpoint always runs the `web` group, so the session and the CSRF check apply,
     // and always requires the browser runtime's headers.
+    let upload = endpoints.upload();
+
     routing.web(move |route| {
         route.post(&update, crate::handlers::update);
+        route.post(&upload, crate::uploads::store);
     });
 }
 

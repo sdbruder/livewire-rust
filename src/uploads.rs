@@ -1,0 +1,353 @@
+//! Local file uploads: a signed URL, a temporary directory, and the calls the browser makes.
+//!
+//! See `docs/uploads.md` for the contract this implements.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use laravel::http::{Request, Response, StatusCode, UploadedFile};
+use serde::Deserialize;
+use serde_json::{Map, Value};
+use sha2::{Digest, Sha256};
+
+use crate::component::{Call, Component, ComponentContext};
+use crate::config::LivewireConfig;
+use crate::error::LivewireError;
+
+/// The multipart body the upload endpoint reads: the client repeats `files[]`.
+#[derive(Debug, Deserialize, laravel::validation::Validate)]
+#[validate(anyone)]
+struct UploadForm {
+    #[validate(required)]
+    files: Vec<UploadedFile>,
+}
+
+/// The signature an upload URL carries: the component, the expiry, and the application key.
+fn sign(key: &[u8], id: &str, expires: u64) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(key);
+    hasher.update(b"|");
+    hasher.update(id.as_bytes());
+    hasher.update(b"|");
+    hasher.update(expires.to_string().as_bytes());
+
+    let mut text = String::with_capacity(64);
+    for byte in hasher.finalize() {
+        use std::fmt::Write as _;
+        let _ = write!(text, "{byte:02x}");
+    }
+
+    text
+}
+
+/// The upload URL for `id`, valid for the configured window.
+///
+/// # Errors
+///
+/// Fails when the application key or the clock is unavailable.
+pub fn signed_url(config: &LivewireConfig, id: &str) -> Result<String, LivewireError> {
+    let key = crate::render::app_key()?;
+    let key_text = crate::engine::app_key().ok_or_else(|| LivewireError::Database {
+        message: "the application key is unavailable".to_owned(),
+    })?;
+    let expires = now().ok_or_else(|| LivewireError::Database {
+        message: "the clock is unavailable".to_owned(),
+    })? + config.temporary_file_upload.max_upload_time;
+
+    Ok(format!(
+        "{}?component={id}&expires={expires}&signature={}",
+        crate::frontend::Endpoints::new(&key_text).upload(),
+        sign(&key, id, expires)
+    ))
+}
+
+/// Whether an upload URL was made for `id` and has not expired.
+#[must_use]
+pub fn signature_is_valid(id: &str, expires: u64, signature: &str) -> bool {
+    if expires < now().unwrap_or(u64::MAX) {
+        return false;
+    }
+
+    crate::render::app_key().is_ok_and(|key| sign(&key, id, expires) == signature)
+}
+
+/// The current Unix time, or `None` when the clock is unreadable.
+fn now() -> Option<u64> {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .map(|duration| duration.as_secs())
+}
+
+/// A temporary file name that cannot leave the directory.
+#[must_use]
+pub fn temporary_name(client: &str) -> String {
+    let extension = Path::new(client)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .filter(|extension| {
+            extension.len() <= 8 && extension.chars().all(|character| character.is_ascii_alphanumeric())
+        })
+        .map(|extension| format!(".{extension}"))
+        .unwrap_or_default();
+
+    format!("{}{extension}", laravel::str::random(20))
+}
+
+/// The dispatch entry the client listens for, which the upload manager handles.
+fn dispatch(name: &str, params: Value) -> Value {
+    Value::Object(Map::from_iter([
+        ("name".to_owned(), Value::from(name)),
+        ("params".to_owned(), params),
+        ("self".to_owned(), Value::Bool(true)),
+    ]))
+}
+
+/// Handles `_startUpload`, which answers with the URL the browser posts to.
+///
+/// # Errors
+///
+/// Fails when the application key is unavailable.
+pub fn start_upload(
+    context: &mut ComponentContext,
+    config: &LivewireConfig,
+    call: &Call,
+) -> Result<Option<Value>, LivewireError> {
+    let name: String = call.params.arg("name", 0)?;
+    let url = signed_url(config, &context.id)?;
+
+    context.push_effect(
+        "dispatches",
+        dispatch(
+            "upload:generatedSignedUrl",
+            Value::Object(Map::from_iter([
+                ("name".to_owned(), Value::from(name)),
+                ("url".to_owned(), Value::from(url)),
+            ])),
+        ),
+    );
+
+    Ok(None)
+}
+
+/// Handles `_finishUpload`, which writes the temporary names into the component's field.
+///
+/// # Errors
+///
+/// Fails when the field is unknown or the value does not fit its type.
+pub fn finish_upload(
+    component: &mut dyn Component,
+    context: &mut ComponentContext,
+    call: &Call,
+) -> Result<Option<Value>, LivewireError> {
+    let name: String = call.params.arg("name", 0)?;
+    let paths: Vec<String> = call.params.arg("tmpFilenames", 1)?;
+    let multiple: bool = call.params.optional("multiple", 2)?.unwrap_or(false);
+    let append: bool = call.params.optional("append", 3)?.unwrap_or(false);
+
+    let value = if multiple || append {
+        Value::Array(paths.iter().map(|path| Value::from(path.clone())).collect())
+    } else {
+        paths
+            .first()
+            .map(|path| Value::from(path.clone()))
+            .unwrap_or(Value::Null)
+    };
+
+    let root = name.split('.').next().unwrap_or(&name);
+    let replaced = if let Value::Array(mut existing) = component_field(component, root) {
+        existing.extend(value.as_array().cloned().unwrap_or_default());
+        Value::Array(existing)
+    } else {
+        value
+    };
+
+    component.set_field(&name, replaced)?;
+
+    context.push_effect(
+        "dispatches",
+        dispatch(
+            "upload:finished",
+            Value::Object(Map::from_iter([
+                ("name".to_owned(), Value::from(name)),
+                (
+                    "tmpFilenames".to_owned(),
+                    Value::Array(paths.iter().map(|path| Value::from(path.clone())).collect()),
+                ),
+            ])),
+        ),
+    );
+
+    Ok(None)
+}
+
+/// The field's current value, as it crosses the wire.
+fn component_field(component: &dyn Component, root: &str) -> Value {
+    let mut data = Map::new();
+    component.dehydrate_fields(&mut data);
+
+    data.get(root).cloned().unwrap_or(Value::Null)
+}
+
+/// Handles `_uploadErrored`, which tells the browser the upload failed.
+///
+/// # Errors
+///
+/// Fails when the call carries no field name.
+pub fn upload_errored(context: &mut ComponentContext, call: &Call) -> Result<Option<Value>, LivewireError> {
+    let name: String = call.params.arg("name", 0)?;
+
+    context.push_effect(
+        "dispatches",
+        dispatch(
+            "upload:errored",
+            Value::Object(Map::from_iter([("name".to_owned(), Value::from(name))])),
+        ),
+    );
+
+    Ok(None)
+}
+
+/// Handles `_removeUpload`, which deletes a temporary file and tells the browser.
+///
+/// # Errors
+///
+/// Fails when the call carries no field name or file name.
+pub async fn remove_upload(
+    context: &mut ComponentContext,
+    config: &LivewireConfig,
+    call: &Call,
+) -> Result<Option<Value>, LivewireError> {
+    let name: String = call.params.arg("name", 0)?;
+    let filename: String = call.params.arg("tmpFilename", 1)?;
+
+    if filename_is_safe(&filename) {
+        let _ = tokio::fs::remove_file(temporary_path(config).join(&filename)).await;
+    }
+
+    context.push_effect(
+        "dispatches",
+        dispatch(
+            "upload:removed",
+            Value::Object(Map::from_iter([
+                ("name".to_owned(), Value::from(name)),
+                ("tmpFilename".to_owned(), Value::from(filename)),
+            ])),
+        ),
+    );
+
+    Ok(None)
+}
+
+/// Whether a name the browser sent can name a file in the temporary directory.
+#[must_use]
+pub fn filename_is_safe(filename: &str) -> bool {
+    !filename.is_empty()
+        && !filename.contains("..")
+        && !filename.contains('/')
+        && !filename.contains('\\')
+        && filename != "."
+}
+
+/// The directory the temporary uploads live in, relative to the application's private disk.
+#[must_use]
+pub fn temporary_directory(config: &LivewireConfig) -> String {
+    config
+        .temporary_file_upload
+        .directory
+        .clone()
+        .unwrap_or_else(|| "livewire-tmp".to_owned())
+}
+
+/// Where that directory is on this host, which is how a file is deleted and how a preview is read.
+#[must_use]
+pub fn temporary_path(config: &LivewireConfig) -> PathBuf {
+    Path::new("storage/app/private").join(temporary_directory(config))
+}
+
+/// The upload endpoint: stores the files a signed URL was made for.
+pub async fn store(
+    registry: laravel::container::Inject<Arc<crate::registry::ComponentRegistry>>,
+    request: Request,
+) -> Response {
+    store_with(&request, registry.config()).await
+}
+
+/// Stores the files for `config`, which the route and the tests both use.
+pub async fn store_with(request: &Request, config: &LivewireConfig) -> Response {
+    let query: UploadQuery = match serde_urlencoded::from_str(request.uri().query().unwrap_or_default()) {
+        Ok(query) => query,
+        Err(_) => return empty(StatusCode::UNAUTHORIZED),
+    };
+
+    let (Some(expires), Some(signature)) = (query.expires, query.signature) else {
+        return empty(StatusCode::UNAUTHORIZED);
+    };
+
+    // The URL names the component it was made for, and the client posts to that URL as it is.
+    let Some(component) = query.component else {
+        return empty(StatusCode::UNAUTHORIZED);
+    };
+
+    if !signature_is_valid(&component, expires, &signature) {
+        return empty(StatusCode::UNAUTHORIZED);
+    }
+
+    let form: UploadForm = match request.validate().await {
+        Ok(form) => form,
+        Err(error) => {
+            return LivewireError::MalformedPayload(error.to_string()).into_response(false);
+        }
+    };
+
+    let directory = temporary_directory(config);
+    if let Err(error) = tokio::fs::create_dir_all(&directory).await {
+        return LivewireError::Database {
+            message: error.to_string(),
+        }
+        .into_response(false);
+    }
+
+    let mut paths = Vec::with_capacity(form.files.len());
+    for file in &form.files {
+        let name = temporary_name(file.client_name());
+        if let Err(error) = file.store_as(directory.clone(), name.clone()).await {
+            return LivewireError::Database {
+                message: error.to_string(),
+            }
+            .into_response(false);
+        }
+
+        paths.push(Value::from(format!("livewire-file:{name}")));
+    }
+
+    let body = Value::Object(Map::from_iter([("paths".to_owned(), Value::Array(paths))]));
+    let mut response = Response::new(body.to_string());
+    if let Ok(value) = "application/json".parse() {
+        response.headers_mut().insert("content-type", value);
+    }
+
+    response
+}
+
+/// The query an upload URL carries.
+#[derive(Debug, Deserialize)]
+struct UploadQuery {
+    component: Option<String>,
+    expires: Option<u64>,
+    signature: Option<String>,
+}
+
+/// An empty response with `status`, which the endpoint answers with when a guard fails.
+fn empty(status: StatusCode) -> Response {
+    Response::new("").with_status(status)
+}
+
+/// Whether a call is one of the upload calls, which the dispatcher handles before any action.
+#[must_use]
+pub fn is_upload_call(method: &str) -> bool {
+    matches!(
+        method,
+        "_startUpload" | "_finishUpload" | "_uploadErrored" | "_removeUpload"
+    )
+}

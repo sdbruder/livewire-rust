@@ -80,6 +80,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | An update's markup carries `wire:id`, `wire:snapshot`, and `wire:effects`, so the client keeps the component | done | `tests/browser` |
 | The client's `__lazyLoad` and `__lazyLoadIsland` reach the dispatcher | done | `tests/browser` |
 | A debug error page no longer ships a stale `content-length` | done | `tests/browser` |
+| Local uploads: a signed URL, a stored file, and the field holding it | done | `tests/livewire.rs`, `tests/browser` |
 | Lifecycle hooks run in registration order and report what each event knows | done | `cargo test --lib hooks` |
 | `page::render_page` names the component it could not find | done | `cargo test --lib page` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
@@ -140,11 +141,12 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
     child. They pass, and they found four server bugs that no HTTP test could (see the table above).
     CI still runs only the server-side gates, because a browser image and the database step are the
     host's to provide.
-13. **Uploads, and the commands that need them.** The client's handshake is pinned call by call in
-    `docs/uploads.md`, with the framework pieces each step uses; no server piece exists yet, so
-    `livewire:configure-s3-upload-cleanup` has nothing to schedule. Streamed responses are pinned in
-    the same document: the frame shape, the four headers, and why the handler must choose a body
-    before writing one.
+13. **Uploads, the rest of them.** The signed URL, the multipart endpoint, and the four upload calls
+    work, with an HTTP test and a browser test that selects a real file. Still absent: the
+    `preview-file` route, the scheduled cleanup of expired temporary files (and with it
+    `livewire:configure-s3-upload-cleanup`), the configured size rules on the endpoint (it currently
+    accepts what the typed form's `required` allows), and S3. Streamed responses remain unimplemented,
+    with the frame shape and headers pinned in `docs/uploads.md`.
 14. **Persistent route middleware and navigate bookkeeping.** An update does not replay the guard a
     page's route ran: the browser sends no `memo.path`, `memo.method`, or `memo.origin`, and the
     registry has no persistent-middleware table. `wire:navigate` works because the client swaps the

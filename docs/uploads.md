@@ -1,5 +1,9 @@
 # Local uploads, and streamed responses
 
+**Status.** Phase 1 of the uploads (signed URL, temporary storage, `_startUpload`, `_finishUpload`,
+`_uploadErrored`, `_removeUpload`, and the demo with its browser test) is implemented; the preview
+route, the cleanup command, S3, and everything below about streaming are not.
+
 Two features with nothing in common except a plan item: uploads put a file on the server through a
 signed URL, and streaming sends a component's response as it renders. This document pins the client
 contract and the server pieces for both, before either is written.

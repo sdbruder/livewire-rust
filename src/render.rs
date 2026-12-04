@@ -726,7 +726,7 @@ fn release_token(registry: &ComponentRegistry, component: &dyn Component) -> Str
 }
 
 /// The application's encryption key, which signs snapshots.
-fn app_key() -> Result<Vec<u8>, LivewireError> {
+pub(crate) fn app_key() -> Result<Vec<u8>, LivewireError> {
     let context = laravel_core::context::Context::current().ok_or_else(|| {
         LivewireError::MalformedPayload("Livewire needs the application to sign a snapshot".to_owned())
     })?;
@@ -1073,6 +1073,22 @@ pub async fn update(
         // carries every call's slot and renders the component, so the browser can show the error.
         if vetoed {
             returns.push(Value::Null);
+            continue;
+        }
+
+        // The upload calls are the runtime's own, not the component's: they answer with effects and
+        // never reach an action of the same name.
+        if crate::uploads::is_upload_call(&call.method) {
+            let outcome = match call.method.as_str() {
+                "_startUpload" => crate::uploads::start_upload(&mut context, registry.config(), &call)?,
+                "_finishUpload" => crate::uploads::finish_upload(&mut *component, &mut context, &call)?,
+                "_uploadErrored" => crate::uploads::upload_errored(&mut context, &call)?,
+                _ => crate::uploads::remove_upload(&mut context, registry.config(), &call).await?,
+            };
+
+            // An upload call never skips the render: the response carries the new field.
+            all_calls_are_json = false;
+            returns.push(outcome.unwrap_or(Value::Null));
             continue;
         }
         let method = call.method.clone();

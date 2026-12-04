@@ -323,7 +323,7 @@ fn endpoints(config: &LivewireConfig) -> Endpoints {
 ///
 /// It must be the same string the provider hashed, so the page's update URI and the registered
 /// route agree.
-fn app_key() -> Option<String> {
+pub(crate) fn app_key() -> Option<String> {
     use laravel_core::context::Internals as _;
 
     let context = laravel_core::context::Context::current()?;

@@ -81,6 +81,7 @@ pub mod session;
 pub mod snapshot;
 pub mod synthesizers;
 pub mod testing;
+pub mod uploads;
 
 pub use self::component::{Call, Component, ComponentContext, ComponentView, LivewireState, Params};
 pub use self::config::LivewireConfig;
