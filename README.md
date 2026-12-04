@@ -5,6 +5,8 @@ the server half of a port of [Livewire](https://livewire.laravel.com) 4.x, pinne
 commit `e8ffabe`; the browser runtime under `js/` and `dist/` is Livewire's own and is reused
 unchanged.
 
+The documentation site is at <https://localdev.it/livewire-rust/>, and its source is `docs/`.
+
 ```rust
 use livewire::{LivewireComponent, component};
 
