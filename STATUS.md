@@ -84,11 +84,20 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | A preview is served only for an extension the configuration allows | done | `tests/livewire.rs` |
 | A streamed answer sends its frames before the payload, with the stream headers | done | `tests/livewire.rs`, `tests/browser` |
 | An update's snapshot carries the page's path, method, and origin, and another origin is refused | done | `tests/livewire.rs` |
+| A `PersistentMiddleware` guard runs on every update of the page it names | done | `tests/livewire.rs` |
 | Lifecycle hooks run in registration order and report what each event knows | done | `cargo test --lib hooks` |
 | `page::render_page` names the component it could not find | done | `cargo test --lib page` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Deviations from upstream
+
+- **`wire:navigate` is the client's.** The links swap the body of a plain GET response; the server
+  answers an ordinary page, as upstream does. There is no separate navigation endpoint to port.
+- **A persistent guard is a Rust trait**, `PersistentMiddleware::handle(request, page)`, registered
+  with `registry.persistent(..)`. Upstream keys middleware by route and replays the framework's
+  pipeline; this port runs the registered guards, in order, with the update's request and the
+  page's recorded context.
+
 
 - **`WithPagination` is not a trait here.** Actions are inherent methods that the `#[component]`
   macro publishes, so a trait cannot add `nextPage`/`previousPage` to the browser's reach. A
@@ -147,13 +156,8 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
 13. **Upload cleanup and S3.** Uploads work end to end, streaming included. What remains is the
     scheduled cleanup of expired temporary files (and with it `livewire:configure-s3-upload-cleanup`)
     and S3 storage. Of the configured rules only `max:<kilobytes>` is read.
-14. **Persistent route middleware and navigate bookkeeping.** A page's `path`, `method`, and
-    `origin` are now part of the snapshot: a `RememberPage` middleware records the page a GET
-    renders, a mount copies it into `memo`, and an update whose `Origin` header names another site
-    is refused with `404`. What is still absent is *replaying* the route's own middleware: the
-    registry has no persistent-middleware table, so a guard that ran on the page is not run again
-    on the update, and a resolved route model is not reused. `wire:navigate` works because the
-    client swaps the body of a plain GET response; the server adds nothing.
+
+
 
 ## Running it
 

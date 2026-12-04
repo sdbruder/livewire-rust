@@ -73,6 +73,7 @@ pub mod jinja_helpers;
 #[cfg(feature = "database")]
 pub mod models;
 pub mod page;
+pub mod persistent;
 pub mod provider;
 pub mod registry;
 pub mod render;

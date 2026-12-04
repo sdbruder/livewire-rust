@@ -68,6 +68,7 @@ pub struct ComponentRegistry {
     config: LivewireConfig,
     synthesize_placeholder: bool,
     hooks: crate::hooks::Hooks,
+    persistent: Vec<std::sync::Arc<dyn crate::persistent::PersistentMiddleware>>,
 }
 
 impl fmt::Debug for ComponentRegistry {
@@ -79,6 +80,7 @@ impl fmt::Debug for ComponentRegistry {
             .field("templates", &self.templates.len())
             .field("config", &self.config)
             .field("hooks", &self.hooks)
+            .field("persistent", &self.persistent.len())
             .finish_non_exhaustive()
     }
 }
@@ -94,6 +96,7 @@ impl ComponentRegistry {
             config,
             synthesize_placeholder: true,
             hooks: crate::hooks::Hooks::default(),
+            persistent: Vec::new(),
         };
 
         // The adapters every application has, whether or not it registers its own.
@@ -104,6 +107,21 @@ impl ComponentRegistry {
         registry.synthesizers.insert(crate::synthesizers::Float::KEY);
 
         registry
+    }
+
+    /// Registers a guard that runs on every update of a component mounted by a page.
+    ///
+    /// The guard sees the update's request and the page the component was mounted from, so a route
+    /// guard the page ran runs again when the browser drives the component.
+    pub fn persistent(&mut self, guard: impl crate::persistent::PersistentMiddleware + 'static) -> &mut Self {
+        self.persistent.push(std::sync::Arc::new(guard));
+
+        self
+    }
+
+    /// The guards an update runs, in registration order.
+    pub(crate) fn persistent_guards(&self) -> &[std::sync::Arc<dyn crate::persistent::PersistentMiddleware>] {
+        &self.persistent
     }
 
     /// Registers a lifecycle hook, which the pipeline runs at each step.

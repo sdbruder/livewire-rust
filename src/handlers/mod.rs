@@ -137,10 +137,11 @@ pub async fn update(registry: Inject<Arc<ComponentRegistry>>, request: Request) 
         let result = update_one(&registry, &state, &snapshot, updates, calls).await;
 
         match result {
-            Ok((response, streamed)) => {
+            Ok(Answer::Updated(response, streamed)) => {
                 responses.push(response);
                 frames.extend(streamed);
             }
+            Ok(Answer::Refused(response)) => return response,
             Err(error) => return error.into_response(config_is_debug(&registry)),
         }
     }
@@ -254,7 +255,7 @@ async fn update_one(
     snapshot: &Snapshot,
     updates: Map<String, Value>,
     calls: Vec<Call>,
-) -> Result<(Value, Vec<Value>), LivewireError> {
+) -> Result<Answer, LivewireError> {
     let id = snapshot.id()?.to_owned();
 
     // A batch with no calls at all must still prove its snapshot, so the checksum comes first.
@@ -263,10 +264,22 @@ async fn update_one(
     // An unchanged reactive child is answered without a render, but only after its snapshot is
     // verified: a caller that cannot prove it owns the component learns nothing.
     if crate::render::should_skip(registry, snapshot, &updates, &calls) {
-        return Ok((serde_json::json!({"skip": true, "id": id}), Vec::new()));
+        return Ok(Answer::Updated(serde_json::json!({"skip": true, "id": id}), Vec::new()));
     }
 
     let http = state.http_request();
+    // A guard the application registered runs for the page the component was mounted from, so a
+    // route's check holds while the browser drives the component.
+    if let Some(page) = page_of(snapshot)
+        && let Some(http) = state.http_request()
+    {
+        for guard in registry.persistent_guards() {
+            if let Some(response) = guard.handle(&http, &page).await {
+                return Ok(Answer::Refused(response));
+            }
+        }
+    }
+
     let updated = crate::render::update(registry, snapshot, updates, calls, http).await?;
 
     let mut entry = Map::new();
@@ -275,7 +288,24 @@ async fn update_one(
     }
     entry.insert("effects".to_owned(), Value::Object(updated.effects));
 
-    Ok((Value::Object(entry), updated.frames))
+    Ok(Answer::Updated(Value::Object(entry), updated.frames))
+}
+
+/// What one component's answer is: its response, or the refusal a guard answered with.
+enum Answer {
+    /// The component updated.
+    Updated(Value, Vec<Value>),
+    /// A guard refused the update, and its response is the answer.
+    Refused(Response),
+}
+
+/// The page a snapshot was mounted from, when it recorded one.
+fn page_of(snapshot: &Snapshot) -> Option<crate::context::PageContext> {
+    Some(crate::context::PageContext {
+        path: snapshot.memo_value("path")?.as_str()?.to_owned(),
+        method: snapshot.memo_value("method")?.as_str()?.to_owned(),
+        origin: snapshot.memo_value("origin")?.as_str()?.to_owned(),
+    })
 }
 
 /// Verifies a snapshot's checksum, enforcing the client's failure allowance once per batch.
