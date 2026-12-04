@@ -7,6 +7,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Every page links the stylesheet with a content hash (`style.css?v=…`), so a change to the CSS
+  reaches a returning browser immediately instead of waiting out GitHub Pages' ten-minute cache.
 - The site's primary colour is violet (`#7c3aed`, `#6d28d9` in light mode) instead of Livewire's pink, and
   the primary button carries white text.
 - The overview page now carries the release's four tables as first-class sections: the features, the
