@@ -186,6 +186,16 @@ fn build_environment(
         configure(&mut environment);
     }
 
+    register_functions(&mut environment, registry);
+
+    environment
+}
+
+/// Adds Livewire's own template functions, which a component view and an ordinary page both use.
+///
+/// A `.html` page renders components with `{{ livewire("counter", {"count": 1}) }}` and puts the
+/// runtime on the page with `{{ livewire_styles() }}` and `{{ livewire_scripts() }}`.
+pub fn register_functions(environment: &mut Environment<'static>, registry: Arc<ComponentRegistry>) {
     let components = Arc::clone(&registry);
     environment.add_function("livewire", move |name: &str, params: Value, key: Option<Value>| {
         let params = match params.kind() {
@@ -213,6 +223,10 @@ fn build_environment(
 
     let styles = registry.config().clone();
     environment.add_function("livewire_styles", move || {
+        if let Some(request) = LivewireRequest::current() {
+            request.mark_styles_rendered();
+        }
+
         Value::from_safe_string(
             FrontendAssets::new(&styles, endpoints(&styles))
                 .styles()
@@ -222,6 +236,10 @@ fn build_environment(
 
     let scripts = registry.config().clone();
     environment.add_function("livewire_scripts", move || {
+        if let Some(request) = LivewireRequest::current() {
+            request.mark_scripts_rendered();
+        }
+
         let csrf = crate::session::csrf_token().unwrap_or_default();
         let nonce = laravel::view::csp_nonce();
 
@@ -242,7 +260,6 @@ fn build_environment(
         )
     });
 
-    environment
 }
 
 /// The endpoint paths of the application being rendered.

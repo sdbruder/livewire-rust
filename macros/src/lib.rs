@@ -792,6 +792,18 @@ fn argument_reads(method: &Method, params: TokenStream2) -> impl Iterator<Item =
         .map(move |(index, (parameter, ty, optional))| {
             let parameter_name = parameter.to_string();
             let params = params.clone();
+
+            // An action that asks for the component's context gets it instead of a wire parameter,
+            // so it can dispatch an event, redirect, or skip its render.
+            let rendered = quote!(#ty).to_string();
+            if rendered.contains("ComponentContext") {
+                return if rendered.contains("mut") {
+                    quote!(context)
+                } else {
+                    quote!(&*context)
+                };
+            }
+
             match optional.then(|| optional_inner(&ty)).flatten() {
                 Some(inner) => quote! {{
                     let value: ::core::option::Option<#inner> = #params.optional(&#parameter_name, #index)?;

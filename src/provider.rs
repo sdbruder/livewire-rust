@@ -87,6 +87,13 @@ where
         app.views()
             .engine("livewire", LivewireEngine::new(Arc::clone(&registry)));
 
+        // An ordinary page renders components and puts the runtime on itself with the same
+        // functions a component view uses.
+        let page_registry = Arc::clone(&registry);
+        app.views().minijinja(move |environment| {
+            crate::engine::register_functions(environment, Arc::clone(&page_registry));
+        });
+
         crate::routes::register(app.routing(), endpoints);
 
         if registry.config().inject_assets {
@@ -169,8 +176,9 @@ impl Middleware for InjectAssets {
         let html = String::from_utf8_lossy(&collected.to_bytes()).into_owned();
         let csrf = crate::session::csrf_token().unwrap_or_default();
         let nonce = laravel::view::csp_nonce();
+        let rendered = LivewireRequest::current();
 
-        let html = inject(&html, &self.assets, &csrf, nonce.as_deref());
+        let html = inject(&html, &self.assets, &csrf, nonce.as_deref(), rendered.as_deref());
 
         Ok(Response::from_http(laravel::axum::http::Response::from_parts(
             parts,
@@ -180,15 +188,28 @@ impl Middleware for InjectAssets {
 }
 
 /// Puts the styles before `</head>` and the scripts before `</body>`, when both are there.
-fn inject(html: &str, assets: &FrontendAssets, csrf: &str, nonce: Option<&str>) -> String {
+fn inject(
+    html: &str,
+    assets: &FrontendAssets,
+    csrf: &str,
+    nonce: Option<&str>,
+    rendered: Option<&LivewireRequest>,
+) -> String {
     let mut html = html.to_owned();
 
-    if let Some(index) = html.rfind("</head>") {
+    let styles_done = rendered.is_some_and(LivewireRequest::styles_rendered);
+    let scripts_done = rendered.is_some_and(LivewireRequest::scripts_rendered);
+
+    if !styles_done
+        && let Some(index) = html.rfind("</head>")
+    {
         let styles = assets.styles().into_string();
         html.insert_str(index, &styles);
     }
 
-    if let Some(index) = html.rfind("</body>") {
+    if !scripts_done
+        && let Some(index) = html.rfind("</body>")
+    {
         let scripts = assets.scripts(csrf, nonce, &[]).into_string();
         html.insert_str(index, &scripts);
     }

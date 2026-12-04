@@ -108,6 +108,9 @@ pub struct LivewireRequest {
     mounting: Mutex<Vec<String>>,
     /// Whether this batch already checked the client's checksum-failure allowance.
     checksum_checked: AtomicBool,
+    /// Whether the page rendered the styles or scripts itself.
+    styles_rendered: AtomicBool,
+    scripts_rendered: AtomicBool,
     /// Assets already rendered in this request, so `@assets` renders once.
     rendered_assets: Mutex<BTreeSet<String>>,
     /// Scripts already rendered in this request, so `@script` renders once.
@@ -239,6 +242,30 @@ impl LivewireRequest {
     pub fn take_assets(&self) -> Vec<String> {
         let mut assets = Self::lock(&self.response_assets);
         std::mem::take(&mut *assets).into_iter().collect()
+    }
+
+    /// Records that the page called `livewire_styles()` itself, so the response does not add them
+    /// again.
+    pub fn mark_styles_rendered(&self) {
+        self.styles_rendered.store(true, Ordering::Release);
+    }
+
+    /// Whether the page called `livewire_styles()` itself.
+    #[must_use]
+    pub fn styles_rendered(&self) -> bool {
+        self.styles_rendered.load(Ordering::Acquire)
+    }
+
+    /// Records that the page called `livewire_scripts()` itself, so the response does not add them
+    /// again.
+    pub fn mark_scripts_rendered(&self) {
+        self.scripts_rendered.store(true, Ordering::Release);
+    }
+
+    /// Whether the page called `livewire_scripts()` itself.
+    #[must_use]
+    pub fn scripts_rendered(&self) -> bool {
+        self.scripts_rendered.load(Ordering::Acquire)
     }
 
     /// Marks an asset as rendered in this request, returning `false` when it already was.
