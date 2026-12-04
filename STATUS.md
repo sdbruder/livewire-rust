@@ -76,9 +76,13 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 
 These are gaps, not placeholders: nothing below is faked or stubbed, it is simply absent.
 
-1. **Slot fragments need the skip path.** `effects.slotFragments` exists upstream for a *skipped* child
-   render: the parent morphs the slots of a child it did not re-render. This port does not yet decide
-   `{skip:true}` for an unchanged reactive child, so there is nothing to carry.
+1. **Slots.** A paired tag's content does reach the child, but it arrives as a wire field: it sits in
+   the child's snapshot `data` and renders **escaped**, so markup a parent passes shows as text. The
+   remaining work, in order: pass `slot`/`slots` as render data rather than mount props (safe
+   markup, absent from the snapshot); wrap each slot in `FRAGMENT` markers carrying
+   `type=slot|name=…|token=…|id=<child id>` while the child renders, so a later parent render can
+   morph it; emit `effects.slotFragments` when the parent stubs a child (the skip path this port now
+   has); and use placeholder slots on a lazy child.
 2. **Persistent middleware and `wire:navigate`.** A page component's route keeps its own middleware,
    but an update does not replay it: nothing carries `memo.path`/`method`/`origin` or a registered
    persistent-middleware table, so a route guard runs on the page request only. The client's
