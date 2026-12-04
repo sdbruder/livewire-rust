@@ -67,19 +67,20 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Lazy and deferred components render a placeholder with `wire:init="__lazyLoad"`, then their view | done | `tests/livewire.rs` |
 | Island actions answer with `effects.islandFragments` instead of `effects.html`, in the action's mode | done | `tests/livewire.rs`, `cargo test --lib render` |
 | Page components: `page::render_page` mounts a component whose view extends the layout, and it stays live | done | `tests/livewire.rs` |
+| `@script`/`@assets` block preprocessing: numbering, both counters apart, and ordinary Jinja untouched | done | `cargo test --lib engine` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet
 
 These are gaps, not placeholders: nothing below is faked or stubbed, it is simply absent.
 
-1. **Persistent middleware and `wire:navigate`.** A page component's route keeps its own middleware,
+1. **Slot fragments need the skip path.** `effects.slotFragments` exists upstream for a *skipped* child
+   render: the parent morphs the slots of a child it did not re-render. This port does not yet decide
+   `{skip:true}` for an unchanged reactive child, so there is nothing to carry.
+2. **Persistent middleware and `wire:navigate`.** A page component's route keeps its own middleware,
    but an update does not replay it: nothing carries `memo.path`/`method`/`origin` or a registered
    persistent-middleware table, so a route guard runs on the page request only. The client's
    `wire:navigate` works as a plain GET; the server-side navigate bookkeeping is absent.
-2. **Slot fragments.** `@island` fragments round-trip and an island action re-renders only its
-   block, but an update never sends `effects.slotFragments`: a slot's markers need the nested
-   component's ID, which is assigned at render time in the parent, and no pass wires that yet.
 3. **Validation rules.** `ComponentContext::add_error` writes to `memo.errors`, which the browser's
    `$errors` bag reads, but no step runs the rules the derive records in `WireField.rules`: the
    framework's validator works on HTTP requests, and rendering a failure also needs the `@error`

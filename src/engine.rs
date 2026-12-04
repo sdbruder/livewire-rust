@@ -418,3 +418,67 @@ impl std::fmt::Debug for LivewireEngine {
             .finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{directive, preprocess_blocks};
+
+    #[test]
+    fn a_script_block_becomes_a_guarded_if_numbered_from_zero() {
+        let source = "<div>{% livewire_script %}window.run = 1;{% endlivewire_script %}{% livewire_script %}two{% endlivewire_script %}</div>";
+
+        let out = preprocess_blocks(source);
+
+        assert_eq!(
+            out,
+            "<div>{% if livewire_begin_asset(\"script:0\") %}window.run = 1;{% endif %}\
+             {% if livewire_begin_asset(\"script:1\") %}two{% endif %}</div>"
+        );
+        assert!(!out.contains("livewire_script"), "no block marker is left: {out}");
+    }
+
+    #[test]
+    fn assets_and_scripts_are_numbered_apart() {
+        let source = "{% livewire_assets %}a{% endlivewire_assets %}{% livewire_script %}s{% endlivewire_script %}";
+
+        let out = preprocess_blocks(source);
+
+        assert_eq!(
+            out,
+            "{% if livewire_begin_asset(\"assets:0\") %}a{% endif %}{% if livewire_begin_asset(\"script:0\") %}s{% endif %}"
+        );
+    }
+
+    #[test]
+    fn anything_else_is_left_exactly_as_it_was() {
+        for source in [
+            "",
+            "plain text",
+            "{% if count > 0 %}yes{% endif %}",
+            "{% for item in items %}{{ item }}{% endfor %}",
+            "<p>{ not jinja }</p>",
+        ] {
+            assert_eq!(preprocess_blocks(source), source, "{source:?} is untouched");
+        }
+    }
+
+    #[test]
+    fn a_directive_needs_its_own_word_and_a_close() {
+        // Whitespace inside the tags is allowed, as Jinja allows it.
+        assert!(directive("{%   livewire_script   %}body", "livewire_script").is_some());
+        assert!(directive("{%livewire_script%}", "livewire_script").is_some());
+
+        // A longer word is another directive, and a missing close is not a block at all.
+        assert!(directive("{% livewire_scripture %}", "livewire_script").is_none());
+        assert!(directive("{% livewire_script ", "livewire_script").is_none());
+        assert!(directive("{{ livewire_script }}", "livewire_script").is_none());
+    }
+
+    #[test]
+    fn a_directive_reports_its_whole_length() {
+        let tail = "{% livewire_assets %}rest";
+        let length = directive(tail, "livewire_assets").expect("the directive");
+
+        assert_eq!(&tail[length..], "rest", "the caller continues after the tag");
+    }
+}
