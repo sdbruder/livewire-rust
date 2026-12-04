@@ -38,19 +38,17 @@
   </aside>
   <article class="prose">
     <h1>Page components and guards</h1>
-    <p class="lede">A page component renders the whole document. An ordinary route mounts it, and the browser then drives it through the same update endpoint as any embedded component.</p>
+    <p class="lede">A page component renders a fragment, and the route wraps it in the layout. The browser then drives it through the same update endpoint as any embedded component.</p>
 
-    <h2>One component, one document</h2>
-    <p>An embedded component lives inside a page template. A page component is the page: its <code>.livewire</code> view extends the application layout, and the route answers with the component's rendered markup.</p>
+    <h2>One component, one fragment</h2>
+    <p>An embedded component lives inside a page template. A page component is the page: its
+    <code>.livewire</code> view is a fragment with one root element, exactly like an embedded
+    component's, and the route wraps that fragment in the layout.</p>
     <pre><code>{# resources/views/livewire/page-demo.livewire #}
-{% extends "layouts.app" %}
-
-{% block title %}{{ title }}{% endblock %}
-
-{% block content %}
+&lt;div data-page-demo&gt;
   &lt;h1&gt;{{ title }}&lt;/h1&gt;
-  &lt;button type="button" wire:click="click"&gt;Click&lt;/button&gt;
-{% endblock %}</code></pre>
+  &lt;button type="button" wire:click="click" data-click&gt;Click&lt;/button&gt;
+&lt;/div&gt;</code></pre>
     <p>The component is written like any other. It is registered under a name, derives <code>LivewireComponent</code>, and publishes its actions with <code>#[component]</code>:</p>
     <pre><code>use livewire::LivewireComponent;
 use livewire::component;
@@ -72,31 +70,44 @@ impl PageDemo {
         self.clicks += 1;
     }
 }</code></pre>
-    <p>Nothing about the update endpoint changes. The document carries <code>wire:id</code>, <code>wire:name</code>, <code>wire:snapshot</code>, and <code>wire:effects</code> like any component. The attributes land on the document's first root element, which is the layout's <code>&lt;html&gt;</code>.</p>
+    <p>Nothing about the update endpoint changes. The fragment carries <code>wire:id</code>,
+    <code>wire:name</code>, <code>wire:snapshot</code>, and <code>wire:effects</code> like any
+    component, and the attributes land on its own root element — never on the layout's
+    <code>&lt;html&gt;</code>. That matters: the client morphs the element that carries
+    <code>wire:id</code>, so a document morphed onto <code>&lt;html&gt;</code> would take the head
+    and body with it.</p>
 
     <h2>Mounting the page</h2>
-    <p>There is no router extension in this port. The route handler calls <code>livewire::page::render_page</code> and answers with the markup it returns:</p>
+    <p>There is no router extension in this port. The route handler calls
+    <code>livewire::page::render_page</code> for the fragment and wraps it in the layout:</p>
     <pre><code>use std::sync::Arc;
 
 use laravel::container::Inject;
-use laravel::http::Response;
-use laravel::view::Html;
+use laravel::view::{View, view};
 use livewire::ComponentRegistry;
 use livewire::component::Params;
 use serde_json::{Map, json};
 
-pub async fn page_demo(registry: Inject&lt;Arc&lt;ComponentRegistry&gt;&gt;) -&gt; Response {
+pub async fn page_demo(registry: Inject&lt;Arc&lt;ComponentRegistry&gt;&gt;) -&gt; View {
     let params = Params::Named(Map::from_iter([
         ("title".to_owned(), json!("A page component")),
     ]));
 
-    let html = livewire::page::render_page(&registry, "page-demo", params)
+    let fragment = livewire::page::render_page(&registry, "page-demo", params)
         .expect("the page component renders");
 
-    Response::new(Html::raw(html))
+    view(
+        "layouts.app",
+        json!({"title": "A page component", "content": fragment}),
+    )
 }</code></pre>
-    <p>The handler is async so it can fetch data first. The mount itself is synchronous: <code>render_page</code> runs the mount lifecycle and MiniJinja rendering, and returns the finished document. A failure comes back as an error the handler decides how to answer: an unregistered name, a failed mount, or a view with no single root element.</p>
-    <p>Wrap the string in <code>Html::raw</code>, as above. A plain string answers with <code>text/plain</code>, so the browser shows the markup as text; <code>Html</code> sends it as <code>text/html</code>.</p>
+    <p>The handler is async so it can fetch data first. The mount itself is synchronous:
+    <code>render_page</code> runs the mount lifecycle and MiniJinja rendering, and returns the
+    finished fragment. A failure comes back as an error the handler decides how to answer: an
+    unregistered name, a failed mount, or a view with no single root element.</p>
+    <p>The layout renders <code>{{ content|safe }}</code> inside its <code>content</code> block, so
+    the fragment is markup, not text; a view that extends the layout itself still overrides that
+    block and works as before.</p>
 
     <h2>Route parameters as mount props</h2>
     <p>Params reach the component through <code>Params::Named</code>. The derive matches each key to a wire-public field, through <code>camel_case</code>, and hydrates the field before <code>mount</code> runs. The declared <code>mount</code> arguments are read from the same params, by name or by position, and a parameter declared <code>Option&lt;T&gt;</code> may be absent.</p>

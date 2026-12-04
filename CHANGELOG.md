@@ -5,6 +5,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The guide describes the fragment-and-layout model of page components and lists the upload
+  safeguards.
+
 ## [0.1.2] 2026-12-05
 
 The upload endpoint is public, so it now treats a visitor's bytes as a stranger's.

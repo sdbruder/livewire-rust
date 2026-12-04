@@ -91,6 +91,24 @@ pub struct Upload {
 <pre><code>storage/app/private/livewire-tmp/7kQ2xN4pR8sT1vW6yZ3b.jpg</code></pre>
     <p>The name is twenty random alphanumeric characters. An extension is appended only when the browser's file name has one of one to eight ASCII alphanumeric characters; else the stored file has none. The browser's name is never used as a path, so a <code>../</code> in a file name cannot leave the directory.</p>
 
+    <h2>What keeps it safe</h2>
+    <p>The endpoint is public, so the crate treats every byte as a stranger's:</p>
+    <ul>
+      <li>the URL is signed for one component and expires; a bad signature answers <code>401</code>
+      before a file is read, and the server generates the temporary name, so a browser cannot choose
+      a path;</li>
+      <li>the size rule is read before the body is stored, and the route carries the configured
+      throttle;</li>
+      <li>every successful upload also bounds the directory: files older than an hour go, then the
+      oldest until it fits 64 MiB, so an abandoned upload cannot fill the disk between scheduled
+      cleanups;</li>
+      <li>a preview serves only the configured extensions, with <code>nosniff</code>, a
+      <code>default-src 'none'; sandbox</code> policy, and a sanitized
+      <code>Content-Disposition</code>, so an uploaded SVG cannot run script and the browser cannot
+      guess a type;</li>
+      <li><code>_removeUpload</code> deletes the file at once.</li>
+    </ul>
+
     <h2 id="preview">Preview</h2>
     <p><code>preview-file/{filename}</code> serves the stored bytes with the content type matching the extension. The extension must be one the configuration lists in <code>preview_mimes</code>; a name that is unsafe or an extension that is not listed is <code>403</code>, and a file that is not there is <code>404</code>.</p>
     <p>The content types are a fixed table: <code>png</code>, <code>gif</code>, <code>bmp</code>, <code>svg</code>, <code>jpg</code>/<code>jpeg</code>, <code>webp</code>, <code>wav</code>, <code>mp3</code>/<code>mpga</code>, <code>m4a</code>, <code>mp4</code>, <code>mov</code>, <code>avi</code>, <code>wmv</code>, and <code>pdf</code>. <code>wma</code> is on the allowlist but has no entry in that table, so it is served as <code>application/octet-stream</code>.</p>
