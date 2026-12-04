@@ -652,7 +652,7 @@ pub fn plan_stubs(base: Option<&Path>) -> Vec<Planned> {
     vec![
         Planned {
             path: root.join("component.rs.stub"),
-            contents: module_source("Dummy", "dummy", "<div>\n    <h2>Dummy</h2>\n</div>", Some("livewire.dummy")),
+            contents: module_source("Dummy", "dummy", "<div>\n    <h2>Dummy</h2>\n</div>", Some("dummy")),
         },
         Planned {
             path: root.join("view.livewire.stub"),
