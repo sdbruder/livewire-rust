@@ -5,6 +5,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The site's header links the live example on every page.
+
 ## [0.1.1] 2026-12-05
 
 A patch release: the defects the feature lab exposed, and the helper they needed.
