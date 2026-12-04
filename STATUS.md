@@ -70,19 +70,17 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `@script`/`@assets` block preprocessing: numbering, both counters apart, and ordinary Jinja untouched | done | `cargo test --lib engine` |
 | Reactive props: a child takes its parent's value, and an unchanged child answers `{skip:true}` | done | `tests/livewire.rs` |
 | An update keeps the children its snapshot recorded, so a parent's render stubs them instead of remounting | done | `tests/livewire.rs` |
+| A slot renders as safe markup, out of the snapshot's `data`, and survives the child's later renders | done | `tests/livewire.rs`, `cargo test --lib render` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet
 
 These are gaps, not placeholders: nothing below is faked or stubbed, it is simply absent.
 
-1. **Slots.** A paired tag's content does reach the child, but it arrives as a wire field: it sits in
-   the child's snapshot `data` and renders **escaped**, so markup a parent passes shows as text. The
-   remaining work, in order: pass `slot`/`slots` as render data rather than mount props (safe
-   markup, absent from the snapshot); wrap each slot in `FRAGMENT` markers carrying
-   `type=slot|name=…|token=…|id=<child id>` while the child renders, so a later parent render can
-   morph it; emit `effects.slotFragments` when the parent stubs a child (the skip path this port now
-   has); and use placeholder slots on a lazy child.
+1. **Slot morphing.** A slot now renders as markup and stays out of `data`, but it is not yet a
+   morphable fragment: the child renders it without `FRAGMENT` markers, so a parent render that
+   stubs the child has no `effects.slotFragments` to send and the browser cannot update a slot
+   in place.
 2. **Persistent middleware and `wire:navigate`.** A page component's route keeps its own middleware,
    but an update does not replay it: nothing carries `memo.path`/`method`/`origin` or a registered
    persistent-middleware table, so a route guard runs on the page request only. The client's

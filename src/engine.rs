@@ -129,6 +129,16 @@ pub fn render_inline(
     source: &'static str,
     data: &Map<String, serde_json::Value>,
 ) -> Result<String, crate::error::LivewireError> {
+    render_inline_with(registry, source, data, &Map::new())
+}
+
+/// Renders an inline view with `markup` marked safe, so a slot's elements are not escaped.
+pub fn render_inline_with(
+    registry: &Arc<ComponentRegistry>,
+    source: &'static str,
+    data: &Map<String, serde_json::Value>,
+    markup: &Map<String, serde_json::Value>,
+) -> Result<String, crate::error::LivewireError> {
     let identity = TemplateIdentity {
         name: "inline".to_owned(),
         source: "inline".to_owned(),
@@ -144,10 +154,21 @@ pub fn render_inline(
         }
     })?;
 
+    let safe: Value = markup
+        .iter()
+        .map(|(name, html)| {
+            (
+                name.as_str(),
+                Value::from_safe_string(html.as_str().unwrap_or_default().to_owned()),
+            )
+        })
+        .collect();
+
     let context = merge_maps([
         crate::jinja_helpers::session_context(crate::session::current().as_ref()),
         crate::jinja_helpers::old_input_context(None),
         json_map(data),
+        safe,
     ]);
 
     template

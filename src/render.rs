@@ -103,6 +103,7 @@ fn mount_with(
         })?;
 
     let id = laravel::str::random(20);
+    let (params, slots) = take_slots(params);
     let (component_params, forwarded) = separate(params, fields, attributes);
 
     request.register(
@@ -117,6 +118,12 @@ fn mount_with(
 
     let mut context = ComponentContext::mounting(id.clone(), name.to_owned(), http_request);
     context.request_metadata = forwarded.clone();
+
+    // A slot is content the parent renders, not component state: it is kept out of `data` so the
+    // snapshot does not carry it, and out of the mount params so no field can claim it.
+    if !slots.is_empty() {
+        context.memo.insert("slots".to_owned(), Value::Object(slots.clone()));
+    }
 
     registry.run_hooks(&HookEvent::BeforeMount { name });
 
@@ -161,7 +168,7 @@ fn mount_with(
             // into it; the browser replaces its contents when the component loads.
             String::from("<div></div>")
         } else {
-            render_component(registry, &*component, &context.id, name, request)?
+            render_component(registry, &*component, &context.id, name, request, &slots)?
         }
     };
 
@@ -212,6 +219,25 @@ fn mount_with(
         snapshot,
         effects: context.effects,
     })
+}
+
+/// Splits the slot content a parent passed out of the mount params.
+///
+/// `slot` is the paired tag's content and `slots` holds named ones; neither is a component field,
+/// so neither reaches `mount` or the snapshot's `data`.
+fn take_slots(params: Params) -> (Params, Map<String, Value>) {
+    let Params::Named(mut names) = params else {
+        return (params, Map::new());
+    };
+
+    let mut slots = Map::new();
+    for name in ["slot", "slots"] {
+        if let Some(content) = names.remove(name) {
+            slots.insert(name.to_owned(), content);
+        }
+    }
+
+    (Params::Named(names), slots)
 }
 
 /// Whether an update can be answered with `skip` instead of a render.
@@ -345,6 +371,7 @@ fn render_component(
     id: &str,
     name: &str,
     request: &Arc<LivewireRequest>,
+    slots: &Map<String, Value>,
 ) -> Result<String, LivewireError> {
     let view = component.render()?;
 
@@ -353,9 +380,11 @@ fn render_component(
     data.remove("__meta__");
     data.extend(component.computed_values(id));
 
+
+
     let _rendering = request.push_rendering(id);
 
-    let html = render_view(registry, &view, data)?;
+    let html = render_view_with(registry, &view, data, slots)?;
 
     let roots = html::count_root_elements(&html);
     if roots == 0 {
@@ -380,17 +409,37 @@ pub fn render_view(
     view: &ComponentView,
     data: Map<String, Value>,
 ) -> Result<String, LivewireError> {
+    render_view_with(registry, view, data, &Map::new())
+}
+
+/// Renders a component's view with `markup` marked safe, which is how a slot renders as elements
+/// rather than as text.
+fn render_view_with(
+    registry: &Arc<ComponentRegistry>,
+    view: &ComponentView,
+    data: Map<String, Value>,
+    markup: &Map<String, Value>,
+) -> Result<String, LivewireError> {
     match view {
-        ComponentView::Named(name) => laravel::view::view(name.clone(), Value::Object(data))
-            .render()
-            .map(|html| html.into_string())
-            .map_err(|error| LivewireError::ViewNotFound {
-                view: format!("{name}: {error}"),
-            }),
+        ComponentView::Named(name) => {
+            let mut page = laravel::view::view(name.clone(), Value::Object(data));
+            for (slot, html) in markup {
+                page = page.with_html(
+                    slot.clone(),
+                    laravel::view::Html::raw(html.as_str().unwrap_or_default()),
+                );
+            }
+
+            page.render()
+                .map(|html| html.into_string())
+                .map_err(|error| LivewireError::ViewNotFound {
+                    view: format!("{name}: {error}"),
+                })
+        }
         ComponentView::Inline { source, data: extra } => {
             let mut data = data;
             data.extend(extra.clone());
-            crate::engine::render_inline(registry, source, &data)
+            crate::engine::render_inline_with(registry, source, &data, markup)
         }
     }
 }
@@ -1041,9 +1090,16 @@ pub async fn update(
         });
     }
 
+    // The slots the parent passed at mount stay available to every later render of the child.
+    let slots = snapshot
+        .memo_value("slots")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+
     let html = {
         let _rendering = request.push_rendering(&id);
-        render_component(registry, &*component, &id, &name, &request)?
+        render_component(registry, &*component, &id, &name, &request, &slots)?
     };
 
     // The browser morphs an island's fragment in place, so the whole component's markup would only
@@ -1238,6 +1294,32 @@ mod tests {
         let error = apply_update(&mut component, fields(), Some(2), "config.a.b.c", Value::from(1)).expect_err("too deep");
 
         assert!(matches!(error, LivewireError::NestingDepthExceeded { max: 2, .. }));
+    }
+
+    #[test]
+    fn slots_leave_the_mount_params() {
+        let params = Params::Named(Map::from_iter([
+            ("step".to_owned(), Value::from(1)),
+            ("slot".to_owned(), Value::from("<em>x</em>")),
+            ("slots".to_owned(), Value::from("named")),
+        ]));
+
+        let (params, slots) = take_slots(params);
+
+        let Params::Named(params) = params else { panic!("named params") };
+        assert_eq!(params.get("step"), Some(&Value::from(1)), "a real param stays");
+        assert!(params.get("slot").is_none(), "the slot is not a mount param");
+        assert!(params.get("slots").is_none());
+        assert_eq!(slots.get("slot"), Some(&Value::from("<em>x</em>")));
+        assert_eq!(slots.get("slots"), Some(&Value::from("named")));
+    }
+
+    #[test]
+    fn positional_params_carry_no_slots() {
+        let (params, slots) = take_slots(Params::List(vec![Value::from(1)]));
+
+        assert!(matches!(params, Params::List(_)));
+        assert!(slots.is_empty());
     }
 
     #[test]
