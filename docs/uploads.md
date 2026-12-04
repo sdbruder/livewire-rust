@@ -111,6 +111,22 @@ demo accumulates the lines in a field for that reason; upstream behaves the same
 | browser: over-size file | the error appears and no file is stored |
 | stream: raw body | the four headers, ordered frames, and a final parseable payload |
 
+## What keeps it safe
+
+The upload endpoint is public, so the crate treats every byte as a stranger's:
+
+- the URL is signed for one component and expires; an invalid signature answers `401` before a file
+  is read, and a name that could leave the directory answers `403`;
+- the browser never names a path: the server generates the temporary name;
+- the size rule (`max:<kilobytes>`) is read before the body is stored, and the route carries the
+  configured throttle (60 attempts a minute by default);
+- a preview serves only the extensions the configuration allows, with `X-Content-Type-Options:
+  nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, and a sanitized
+  `Content-Disposition`, so an SVG cannot run a script and a browser cannot guess a type;
+- every upload also bounds the directory (`trim`): files older than an hour go, then the oldest until
+  the directory fits 64 MiB, so an abandoned upload cannot fill the disk between scheduled runs;
+- `_removeUpload` deletes the file at once.
+
 ## Cleanup
 
 The temporary directory holds uploads nobody finished. Prune it from the schedule:

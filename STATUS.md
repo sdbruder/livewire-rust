@@ -93,6 +93,10 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 
 ## Deviations from upstream
 
+- **A page component renders a fragment.** `page::render_page` returns the component's markup, and
+  the route wraps it in the layout (`view("layouts.app", {"title", "content"})`). The component's
+  root is an element, not `<html>`, so an update morphs the fragment the way upstream's layout
+  wrapping does; a document morphed onto `<html>` would remove head and body.
 - **`wire:navigate` is the client's.** The links swap the body of a plain GET response; the server
   answers an ordinary page, as upstream does. There is no separate navigation endpoint to port.
 - **A persistent guard is a Rust trait**, `PersistentMiddleware::handle(request, page)`, registered

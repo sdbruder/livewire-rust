@@ -26,6 +26,7 @@ test('the lab mounts every point and logs nothing', async ({ page }) => {
 
   await expect(page.locator('h1')).toHaveText('Feature lab')
   await expect(page.locator('[data-point]')).toHaveCount(15)
+  await expect(page.locator('.snippet')).toHaveCount(15)
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
@@ -106,12 +107,30 @@ test('the island ticks in place, and the scripts ran once for the whole page', a
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('a page component updates without replacing the document', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/page-demo')
+  await expect(page).toHaveTitle(/A page component/)
+
+  await page.locator('[data-click]').click()
+  await expect(page.locator('[data-clicks]')).toHaveText('1')
+  await page.locator('[data-click]').click()
+  await expect(page.locator('[data-clicks]')).toHaveText('2')
+
+  // A document morphed onto <html> would leave the body empty; the page must still exist.
+  await expect(page.locator('h1')).toHaveText('A page component')
+  await expect(page.locator('header')).toBeVisible()
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('the lab is the home page, and the demo pages it replaced are gone', async ({ page }) => {
   const errors = await watchConsole(page)
 
   await page.goto('/')
   await expect(page.locator('h1')).toHaveText('Feature lab')
   await expect(page.locator('[data-point]')).toHaveCount(15)
+  await expect(page.locator('.snippet')).toHaveCount(15)
   await expect(page.locator('[data-point="07"]')).toContainText('Rendered on the second request')
 
   // The page itself is clean; a visit to a removed page logs the browser's own 404, so record the

@@ -249,6 +249,80 @@ pub fn filename_is_safe(filename: &str) -> bool {
         && filename != "."
 }
 
+/// The most the temporary directory may hold, in bytes.
+const DIRECTORY_LIMIT: u64 = 64 * 1024 * 1024;
+
+/// How long a temporary file may sit unused before the next upload deletes it.
+const UNUSED_LIFETIME_SECONDS: u64 = 60 * 60;
+
+/// Deletes what an abandoned upload left, then the oldest files until the directory fits `max_bytes`.
+///
+/// The upload endpoint is public, so it cannot rely on a scheduled cleanup alone: a burst of
+/// uploads with no visitor would otherwise fill the disk between runs. Deletion is oldest first,
+/// which keeps the newest files — the ones a browser is still working with — longest.
+pub async fn trim(directory: &Path, max_bytes: u64, unused: std::time::Duration) -> std::io::Result<u64> {
+    let mut entries = match tokio::fs::read_dir(directory).await {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(error),
+    };
+
+    struct Candidate {
+        path: std::path::PathBuf,
+        bytes: u64,
+        modified: std::time::SystemTime,
+    }
+
+    let mut files: Vec<Candidate> = Vec::new();
+    let mut total = 0u64;
+    let mut removed = 0u64;
+
+    while let Some(entry) = entries.next_entry().await? {
+        let Ok(metadata) = entry.metadata().await else {
+            continue;
+        };
+
+        if !metadata.is_file() {
+            continue;
+        }
+
+        let modified = metadata.modified().unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+        let abandoned = modified.elapsed().is_ok_and(|age| age > unused);
+
+        if abandoned {
+            if tokio::fs::remove_file(entry.path()).await.is_ok() {
+                removed += 1;
+            }
+
+            continue;
+        }
+
+        total += metadata.len();
+        files.push(Candidate {
+            path: entry.path(),
+            bytes: metadata.len(),
+            modified,
+        });
+    }
+
+    if total > max_bytes {
+        files.sort_by_key(|file| file.modified);
+
+        for file in files {
+            if total <= max_bytes {
+                break;
+            }
+
+            if tokio::fs::remove_file(&file.path).await.is_ok() {
+                total = total.saturating_sub(file.bytes);
+                removed += 1;
+            }
+        }
+    }
+
+    Ok(removed)
+}
+
 /// Deletes the temporary uploads older than `age`, and reports how many it deleted.
 ///
 /// A scheduled task runs this: an upload the browser never finished has no owner after its signed
@@ -349,7 +423,33 @@ pub async fn preview(
         response.headers_mut().insert("content-type", value);
     }
 
+    // A temporary file is a visitor's bytes: never let the browser guess its type, never let it
+    // run anything (an SVG may carry script), and name it so a download keeps the name.
+    if let Ok(value) = "nosniff".parse() {
+        response.headers_mut().insert("x-content-type-options", value);
+    }
+    if let Ok(value) = "default-src 'none'; sandbox".parse() {
+        response.headers_mut().insert("content-security-policy", value);
+    }
+    if let Ok(value) = format!("inline; filename=\"{}\"", header_filename(&filename)).parse() {
+        response.headers_mut().insert("content-disposition", value);
+    }
+
     response
+}
+
+/// A name safe to put in a response header: letters, digits, dot, dash, underscore.
+fn header_filename(filename: &str) -> String {
+    filename
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '_') {
+                character
+            } else {
+                '_'
+            }
+        })
+        .collect()
 }
 
 /// The content type a previewed extension is served with.
@@ -444,6 +544,15 @@ pub async fn store_with(request: &Request, config: &LivewireConfig) -> Response 
         paths.push(Value::from(format!("livewire-file:{name}")));
     }
 
+    // The endpoint is public: each write also bounds the directory, deleting what an abandoned
+    // upload left behind and the oldest files once the cap is reached.
+    let _ = trim(
+        Path::new(&directory),
+        DIRECTORY_LIMIT,
+        std::time::Duration::from_secs(UNUSED_LIFETIME_SECONDS),
+    )
+    .await;
+
     let body = Value::Object(Map::from_iter([("paths".to_owned(), Value::Array(paths))]));
     let mut response = Response::new(body.to_string());
     if let Ok(value) = "application/json".parse() {
@@ -490,6 +599,28 @@ mod tests {
             None,
             "an unreadable rule does not guess"
         );
+    }
+
+    #[tokio::test]
+    async fn trim_keeps_the_newest_files_and_deletes_the_rest() {
+        let directory = std::env::temp_dir().join(format!("livewire-trim-{}", laravel::str::random(8)));
+        tokio::fs::create_dir_all(&directory).await.expect("a directory");
+
+        for name in ["a", "b", "c"] {
+            tokio::fs::write(directory.join(name), [0u8; 10]).await.expect("a file");
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+
+        // Ten bytes each, a cap of twenty-five: the oldest goes.
+        assert_eq!(super::trim(&directory, 25, std::time::Duration::from_secs(3_600)).await.expect("a trim"), 1);
+        assert!(!directory.join("a").exists(), "the oldest file went");
+        assert!(directory.join("b").exists() && directory.join("c").exists(), "the newest stay");
+
+        // Nothing is recent enough when the lifetime is zero.
+        assert_eq!(super::trim(&directory, 1_024, std::time::Duration::ZERO).await.expect("a trim"), 2);
+        assert!(tokio::fs::read_dir(&directory).await.expect("entries").next_entry().await.expect("an entry").is_none());
+
+        tokio::fs::remove_dir(&directory).await.expect("cleanup");
     }
 
     #[test]
