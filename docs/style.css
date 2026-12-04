@@ -116,6 +116,15 @@ aside.toc a[aria-current="page"] { color: var(--fg); border-left-color: var(--ac
 .callout p:last-child { margin-bottom: 0; }
 .callout strong { color: var(--fg); }
 
+/* cards and steps keep an identifier whole, so `#` never ends a line alone */
+.card code, .steps code { white-space: nowrap; }
+
+/* numbered steps */
+.steps { counter-reset: step; list-style: none; padding: 0; margin: 0; display: grid; gap: .7rem; }
+.steps li { counter-increment: step; position: relative; padding: .85rem 1rem .85rem 3rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.steps li::before { content: counter(step); position: absolute; left: 1rem; top: .8rem; font: 700 .85rem/1.6 var(--mono); color: var(--accent); }
+.steps strong { color: var(--fg); }
+
 /* footer */
 footer.site { padding: 2.5rem 0; color: var(--muted); font-size: .92rem; }
 footer.site p { margin: 0 0 .35rem; }

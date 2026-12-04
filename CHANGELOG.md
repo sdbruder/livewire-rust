@@ -5,6 +5,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The overview page now carries the release's four tables as first-class sections: the features, the
+  known shortcomings with their consequences, the ordered path to parity, and the differences that
+  are inherent to the platform. The reference matrix links each of them.
+
 ## [0.1.0] 2026-12-04
 
 The first release. Livewire 4.x, pinned at the upstream commit `e8ffabe` (2026-12-01), as a Rust

@@ -60,28 +60,48 @@
   <h2>Components as Rust types, views as Jinja.</h2>
   <div class="features grid">
     <article class="card">
-      <h3>Typed components</h3>
-      <p>A struct with <code>#[derive(LivewireComponent)]</code> and an impl with <code>#[livewire::component]</code>. Fields carry their wire role: <code>skip</code>, <code>locked</code>, <code>modelable</code>, <code>reactive</code>, <code>session</code>, <code>url</code>, <code>validate</code>.</p>
+      <h3>Protocol and security</h3>
+      <p>The snapshot <code>{data, memo, checksum}</code>, HMAC-SHA256 with the application key, release tokens, the checksum-failure allowance, and the four payload limits. A tampered body is <code>419</code>, a flood is <code>429</code>, and production leaks no message.</p>
     </article>
     <article class="card">
-      <h3>Snapshots with a checksum</h3>
-      <p>State travels as <code>{data, memo, checksum}</code>. The server signs it with the application key, refuses a tampered body with <code>419</code>, and rate-limits repeated failures.</p>
+      <h3>Components and lifecycle</h3>
+      <p><code>#[derive(LivewireComponent)]</code> builds the wire field table in declaration order; <code>#[livewire::component]</code> forwards the lifecycle and publishes actions, listeners, <code>renderless</code>, <code>json</code>, <code>async</code>, <code>isolate</code>, and <code>computed</code>.</p>
     </article>
     <article class="card">
-      <h3>Jinja templates</h3>
-      <p>Views are <code>.livewire</code> files on MiniJinja, with <code>&lt;livewire:name /&gt;</code>, <code>@if</code>, <code>@this</code>, <code>@entangle</code>, <code>@island</code> and the morph markers the client's DOM diff needs.</p>
+      <h3>Updates and actions</h3>
+      <p>Dotted paths with <code>__rm__</code> removal, missing-object creation, a depth guard, locked-field rejection, typed action parameters, and the internal <code>$refresh</code>, <code>$set</code>, and <code>$commit</code> calls.</p>
     </article>
     <article class="card">
-      <h3>Uploads and streams</h3>
-      <p>Signed temporary uploads with previews and rules, and streamed answers that arrive as frames before the final payload — the client handles both without a change.</p>
+      <h3>Rendering</h3>
+      <p><code>.livewire</code> templates on MiniJinja with the framework's helpers, <code>livewire:name</code>, <code>@this</code>, <code>@entangle</code>, <code>@assets</code>, <code>@script</code>, <code>@island</code>, <code>@teleport</code>, <code>@persist</code>, morph markers, and root-tag injection that never reformats your markup.</p>
     </article>
     <article class="card">
-      <h3>Pages and guards</h3>
-      <p>A page component mounts from a route, records its path, method, and origin in the snapshot, and replays registered guards on every update it drives.</p>
+      <h3>Interactions and effects</h3>
+      <p>Validation into <code>memo.errors</code> as the client indexes it, events, <code>xjs</code>/<code>js</code>, JSON returns, authorization answering <code>403</code>, redirects, downloads, and streamed frames before the final payload.</p>
+    </article>
+    <article class="card">
+      <h3>Composition</h3>
+      <p>Nesting with <code>memo.children</code>, slots as child fragments, reactive props answering <code>{skip:true}</code>, lazy and deferred placeholders, islands, per-component JS and CSS modules, single-file and module-and-view components.</p>
     </article>
     <article class="card">
       <h3>Persistence</h3>
-      <p>Model references behind the <code>database</code> feature, paginators built from the page's own path and query, computed properties with request memo and cache.</p>
+      <p><code>#[livewire(model)]</code> with <code>ModelRef&lt;T&gt;</code> behind the <code>database</code> feature, fetched before render and <code>404</code> on a missing row; pagination over the framework's own paginator; computed properties memoized per request.</p>
+    </article>
+    <article class="card">
+      <h3>Pages and guards</h3>
+      <p>A page component mounts from a route and records its path, method, and origin — whatever method rendered it. An update from another origin answers <code>404</code>, and registered <code>PersistentMiddleware</code> guards run on every update the page drives.</p>
+    </article>
+    <article class="card">
+      <h3>Uploads and streams</h3>
+      <p>Signed local uploads with previews and a configured throttle, the four upload actions with their dispatch events, the scheduled pruner, and streamed answers the unchanged client already reads.</p>
+    </article>
+    <article class="card">
+      <h3>Commands and testing</h3>
+      <p><code>make:livewire</code> with its five generation modes, <code>livewire:config</code>, <code>:layout</code>, <code>:convert</code>, <code>:publish</code>, <code>:stubs</code>, and the <code>Testable</code> harness that mounts, sets, calls, and asserts without HTTP.</p>
+    </article>
+    <article class="card">
+      <h3>The browser runtime</h3>
+      <p>Upstream's runtime, vendored and built deterministically, with its Vitest suite intact. Normal, CSP, and minified bundles and their maps are served by the crate; <code>inject_assets</code> never doubles an explicit helper.</p>
     </article>
   </div>
 </div></section>
@@ -126,23 +146,62 @@ route.get("/livewire/counter", livewire::counter);</code></pre>
   </div>
 </div></section>
 
-<section id="honest"><div class="wrap">
-  <p class="kicker">04 · Honest scope</p>
-  <h2>What is here, and what is not.</h2>
-  <p class="section-lede">A port that claims everything has stopped reading its own tests. <code>STATUS.md</code> in the repository is the source of truth; the summary below is current.</p>
+<section id="shortcomings"><div class="wrap">
+  <p class="kicker">04 · Shortcomings</p>
+  <h2>What 0.1.0 does not do.</h2>
+  <p class="section-lede">Each row is a behaviour the source shows, not a missing test. The full account, with the proof for every other row, is <code>STATUS.md</code> in the repository.</p>
   <div class="table-scroll"><table>
-    <thead><tr><th>Area</th><th>State</th></tr></thead>
+    <thead><tr><th>Gap</th><th>Consequence</th></tr></thead>
     <tbody>
-      <tr><td>Components, snapshots, checksums, hydration, updates</td><td>done, with HTTP and browser tests</td></tr>
-      <tr><td>Views, direct injection, nesting, slots, lazy, islands, modules, single-file components</td><td>done</td></tr>
-      <tr><td>Actions, validation, events, effects, redirects, downloads, JS evaluation</td><td>done</td></tr>
-      <tr><td>Uploads (local disk), previews, streaming, cleanup schedule</td><td>done</td></tr>
-      <tr><td>Page components, persistent guards, route context and origin checks</td><td>done</td></tr>
-      <tr><td>Model references, pagination, computed properties</td><td>done behind the <code>database</code> feature</td></tr>
-      <tr><td>Form objects: a nested struct with <code>#[livewire(form)]</code></td><td>done, updated by path</td></tr>
-      <tr><td><code>livewire:form</code> and <code>livewire:attribute</code> generators; S3 storage</td><td>absent; the reason is in <code>STATUS.md</code></td></tr>
+      <tr><td><code>#[livewire(modelable)]</code> is parsed, and <code>memo.bindings</code> is read but never written</td><td>a modelable child behaves as an ordinary child</td></tr>
+      <tr><td>The module endpoints exist, but no <code>scriptModule</code> or <code>styleModule</code> effect is emitted</td><td>a render does not load a component's JavaScript or CSS module</td></tr>
+      <tr><td><code>component_layout</code> and the <code>layout</code>/<code>title</code> options are inert</td><td>a page component extends a layout in its own view</td></tr>
+      <tr><td><code>temporary_file_upload.disk</code> and <code>.cleanup</code> are not read</td><td>the local disk and the application's schedule are the only behaviour</td></tr>
+      <tr><td><code>livewire:form</code> has no generator here</td><td>the form struct is written by hand; the form object itself works</td></tr>
+      <tr><td><code>livewire:attribute</code> has no generator here</td><td>behaviour is a macro, so there is no attribute class to write</td></tr>
+      <tr><td>S3 storage is absent</td><td>no presigned uploads, and no bucket-lifecycle branch in the cleanup command</td></tr>
+      <tr><td>No Jinja <code>@error</code> or old-input helpers</td><td>a template reads validation messages from <code>memo.errors</code></td></tr>
+      <tr><td><code>Option&lt;ModelRef&lt;T&gt;&gt;</code> and <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code> are refused by the macro</td><td>a nullable relation is a defaulted reference that reports <code>None</code></td></tr>
+      <tr><td>Only <code>max:&lt;kilobytes&gt;</code> of the upload rules is read</td><td>other rule strings are ignored by the upload endpoint</td></tr>
+      <tr><td>The fixtures cite the pinned PHP sources; no PHP application was executed</td><td>protocol shapes are verified against source text, not against an oracle</td></tr>
     </tbody>
   </table></div>
+</div></section>
+
+<section id="parity"><div class="wrap">
+  <p class="kicker">05 · Toward parity</p>
+  <h2>What comes next, in order.</h2>
+  <p class="section-lede">The remaining work for a complete 4.x port. Nothing here is a redesign; each item closes a gap the table above names.</p>
+  <ol class="steps">
+    <li><strong><code>livewire:form</code></strong> — write the struct an <code>#[livewire(form)]</code> field expects.</li>
+    <li><strong>Module effects</strong> — emit <code>scriptModule</code>, <code>childScriptModules</code>, <code>styleModule</code>, and <code>globalStyleModule</code>.</li>
+    <li><strong><code>modelable</code></strong> — write <code>memo.bindings</code> and the binding directives, then partition parent and child updates.</li>
+    <li><strong><code>component_layout</code></strong> — wrap a page component that extends nothing.</li>
+    <li><strong>Upload settings</strong> — read <code>disk</code> and <code>cleanup</code>; add S3 presigning and the lifecycle branch.</li>
+    <li><strong>Template validation helpers</strong> — <code>@error</code> and old input in Jinja.</li>
+    <li><strong>A PHP oracle run</strong> — regenerate the protocol fixtures from the pinned application, if its dependencies install.</li>
+    <li><strong>Nullable model references</strong> — hydrate <code>Option&lt;ModelRef&lt;T&gt;&gt;</code> and <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code>.</li>
+  </ol>
+</div></section>
+
+<section id="by-design"><div class="wrap">
+  <p class="kicker">06 · By design</p>
+  <h2>What will never match PHP.</h2>
+  <p class="section-lede">These are not gaps to close later. Rust is not PHP, and pretending otherwise would produce a second, worse framework.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Difference</th><th>Why it is inherent</th><th>What you see</th></tr></thead>
+    <tbody>
+      <tr><td><strong>A component is a type</strong></td><td>no reflection, and the wire never names a class to instantiate</td><td>the field's Rust type is the allowlist; an unknown type is <code>419</code> or <code>422</code> where PHP answers <code>500</code></td></tr>
+      <tr><td><strong>Behaviour is a macro</strong></td><td>Rust attributes are compile-time; there is no runtime attribute registry</td><td><code>#[livewire(..)]</code> and <code>#[component]</code> replace <code>Livewire\Attributes\*</code> classes</td></tr>
+      <tr><td><strong>Views are Jinja</strong></td><td>the framework ships no Blade engine</td><td><code>{% if %}</code> and <code>{% for %}</code>, morph markers from the preprocessor, no <code>@php</code> and no Blade components</td></tr>
+      <tr><td><strong>No container injection into actions</strong></td><td>the framework injects handler parameters, not action bodies</td><td>services arrive as action parameters or are resolved explicitly</td></tr>
+      <tr><td><strong>Snapshots are runtime-specific</strong></td><td>a Rust snapshot cannot be driven by PHP, nor the reverse</td><td>the envelope, checksum, and client contract match; the state does not cross runtimes</td></tr>
+      <tr><td><strong>State is request-local</strong></td><td>statics and weak maps are PHP constructs; concurrency is Tokio's</td><td>nothing is process-global, so parallel requests cannot leak into each other</td></tr>
+      <tr><td><strong>Maintenance is Rust</strong></td><td>there is no PHP console file for a command to edit</td><td>upload cleanup is a <code>with_schedule</code> task in the application, not a generated entry</td></tr>
+      <tr><td><strong>Commands generate Rust</strong></td><td>the authoring unit is a module, not a class</td><td><code>make:livewire</code> writes <code>src/livewire/*.rs</code> plus <code>.livewire</code> views, with the same names, options, and conflict rules</td></tr>
+    </tbody>
+  </table></div>
+  <p class="section-lede" style="margin-top:1.4rem">The record these sections summarise is in <a href="https://github.com/sdbruder/livewire-rust/blob/main/STATUS.md">STATUS.md</a> and the <a href="https://github.com/sdbruder/livewire-rust/blob/v0.1.0/CHANGELOG.md">0.1.0 release notes</a>.</p>
 </div></section>
 </main>
 
