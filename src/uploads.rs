@@ -278,6 +278,64 @@ pub fn temporary_path(config: &LivewireConfig) -> PathBuf {
     Path::new("storage/app/private").join(temporary_directory(config))
 }
 
+/// The preview endpoint: serves a temporary file whose kind may be previewed.
+pub async fn preview(
+    registry: laravel::container::Inject<Arc<crate::registry::ComponentRegistry>>,
+    laravel::routing::Params(filename): laravel::routing::Params<String>,
+) -> Response {
+    if !filename_is_safe(&filename) {
+        return empty(StatusCode::FORBIDDEN);
+    }
+
+    let config = registry.config();
+    let extension = Path::new(&filename)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+
+    if !config
+        .temporary_file_upload
+        .preview_mimes
+        .iter()
+        .any(|mime| mime.eq_ignore_ascii_case(&extension))
+    {
+        return empty(StatusCode::FORBIDDEN);
+    }
+
+    let Ok(bytes) = tokio::fs::read(temporary_path(config).join(&filename)).await else {
+        return empty(StatusCode::NOT_FOUND);
+    };
+
+    let mut response = Response::new(bytes);
+    if let Ok(value) = content_type(&extension).parse() {
+        response.headers_mut().insert("content-type", value);
+    }
+
+    response
+}
+
+/// The content type a previewed extension is served with.
+fn content_type(extension: &str) -> &'static str {
+    match extension {
+        "png" => "image/png",
+        "gif" => "image/gif",
+        "bmp" => "image/bmp",
+        "svg" => "image/svg+xml",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "wav" => "audio/wav",
+        "mp3" | "mpga" => "audio/mpeg",
+        "m4a" => "audio/mp4",
+        "mp4" => "video/mp4",
+        "mov" => "video/quicktime",
+        "avi" => "video/x-msvideo",
+        "wmv" => "video/x-ms-wmv",
+        "pdf" => "application/pdf",
+        _ => "application/octet-stream",
+    }
+}
+
 /// The upload endpoint: stores the files a signed URL was made for.
 pub async fn store(
     registry: laravel::container::Inject<Arc<crate::registry::ComponentRegistry>>,

@@ -81,6 +81,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | The client's `__lazyLoad` and `__lazyLoadIsland` reach the dispatcher | done | `tests/browser` |
 | A debug error page no longer ships a stale `content-length` | done | `tests/browser` |
 | Local uploads: a signed URL, a stored file, and the field holding it | done | `tests/livewire.rs`, `tests/browser` |
+| A preview is served only for an extension the configuration allows | done | `tests/livewire.rs` |
 | Lifecycle hooks run in registration order and report what each event knows | done | `cargo test --lib hooks` |
 | `page::render_page` names the component it could not find | done | `cargo test --lib page` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
@@ -143,8 +144,9 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
     host's to provide.
 13. **Uploads, the rest of them.** The signed URL, the multipart endpoint, and the four upload calls
     work, with an HTTP test and a browser test that selects a real file. Still absent: the
-    `preview-file` route, the scheduled cleanup of expired temporary files (and with it
-    `livewire:configure-s3-upload-cleanup`), and S3. The configured `max:<kilobytes>` is enforced;
+    scheduled cleanup of expired temporary files (and with it
+    `livewire:configure-s3-upload-cleanup`), and S3. The `preview-file` route serves a temporary
+    file whose extension is in `preview_mimes` and refuses anything else. The configured `max:<kilobytes>` is enforced;
     the other rule strings in `temporary_file_upload.rules` are recorded but not interpreted. Streamed responses remain unimplemented,
     with the frame shape and headers pinned in `docs/uploads.md`.
 14. **Persistent route middleware and navigate bookkeeping.** An update does not replay the guard a

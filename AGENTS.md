@@ -39,6 +39,8 @@ This is a library crate (lib name `livewire`) and its proc-macro crate, consumed
 - A behavior change lands in both repositories: the crate, then the demo application's component, view, and `tests/livewire.rs` (use `Testable` for component-level assertions). Commands and protocol shapes get their own focused tests.
 - Missing behavior is recorded in `STATUS.md` in user terms; it is never stubbed, faked, or hidden behind a placeholder that pretends to work.
 
+- **Scripted patches fail loudly.** `cargo fmt` reflows text, so a search-and-replace anchor copied from an older read can miss and the patch silently does nothing. Assert each anchor matched (`assert old in text`) before writing, or grep the result after; a no-op must fail the run, not the next test.
+
 ## Tests
 
 - Pure logic: unit tests next to the code (`#[cfg(test)]`), e.g. snapshot round-trips, fragment cutting, directive preprocessing.

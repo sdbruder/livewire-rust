@@ -2,8 +2,8 @@
 
 **Status.** Phase 1 of the uploads (signed URL, temporary storage, `_startUpload`, `_finishUpload`,
 `_uploadErrored`, `_removeUpload`, the configured size limit, and the demo with its browser test) is
-implemented; the preview route, the cleanup command, S3, and everything below about streaming are
-not. Of the configured rules only `max:<kilobytes>` is read — the typed form enforces `required`,
+implemented, and the preview route serves what the configuration allows; the cleanup command, S3,
+and everything below about streaming are not. Of the configured rules only `max:<kilobytes>` is read — the typed form enforces `required`,
 and any other rule string is recorded but not interpreted.
 
 Two features with nothing in common except a plan item: uploads put a file on the server through a
