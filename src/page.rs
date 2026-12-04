@@ -48,3 +48,24 @@ pub fn render_page(registry: &Arc<ComponentRegistry>, name: &str, params: Params
 
     Ok(rendered.html)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::render_page;
+    use crate::component::Params;
+    use crate::error::LivewireError;
+    use crate::registry::ComponentRegistry;
+    use std::sync::Arc;
+
+    #[test]
+    fn an_unregistered_page_names_the_component_it_could_not_find() {
+        let registry = Arc::new(ComponentRegistry::new(Default::default()));
+
+        let error = render_page(&registry, "missing", Params::default()).expect_err("no such component");
+
+        assert!(
+            matches!(error, LivewireError::ComponentNotFound { ref name } if name == "missing"),
+            "{error}"
+        );
+    }
+}

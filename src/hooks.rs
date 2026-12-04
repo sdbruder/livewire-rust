@@ -146,3 +146,73 @@ impl Hooks {
         self.callbacks.is_empty()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{HookEvent, Hooks};
+    use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn the_callbacks_run_in_the_order_they_were_added() {
+        let seen: Arc<Mutex<Vec<&'static str>>> = Arc::default();
+        let mut hooks = Hooks::default();
+
+        for label in ["first", "second", "third"] {
+            let seen = Arc::clone(&seen);
+            hooks.push(Arc::new(move |_event| {
+                seen.lock().expect("the recorder is not poisoned").push(label);
+            }));
+        }
+
+        hooks.run(&HookEvent::BeforeMount { name: "counter" });
+
+        assert_eq!(
+            *seen.lock().expect("the recorder is not poisoned"),
+            ["first", "second", "third"]
+        );
+        assert_eq!(hooks.len(), 3);
+        assert!(!hooks.is_empty());
+    }
+
+    #[test]
+    fn no_callback_runs_when_none_is_registered() {
+        let hooks = Hooks::default();
+
+        hooks.run(&HookEvent::Mount {
+            name: "counter",
+            id: "abc",
+        });
+
+        assert!(hooks.is_empty());
+        assert_eq!(hooks.len(), 0);
+    }
+
+    #[test]
+    fn an_event_answers_what_it_knows() {
+        let mounted = HookEvent::BeforeMount { name: "counter" };
+        assert_eq!(mounted.name(), "counter");
+        assert_eq!(mounted.id(), None, "a component has no id before it mounts");
+        assert_eq!(mounted.method(), None);
+
+        let called = HookEvent::Call {
+            name: "counter",
+            id: "abc",
+            method: "increment",
+        };
+        assert_eq!(called.name(), "counter");
+        assert_eq!(called.id(), Some("abc"));
+        assert_eq!(called.method(), Some("increment"));
+
+        let rendered = HookEvent::Update {
+            name: "counter",
+            id: "abc",
+        };
+        assert_eq!(rendered.method(), None, "an update names no method");
+
+        let mounting = HookEvent::Mount {
+            name: "counter",
+            id: "abc",
+        };
+        assert_eq!(mounting.id(), Some("abc"));
+    }
+}
