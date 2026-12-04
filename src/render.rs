@@ -488,6 +488,24 @@ fn snapshot_for(
         memo.insert("isolate".to_owned(), Value::Bool(true));
     }
 
+    // Which `@script` and `@assets` blocks this render ran, so the browser does not run them twice.
+    let (scripts, assets) = request
+        .read(id, |state| (state.scripts.clone(), state.assets.clone()))
+        .unwrap_or_default();
+
+    if !scripts.is_empty() {
+        memo.insert(
+            "scripts".to_owned(),
+            Value::Array(scripts.iter().map(|key| Value::from(key.as_str())).collect()),
+        );
+    }
+    if !assets.is_empty() {
+        memo.insert(
+            "assets".to_owned(),
+            Value::Array(assets.iter().map(|key| Value::from(key.as_str())).collect()),
+        );
+    }
+
     for (key, value) in &context.memo {
         memo.insert(key.clone(), value.clone());
     }

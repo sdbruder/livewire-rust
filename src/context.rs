@@ -69,6 +69,10 @@ pub struct ComponentState {
     pub memo: Map<String, Value>,
     /// The nested components the component rendered, in render order.
     pub children: Vec<Child>,
+    /// The `@script` blocks this render ran, keyed by component name and template position.
+    pub scripts: Vec<String>,
+    /// The `@assets` blocks this render ran, keyed the same way.
+    pub assets: Vec<String>,
     /// The island fragments the component rendered, keyed by island name.
     pub islands: Map<String, Value>,
     /// The slot fragments the component rendered for its parent, keyed by slot name.

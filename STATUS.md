@@ -56,6 +56,8 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `livewire:convert` moves a component between single-file and module-and-view | done | `cargo test --lib commands`, `tests/commands.rs` |
 | `livewire:publish` copies the embedded runtime into `public/vendor/livewire` | done | `cargo test --lib commands`, `tests/commands.rs` |
 | `livewire:stubs` publishes the templates `make:livewire` then copies | done | `cargo test --lib commands`, `tests/commands.rs` |
+| Component module routes: `/js/{file}` and `/css/{file}` with encoded names | done | `cargo test --lib frontend`, `tests/livewire.rs` |
+| `@script`/`@assets` run once per component type and land in `memo.scripts`/`memo.assets` | done | `tests/livewire.rs` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet

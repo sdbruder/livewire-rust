@@ -222,8 +222,33 @@ pub fn register_functions(environment: &mut Environment<'static>, registry: &Arc
             .map_err(|error| Error::new(ErrorKind::InvalidOperation, error.to_string()))
     });
 
+    // A `@script` or `@assets` block runs once per request for a given component type and template
+    // position, and the component's snapshot remembers that it ran, which the browser reads back.
     environment.add_function("livewire_begin_asset", |token: &str| -> bool {
-        LivewireRequest::current().is_none_or(|request| request.first_asset_render(token))
+        let Some(request) = LivewireRequest::current() else {
+            return true;
+        };
+
+        let Some(id) = request.rendering() else {
+            return true;
+        };
+
+        let name = request.read(&id, |state| state.name.clone()).unwrap_or_default();
+        let key = format!("{name}:{token}");
+
+        if !request.first_asset_render(&key) {
+            return false;
+        }
+
+        request.change(&id, |state| {
+            if token.starts_with("script:") {
+                state.scripts.push(key);
+            } else {
+                state.assets.push(key);
+            }
+        });
+
+        true
     });
 
     let styles = registry.config().clone();

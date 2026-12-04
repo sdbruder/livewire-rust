@@ -73,21 +73,57 @@ impl Endpoints {
 
     /// The route pattern that serves a component's JavaScript module.
     #[must_use]
-    pub fn component_js(&self) -> String {
-        format!("{}/js/{{component}}.js", self.prefix)
+    pub fn module_js_route(&self) -> String {
+        format!("{}/js/{{file}}", self.prefix)
     }
 
-    /// The route pattern that serves a component's scoped CSS module.
+    /// The route pattern that serves a component's CSS module, scoped or global.
     #[must_use]
-    pub fn component_css(&self) -> String {
-        format!("{}/css/{{component}}.css", self.prefix)
+    pub fn module_css_route(&self) -> String {
+        format!("{}/css/{{file}}", self.prefix)
     }
 
-    /// The route pattern that serves a component's global CSS module.
+    /// The URL of a component's JavaScript module.
+    ///
+    /// The name is encoded because `:` and `.` are legal in a component name and not in a path
+    /// segment, as upstream's `moduleUrl` does.
     #[must_use]
-    pub fn component_global_css(&self) -> String {
-        format!("{}/css/{{component}}.global.css", self.prefix)
+    pub fn module_js(&self, component: &str) -> String {
+        format!("{}/js/{}.js", self.prefix, encode_component_name(component))
     }
+
+    /// The URL of a component's scoped CSS module.
+    #[must_use]
+    pub fn module_css(&self, component: &str) -> String {
+        format!("{}/css/{}.css", self.prefix, encode_component_name(component))
+    }
+
+    /// The URL of a component's global CSS module.
+    #[must_use]
+    pub fn module_global_css(&self, component: &str) -> String {
+        format!(
+            "{}/css/{}.global.css",
+            self.prefix,
+            encode_component_name(component)
+        )
+    }
+}
+
+/// Encodes a component name for a URL path, as upstream's `moduleUrl` does: `.` becomes `--`,
+/// `::` becomes `---`, and `:` becomes `----`.
+#[must_use]
+pub fn encode_component_name(name: &str) -> String {
+    name.replace('.', "--").replace("::", "---").replace(':', "----")
+}
+
+/// Reads a component name back out of a URL path segment, in the order that cannot confuse the
+/// three encodings: four dashes first, then three, then two.
+#[must_use]
+pub fn decode_component_name(encoded: &str) -> String {
+    encoded
+        .replace("----", ":")
+        .replace("---", "::")
+        .replace("--", ".")
 }
 
 /// The bundle file name a script endpoint serves.
@@ -152,9 +188,11 @@ mod tests {
             endpoints.map(true),
             endpoints.upload(),
             endpoints.preview(),
-            endpoints.component_js(),
-            endpoints.component_css(),
-            endpoints.component_global_css(),
+            endpoints.module_js_route(),
+            endpoints.module_css_route(),
+            endpoints.module_js("pages::counter"),
+            endpoints.module_css("pages::counter"),
+            endpoints.module_global_css("pages::counter"),
         ] {
             assert!(path.starts_with(prefix), "{path} does not start with {prefix}");
         }
@@ -174,8 +212,13 @@ mod tests {
         assert_eq!(endpoints.map(true), format!("{prefix}/livewire.csp.min.js.map"));
         assert_eq!(endpoints.upload(), format!("{prefix}/upload-file"));
         assert_eq!(endpoints.preview(), format!("{prefix}/preview-file/{{filename}}"));
-        assert_eq!(endpoints.component_js(), format!("{prefix}/js/{{component}}.js"));
-        assert_eq!(endpoints.component_css(), format!("{prefix}/css/{{component}}.css"));
-        assert_eq!(endpoints.component_global_css(), format!("{prefix}/css/{{component}}.global.css"));
+        assert_eq!(endpoints.module_js_route(), format!("{prefix}/js/{{file}}"));
+        assert_eq!(endpoints.module_css_route(), format!("{prefix}/css/{{file}}"));
+        assert_eq!(endpoints.module_js("counter"), format!("{prefix}/js/counter.js"));
+        assert_eq!(endpoints.module_css("counter"), format!("{prefix}/css/counter.css"));
+        assert_eq!(
+            endpoints.module_global_css("counter"),
+            format!("{prefix}/css/counter.global.css")
+        );
     }
 }
