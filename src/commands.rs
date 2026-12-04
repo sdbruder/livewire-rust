@@ -4,6 +4,7 @@
 //! `LivewireComponent` and whose implementation carries `#[livewire::component]`. The view is either
 //! inline in the module or a sibling `.livewire` template.
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use laravel::config::Section;
@@ -559,7 +560,7 @@ pub fn plan_convert(
         let end = source[start..].find(']').map_or(source.len(), |end| start + end + 1);
         let mut converted = String::with_capacity(source.len());
         converted.push_str(&source[..start]);
-        converted.push_str(&format!("#[livewire(inline = \"{escaped}\")]"));
+        let _ = write!(converted, "#[livewire(inline = \"{escaped}\")]");
         converted.push_str(&source[end..]);
 
         let _ = (struct_name, kebab);
