@@ -52,7 +52,7 @@ pub fn signed_url(config: &LivewireConfig, id: &str) -> Result<String, LivewireE
     })?;
     let expires = now().ok_or_else(|| LivewireError::Database {
         message: "the clock is unavailable".to_owned(),
-    })? + config.temporary_file_upload.max_upload_time;
+    })? + config.temporary_file_upload.max_upload_time * 60;
 
     Ok(format!(
         "{}?component={id}&expires={expires}&signature={}",
@@ -249,6 +249,19 @@ pub fn filename_is_safe(filename: &str) -> bool {
         && filename != "."
 }
 
+/// The largest file the configured rules allow, in bytes, when they declare `max:<kilobytes>`.
+///
+/// The rules are the framework's rule strings; this endpoint reads the size rule out of them,
+/// because the typed form's own rules are compile-time and these are configuration.
+#[must_use]
+pub fn max_bytes(rules: &[String]) -> Option<u64> {
+    rules.iter().find_map(|rule| {
+        let kilobytes: u64 = rule.strip_prefix("max:")?.trim().parse().ok()?;
+
+        Some(kilobytes.saturating_mul(1024))
+    })
+}
+
 /// The directory the temporary uploads live in, relative to the application's private disk.
 #[must_use]
 pub fn temporary_directory(config: &LivewireConfig) -> String {
@@ -308,6 +321,21 @@ pub async fn store_with(request: &Request, config: &LivewireConfig) -> Response 
         .into_response(false);
     }
 
+    if let Some(max) = max_bytes(&config.temporary_file_upload.rules)
+        && form.files.iter().any(|file| file.size() > max)
+    {
+        let body = Value::Object(Map::from_iter([(
+            "message".to_owned(),
+            Value::from(format!("The file may not be larger than {} kilobytes.", max / 1024)),
+        )]));
+        let mut response = Response::new(body.to_string()).with_status(StatusCode::UNPROCESSABLE_ENTITY);
+        if let Ok(value) = "application/json".parse() {
+            response.headers_mut().insert("content-type", value);
+        }
+
+        return response;
+    }
+
     let mut paths = Vec::with_capacity(form.files.len());
     for file in &form.files {
         let name = temporary_name(file.client_name());
@@ -350,4 +378,46 @@ pub fn is_upload_call(method: &str) -> bool {
         method,
         "_startUpload" | "_finishUpload" | "_uploadErrored" | "_removeUpload"
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{filename_is_safe, max_bytes, temporary_name};
+
+    #[test]
+    fn the_size_rule_is_read_from_the_configured_rules() {
+        let rules = ["required".to_owned(), "file".to_owned(), "max:12288".to_owned()];
+
+        assert_eq!(max_bytes(&rules), Some(12_288 * 1024));
+        assert_eq!(max_bytes(&[]), None, "no rule means no limit");
+        assert_eq!(
+            max_bytes(&["max:oops".to_owned()]),
+            None,
+            "an unreadable rule does not guess"
+        );
+    }
+
+    #[test]
+    fn a_temporary_name_cannot_leave_its_directory() {
+        let name = temporary_name("../../etc/passwd");
+
+        assert!(filename_is_safe(&name), "{name}");
+        assert!(!name.contains('/'), "{name}");
+        assert!(!name.contains(".."), "{name}");
+        assert_eq!(name.len(), 20, "a name without an extension keeps none: {name}");
+
+        let photo = temporary_name("holiday.jpg");
+        assert!(photo.ends_with(".jpg"), "{photo}");
+        assert_eq!(photo.len(), 24, "twenty random characters and the extension: {photo}");
+    }
+
+    #[test]
+    fn a_name_the_browser_sends_is_checked() {
+        assert!(filename_is_safe("abc.txt"));
+        assert!(!filename_is_safe(""));
+        assert!(!filename_is_safe(".."));
+        assert!(!filename_is_safe("../x"));
+        assert!(!filename_is_safe("a/b"));
+        assert!(!filename_is_safe("a\\b"));
+    }
 }

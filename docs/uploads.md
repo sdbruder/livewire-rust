@@ -1,8 +1,10 @@
 # Local uploads, and streamed responses
 
 **Status.** Phase 1 of the uploads (signed URL, temporary storage, `_startUpload`, `_finishUpload`,
-`_uploadErrored`, `_removeUpload`, and the demo with its browser test) is implemented; the preview
-route, the cleanup command, S3, and everything below about streaming are not.
+`_uploadErrored`, `_removeUpload`, the configured size limit, and the demo with its browser test) is
+implemented; the preview route, the cleanup command, S3, and everything below about streaming are
+not. Of the configured rules only `max:<kilobytes>` is read — the typed form enforces `required`,
+and any other rule string is recorded but not interpreted.
 
 Two features with nothing in common except a plan item: uploads put a file on the server through a
 signed URL, and streaming sends a component's response as it renders. This document pins the client
@@ -45,10 +47,10 @@ without `_finishUpload` the property never holds the file.
    HMAC-SHA256 of `"<component id>|<expires>"` under the application key, and dispatch
    `upload:generatedSignedUrl` `{name, url}`. Nothing is stored yet.
 2. **`POST upload-file`**: verify the signature and the expiry first — an invalid one is `401`,
-   as upstream answers it — then read `files[]`, run the configured rules for the property
-   (`required`, `file`, `max:12288`), store each file in `temporary_file_upload.directory` under a
-   random name, and answer `{paths: ["livewire-file:<name>", …]}`. A rule failure answers `422`
-   with the messages the client forwards to `_uploaderrored`.
+   as upstream answers it — then read `files[]`, refuse a file larger than the configured
+   `max:<kilobytes>` (`422`, naming the limit), store each file in
+   `temporary_file_upload.directory` under a random name, and answer
+   `{paths: ["livewire-file:<name>", …]}`.
 3. **`_finishUpload(name, tmpFilenames, multiple, append)`**: write the field. A single file
    replaces; `multiple` with `append` extends; the stored value is the `livewire-file:<name>`
    strings, which need no synthesizer because a string is JSON. Then dispatch

@@ -144,8 +144,8 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
 13. **Uploads, the rest of them.** The signed URL, the multipart endpoint, and the four upload calls
     work, with an HTTP test and a browser test that selects a real file. Still absent: the
     `preview-file` route, the scheduled cleanup of expired temporary files (and with it
-    `livewire:configure-s3-upload-cleanup`), the configured size rules on the endpoint (it currently
-    accepts what the typed form's `required` allows), and S3. Streamed responses remain unimplemented,
+    `livewire:configure-s3-upload-cleanup`), and S3. The configured `max:<kilobytes>` is enforced;
+    the other rule strings in `temporary_file_upload.rules` are recorded but not interpreted. Streamed responses remain unimplemented,
     with the frame shape and headers pinned in `docs/uploads.md`.
 14. **Persistent route middleware and navigate bookkeeping.** An update does not replay the guard a
     page's route ran: the browser sends no `memo.path`, `memo.method`, or `memo.origin`, and the
