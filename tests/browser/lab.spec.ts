@@ -107,6 +107,24 @@ test('the island ticks in place, and the scripts ran once for the whole page', a
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('the lab follows the colour scheme, including its code blocks', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/')
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(page.locator('.snippet .snippet-light').first()).toBeVisible()
+  await expect(page.locator('.snippet .snippet-dark').first()).toBeHidden()
+  const light = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(page.locator('.snippet .snippet-dark').first()).toBeVisible()
+  await expect(page.locator('.snippet .snippet-light').first()).toBeHidden()
+  const dark = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+
+  expect(light).not.toBe(dark)
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('a page component updates without replacing the document', async ({ page }) => {
   const errors = await watchConsole(page)
 
