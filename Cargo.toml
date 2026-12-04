@@ -5,11 +5,10 @@ edition = "2024"
 rust-version = "1.99"
 description = "Livewire for Rust: server-rendered reactive components for Laravel for Rust."
 license = "MIT"
-repository = "https://github.com/livewire/livewire-rust"
 readme = "README.md"
 keywords = ["livewire", "laravel", "components", "html", "reactive"]
 categories = ["web-programming", "web-programming::http-server"]
-include = ["/src", "/macros/src", "/resources", "/dist", "/build.rs", "/README.md", "/LICENSE.md"]
+include = ["/src", "/macros/src", "/dist", "/build.rs", "/README.md", "/LICENSE.md"]
 
 [lib]
 name = "livewire"
