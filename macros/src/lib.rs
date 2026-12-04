@@ -863,6 +863,9 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
     let component_name = kebab_case(name);
 
     Ok(quote! {
+        // Generated bodies carry branches the field list makes dead, such as the empty
+        // dehydration of a component whose fields are all skipped; they are not the user's code.
+        #[allow(unreachable_code, unused_variables, unused_mut)]
         impl #name {
             /// Fetches the model references this component holds, which the update pipeline calls
             /// before the hooks, the actions, and the render.
@@ -873,6 +876,7 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
             }
         }
 
+        #[allow(unreachable_code, unused_variables, unused_mut)]
         impl ::livewire::component::LivewireState for #name {
             fn wire_fields() -> &'static [::livewire::component::WireField] {
                 &[#(#wire_fields),*]
