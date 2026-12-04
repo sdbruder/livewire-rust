@@ -28,7 +28,7 @@ fn dehydrate(component: &impl LivewireState) -> Value {
     Value::Object(data)
 }
 
-fn hydrate(component: &mut impl LivewireState, data: Value) -> livewire::component::Result<()> {
+fn hydrate(component: &mut impl LivewireState, data: &Value) -> livewire::component::Result<()> {
     component.hydrate_fields(data.as_object().expect("an object"))
 }
 
@@ -53,7 +53,7 @@ fn a_form_object_crosses_the_wire_as_the_object_of_its_fields() {
 fn only_the_fields_present_are_hydrated() {
     let mut contact = Contact { name: "Ada".to_owned(), preferences: preferences(1, Some("first")) };
 
-    hydrate(&mut contact, json!({ "preferences": { "step": 7 } })).expect("hydrates");
+    hydrate(&mut contact, &json!({ "preferences": { "step": 7 } })).expect("hydrates");
 
     assert_eq!(contact.name, "Ada", "a field outside the form is untouched");
     assert_eq!(contact.preferences.step, 7);
@@ -109,7 +109,7 @@ fn a_form_inside_a_form_still_writes_plain_objects() {
         })
     );
 
-    hydrate(&mut nested, json!({ "advanced": { "audit": false } })).expect("hydrates");
+    hydrate(&mut nested, &json!({ "advanced": { "audit": false } })).expect("hydrates");
     assert_eq!(nested.preferences.step, 2);
     assert!(!nested.advanced.audit);
 }
