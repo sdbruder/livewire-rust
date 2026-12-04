@@ -61,17 +61,22 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Protocol fixtures: the envelope, effects, and memo shapes, each citing its pinned PHP source | done | `tests/protocol.rs` in both crates |
 | Hydration: dotted paths, session fields, and `#[livewire(form)]` objects updated by path | done | `tests/forms.rs`, `tests/livewire.rs` |
 | `testing::Testable`: mount, set, call, and assert without HTTP, with marker-aware text assertions | done | `src/testing.rs`, `tests/testing.rs` |
+| Lifecycle hooks: `registry.hook(..)` sees before/after mount, update, and call | done | `src/hooks.rs`, `tests/testing.rs` |
+| Authorization: a policy refuses an action, which answers `403` | done | `tests/livewire.rs` |
+| Validation errors reach the browser through `memo.errors` | done | `tests/testing.rs` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet
 
 These are gaps, not placeholders: nothing below is faked or stubbed, it is simply absent.
 
-1. **Validation.** No `validate`/`add_error` helpers, no `memo.errors`, no old-input flashing from
-   a component. The derive records `rules` in `WireField`, but no lifecycle step runs them.
-2. **Authorization.** `#[livewire(authorize(..))]` and the deny paths are wired (a `403` for an
-   action, a `returnsMeta` status for a JSON one), but there is no policy API on
-   `ComponentContext` to write a policy against, and no test exercises a denial.
+1. **Validation rules.** `ComponentContext::add_error` writes to `memo.errors`, which the browser's
+   `$errors` bag reads, but no step runs the rules the derive records in `WireField.rules`: the
+   framework's validator works on HTTP requests, and rendering a failure also needs the `@error`
+   and old-input path. `#[livewire(validate(..))]` is recorded, not enforced.
+2. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`) and a
+   denied action is tested (a `403`, or a `returnsMeta` status for a JSON one); there is no separate
+   gate or policy object to register once.
 3. **Computed property options.** `#[livewire(computed)]` works and memoizes per request, but
    `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at compile time:
    caching needs the cache store and an async phase this port does not have.

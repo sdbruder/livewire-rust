@@ -195,6 +195,19 @@ impl ComponentContext {
         }
     }
 
+    /// Records a validation error for `field`, which the browser reads from the snapshot's
+    /// `memo.errors` and shows through `$errors`.
+    pub fn add_error(&mut self, field: impl Into<String>, message: impl Into<String>) {
+        let request = crate::context::LivewireRequest::current().unwrap_or_default();
+        let id = self.id.clone();
+        let field = field.into();
+        let message = Value::from(message.into());
+
+        request.change(&id, |state| {
+            state.errors.insert(field, message);
+        });
+    }
+
     /// Adds `value` under `name`, replacing any value already there.
     pub fn add_effect(&mut self, name: &str, value: Value) {
         self.effects.insert(name.to_owned(), value);

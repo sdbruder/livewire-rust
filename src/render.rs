@@ -17,6 +17,7 @@ use crate::component::{
 use crate::context::{Child, ComponentState, Download, LivewireRequest};
 use crate::error::LivewireError;
 use crate::html;
+use crate::hooks::HookEvent;
 use crate::registry::ComponentRegistry;
 use crate::snapshot::Snapshot;
 
@@ -117,6 +118,8 @@ fn mount_with(
     let mut context = ComponentContext::mounting(id.clone(), name.to_owned(), http_request);
     context.request_metadata = forwarded.clone();
 
+    registry.run_hooks(&HookEvent::BeforeMount { name });
+
     let html = {
         let _mounting = request.push_mounting(&id);
 
@@ -180,6 +183,8 @@ fn mount_with(
     attributes.retain(|(name, _)| !first_tag_declares(&html, name));
 
     let html = html::insert_attributes(&html, &attributes)?;
+
+    registry.run_hooks(&HookEvent::Mount { name, id: &id });
 
     Ok(Rendered {
         id,
@@ -486,6 +491,15 @@ fn snapshot_for(
 
     if component.class_options().isolate {
         memo.insert("isolate".to_owned(), Value::Bool(true));
+    }
+
+    // The browser's `$errors` bag reads these, so a field the server rejected keeps its message
+    // until the next accepted update.
+    if let Some(errors) = request
+        .read(id, |state| state.errors.clone())
+        .filter(|errors| !errors.is_empty())
+    {
+        memo.insert("errors".to_owned(), Value::Object(errors));
     }
 
     // Which `@script` and `@assets` blocks this render ran, so the browser does not run them twice.
@@ -803,6 +817,8 @@ pub async fn update(
         component.hydrate(&mut context)?;
     }
 
+    registry.run_hooks(&HookEvent::BeforeUpdate { name: &name, id: &id });
+
     let max_depth = registry.config().payload.max_nesting_depth;
     let mut touched: Vec<String> = Vec::new();
 
@@ -826,10 +842,13 @@ pub async fn update(
 
     for (index, call) in calls.into_iter().enumerate() {
         let call = resolve_event_call(&*component, call)?;
-        let json = component.action_result_kind(&call.method) == ActionResultKind::Json;
+        let method = call.method.clone();
+        let json = component.action_result_kind(&method) == ActionResultKind::Json;
         all_calls_are_json &= json;
 
-        if !component.authorize(&call.method, &context).await? {
+        registry.run_hooks(&HookEvent::BeforeCall { name: &name, id: &id, method: &method });
+
+        if !component.authorize(&method, &context).await? {
             if !json {
                 return Err(LivewireError::Unauthorized { method: call.method });
             }
@@ -840,7 +859,10 @@ pub async fn update(
             continue;
         }
 
-        match component.call(call, &mut context).await {
+        let outcome = component.call(call, &mut context).await;
+        registry.run_hooks(&HookEvent::Call { name: &name, id: &id, method: &method });
+
+        match outcome {
             Ok(value) => returns.push(value.unwrap_or(Value::Null)),
             Err(error) => {
                 if !json {
@@ -854,6 +876,8 @@ pub async fn update(
             }
         }
     }
+
+    registry.run_hooks(&HookEvent::Update { name: &name, id: &id });
 
     // The browser aligns these with the calls it sent, so one entry per call, always.
     context.add_effect("returns", Value::Array(returns));

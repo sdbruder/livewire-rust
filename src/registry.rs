@@ -67,6 +67,7 @@ pub struct ComponentRegistry {
     templates: Vec<TemplateConfigurator>,
     config: LivewireConfig,
     synthesize_placeholder: bool,
+    hooks: crate::hooks::Hooks,
 }
 
 impl fmt::Debug for ComponentRegistry {
@@ -77,6 +78,7 @@ impl fmt::Debug for ComponentRegistry {
             .field("synthesizers", &self.synthesizers)
             .field("templates", &self.templates.len())
             .field("config", &self.config)
+            .field("hooks", &self.hooks)
             .finish_non_exhaustive()
     }
 }
@@ -91,6 +93,7 @@ impl ComponentRegistry {
             templates: Vec::new(),
             config,
             synthesize_placeholder: true,
+            hooks: crate::hooks::Hooks::default(),
         };
 
         // The adapters every application has, whether or not it registers its own.
@@ -101,6 +104,23 @@ impl ComponentRegistry {
         registry.synthesizers.insert(crate::synthesizers::Float::KEY);
 
         registry
+    }
+
+    /// Registers a lifecycle hook, which the pipeline runs at each step.
+    ///
+    /// Hooks run in registration order, on every request, for every component.
+    pub fn hook(
+        &mut self,
+        callback: impl Fn(&crate::hooks::HookEvent<'_>) + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.hooks.push(std::sync::Arc::new(callback));
+
+        self
+    }
+
+    /// Runs the registered hooks with `event`.
+    pub(crate) fn run_hooks(&self, event: &crate::hooks::HookEvent<'_>) {
+        self.hooks.run(event);
     }
 
     /// Registers a component under `name`.
