@@ -70,6 +70,8 @@ pub struct ComponentState {
     /// The named params its parent passed this request, which a reactive prop reads back and an
     /// unchanged child skips on.
     pub provided_props: Option<Map<String, Value>>,
+    /// The slot fragments this component stubbed a child with, sent so the browser can morph them.
+    pub slot_fragments: Vec<String>,
     /// The nested components the component rendered, in render order.
     pub children: Vec<Child>,
     /// The `@script` blocks this render ran, keyed by component name and template position.

@@ -71,16 +71,16 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Reactive props: a child takes its parent's value, and an unchanged child answers `{skip:true}` | done | `tests/livewire.rs` |
 | An update keeps the children its snapshot recorded, so a parent's render stubs them instead of remounting | done | `tests/livewire.rs` |
 | A slot renders as safe markup, out of the snapshot's `data`, and survives the child's later renders | done | `tests/livewire.rs`, `cargo test --lib render` |
+| A slot is a fragment of its child, and a parent that stubs the child sends `effects.slotFragments` | done | `tests/livewire.rs`, `cargo test --lib render` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet
 
 These are gaps, not placeholders: nothing below is faked or stubbed, it is simply absent.
 
-1. **Slot morphing.** A slot now renders as markup and stays out of `data`, but it is not yet a
-   morphable fragment: the child renders it without `FRAGMENT` markers, so a parent render that
-   stubs the child has no `effects.slotFragments` to send and the browser cannot update a slot
-   in place.
+1. **Placeholder slots for a lazy child.** A child that is lazy and receives a slot renders that
+   content on its placeholder render instead of upstream's placeholder slot, which brings the real
+   content in with the lazy load.
 2. **Persistent middleware and `wire:navigate`.** A page component's route keeps its own middleware,
    but an update does not replay it: nothing carries `memo.path`/`method`/`origin` or a registered
    persistent-middleware table, so a route guard runs on the page request only. The client's

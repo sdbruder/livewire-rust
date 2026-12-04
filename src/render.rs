@@ -179,6 +179,8 @@ fn mount_with(
     }
     class_effects(&*component, &mut context);
 
+    emit_slot_fragments(request, &id, &mut context);
+
     let snapshot = snapshot_for(
         registry,
         &*component,
@@ -221,6 +223,28 @@ fn mount_with(
     })
 }
 
+/// The slot content a `Params` carries, by name.
+fn slots_of(params: &Params) -> Map<String, Value> {
+    let Params::Named(names) = params else {
+        return Map::new();
+    };
+
+    ["slot", "slots"]
+        .into_iter()
+        .filter_map(|slot| names.get(slot).map(|content| (slot.to_owned(), content.clone())))
+        .collect()
+}
+
+/// A slot's content wrapped in the markers the browser's `renderSlot` reads, naming the component
+/// whose element holds it.
+fn slot_fragment(id: &str, name: &str, content: &str) -> String {
+    let metadata = format!("type=slot|name={name}|token={name}|id={id}");
+
+    format!(
+        "<!--[if FRAGMENT:{metadata}]><![endif]-->{content}<!--[if ENDFRAGMENT:{metadata}]><![endif]-->"
+    )
+}
+
 /// Splits the slot content a parent passed out of the mount params.
 ///
 /// `slot` is the paired tag's content and `slots` holds named ones; neither is a component field,
@@ -238,6 +262,21 @@ fn take_slots(params: Params) -> (Params, Map<String, Value>) {
     }
 
     (Params::Named(names), slots)
+}
+
+/// Hands the slots this component stubbed a child with to the browser, which morphs them inside the
+/// child's element instead of re-rendering the child.
+fn emit_slot_fragments(request: &Arc<LivewireRequest>, id: &str, context: &mut ComponentContext) {
+    let fragments = request
+        .read(id, |state| state.slot_fragments.clone())
+        .unwrap_or_default();
+
+    if !fragments.is_empty() {
+        context.add_effect(
+            "slotFragments",
+            Value::Array(fragments.into_iter().map(Value::from).collect()),
+        );
+    }
 }
 
 /// Whether an update can be answered with `skip` instead of a render.
@@ -324,6 +363,13 @@ pub fn mount_child(
             request.change(&existing.id, |state| state.provided_props = Some(names));
         }
 
+        // The child is not rendered here, so its slot content comes back as a fragment the browser
+        // morphs inside the child's element.
+        for (slot, content) in slots_of(&params) {
+            let fragment = slot_fragment(&existing.id, &slot, content.as_str().unwrap_or_default());
+            request.change(parent, |state| state.slot_fragments.push(fragment));
+        }
+
         return Ok(format!(
             "<{tag} wire:id=\"{id}\" wire:name=\"{name}\"{key}></{tag}>",
             tag = existing.tag,
@@ -384,7 +430,7 @@ fn render_component(
 
     let _rendering = request.push_rendering(id);
 
-    let html = render_view_with(registry, &view, data, slots)?;
+    let html = render_view_of(registry, &view, data, slots, id)?;
 
     let roots = html::count_root_elements(&html);
     if roots == 0 {
@@ -420,10 +466,33 @@ fn render_view_with(
     data: Map<String, Value>,
     markup: &Map<String, Value>,
 ) -> Result<String, LivewireError> {
+    render_view_of(registry, view, data, markup, "")
+}
+
+/// Renders `view` for the component `id`, whose slots are marked as fragments of its element.
+fn render_view_of(
+    registry: &Arc<ComponentRegistry>,
+    view: &ComponentView,
+    data: Map<String, Value>,
+    markup: &Map<String, Value>,
+    id: &str,
+) -> Result<String, LivewireError> {
+    // Every slot is wrapped once, so a named and an inline view both carry the markers the browser
+    // needs to morph it in place.
+    let wrapped: Map<String, Value> = markup
+        .iter()
+        .map(|(slot, html)| {
+            (
+                slot.clone(),
+                Value::from(slot_fragment(id, slot, html.as_str().unwrap_or_default())),
+            )
+        })
+        .collect();
+
     match view {
         ComponentView::Named(name) => {
             let mut page = laravel::view::view(name.clone(), Value::Object(data));
-            for (slot, html) in markup {
+            for (slot, html) in &wrapped {
                 page = page.with_html(
                     slot.clone(),
                     laravel::view::Html::raw(html.as_str().unwrap_or_default()),
@@ -439,7 +508,7 @@ fn render_view_with(
         ComponentView::Inline { source, data: extra } => {
             let mut data = data;
             data.extend(extra.clone());
-            crate::engine::render_inline_with(registry, source, &data, markup)
+            crate::engine::render_inline_with(registry, source, &data, &wrapped)
         }
     }
 }
@@ -1123,6 +1192,8 @@ pub async fn update(
         context.memo.insert("lazyLoaded".to_owned(), Value::Bool(true));
     }
 
+    emit_slot_fragments(&request, &id, &mut context);
+
     let snapshot = snapshot_for(
         registry,
         &*component,
@@ -1294,6 +1365,18 @@ mod tests {
         let error = apply_update(&mut component, fields(), Some(2), "config.a.b.c", Value::from(1)).expect_err("too deep");
 
         assert!(matches!(error, LivewireError::NestingDepthExceeded { max: 2, .. }));
+    }
+
+    #[test]
+    fn a_slot_fragment_names_the_component_that_holds_it() {
+        let fragment = slot_fragment("abc", "header", "<h1>hi</h1>");
+
+        assert_eq!(
+            fragment,
+            "<!--[if FRAGMENT:type=slot|name=header|token=header|id=abc]><![endif]--><h1>hi</h1>\
+             <!--[if ENDFRAGMENT:type=slot|name=header|token=header|id=abc]><![endif]-->"
+        );
+        assert!(fragment_of(&fragment, "slot", "header").is_some(), "the parser reads it back");
     }
 
     #[test]
