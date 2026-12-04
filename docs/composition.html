@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Composition — livewire·rust</title>
+<meta name="description" content="Nested components, slots, reactive props, lazy loading, islands, and component modules in livewire-rust.">
+<link rel="canonical" href="https://localdev.it/livewire-rust/composition.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Composition — livewire·rust">
+<meta property="og:description" content="Nested components, slots, reactive props, lazy loading, islands, and component modules in livewire-rust.">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%23fb70a9' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#fb70a9"/></svg>livewire<span class="brand-dim">·rust</span></a>
+  <nav class="site">
+    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
+  </nav>
+</div></header>
+<div class="wrap docs-layout">
+  <aside class="toc">
+    <p class="toc-title">Guide</p>
+    <a href="docs.html">Getting started</a>
+    <a href="components.html">Components</a>
+    <a href="actions.html">Actions &amp; validation</a>
+    <a href="composition.html" aria-current="page">Composition</a>
+    <a href="uploads.html">File uploads</a>
+    <a href="streaming.html">Streaming</a>
+    <a href="pages.html">Pages &amp; guards</a>
+    <a href="persistence.html">Models &amp; persistence</a>
+    <a href="internals.html">Protocol internals</a>
+    <a href="reference.html">Reference</a>
+  </aside>
+  <article class="prose">
+    <h1>Composition</h1>
+    <p class="lede">A component renders other components, passes them HTML, props, and events, and the server keeps each child addressable across updates.</p>
+
+    <p>A parent's template renders its children as it renders itself. The server mounts each child, records it in the parent's <code>memo.children</code>, and injects the child's own <code>wire:id</code>, <code>wire:snapshot</code>, and <code>wire:effects</code> attributes. A later update of the parent does not mount those children again: it emits a stub with the child's ID, so the browser morphs the child in place and the child keeps its state.</p>
+
+    <h2 id="nesting">Nesting</h2>
+    <p>Inside a <code>.livewire</code> view, write the tag. In a plain <code>.html</code> page, call the function the tag compiles to.</p>
+<pre><code>&lt;div class="card"&gt;
+    &lt;h2&gt;Posts&lt;/h2&gt;
+    &lt;livewire:post-row :post="post" wire:key="post-{{ post.id }}" /&gt;
+&lt;/div&gt;</code></pre>
+<pre><code>{{ livewire("counter", {"count": 1}, "counter-1") }}</code></pre>
+    <p>A bound attribute (<code>:post="post"</code>) becomes a named mount parameter. A plain attribute becomes a prop when the child declares a field of that name, and is otherwise split off as a forwarded HTML attribute. <code>wire:key</code> names the child in the parent's record; <code>wire:ref</code>, <code>lazy</code>, <code>defer</code>, and any <code>@</code>-prefixed parameter are reserved by the protocol and never become props.</p>
+    <p>The parent's snapshot holds one entry per child, keyed by the parent's key for it, with the child's root tag and its instance ID:</p>
+<pre><code>"memo": {
+    "id": "kOa7wQ2cJv9tLbX1mR4d",
+    "name": "posts",
+    "children": { "post-1": ["div", "n3Pq8sVtY2bKcW7hJ5Lm"] },
+    "release": "a-a-a"
+}</code></pre>
+    <p>On the next render of the parent, each recorded child becomes its stub, and the browser then updates the child with its own request:</p>
+<pre><code>&lt;div wire:id="n3Pq8sVtY2bKcW7hJ5Lm" wire:name="post-row" wire:key="post-1"&gt;&lt;/div&gt;</code></pre>
+    <p>A key you write always wins. With <code>smart_wire_keys</code> enabled (the default), a nested component without a key that sits inside a loop receives one derived from the template's identity, its position in the source, and each enclosing <code>loop.index0</code>. Set <code>smart_wire_keys = false</code> in the <code>livewire</code> config section to turn that off; the compiler then passes no key.</p>
+
+    <h2 id="slots">Slots</h2>
+    <p>The content of a paired tag is passed to the child as its <code>slot</code>. It is rendered by the parent, never stored in the <code>data</code> object, and reaches the child's view as safe markup.</p>
+<pre><code>&lt;livewire:nested-child :step="step"&gt;
+    &lt;em&gt;from the parent&lt;/em&gt;
+&lt;/livewire:nested-child&gt;</code></pre>
+<pre><code>&lt;div class="card"&gt;
+    &lt;p&gt;Step: {{ step }}&lt;/p&gt;
+    &lt;div data-slot&gt;{{ slot }}&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+    <p>The server keeps the slot in <code>memo.slots</code> so every later render of the child still has it. When a parent re-renders a child it stubs, the slot does not disappear: the server wraps the content in fragment markers and sends it as an <code>effects.slotFragments</code> entry, which the browser morphs inside the child's element.</p>
+    <p>A fragment is a comment pair, and the browser reads its metadata as <code>key=value</code> pairs separated by <code>|</code>:</p>
+<pre><code>&lt;!--[if FRAGMENT:type=slot|name=slot|token=slot|id=n3Pq8sVtY2bKcW7hJ5Lm]&gt;&lt;![endif]--&gt;
+    &lt;em&gt;from the parent&lt;/em&gt;
+&lt;!--[if ENDFRAGMENT:type=slot|name=slot|token=slot|id=n3Pq8sVtY2bKcW7hJ5Lm]&gt;&lt;![endif]--&gt;</code></pre>
+    <p>This port has no <code>x-slot</code> syntax, so only the default slot can be filled from a template.</p>
+    <div class="callout warn">
+      <p><strong>Forwarded attributes are split off, not merged.</strong> The server separates a plain attribute from the mount parameters and records it in the request metadata, but it does not add it to the child's root element. Write the attribute in the child's own markup instead.</p>
+    </div>
+
+    <h2 id="reactive">Reactive props and modelable children</h2>
+    <p>A field marked <code>#[livewire(reactive)]</code> belongs to the parent whenever the parent renders the child with a parameter of that name. The server stores the parameters the parent passed, lists the reactive field names in the child's <code>memo.props</code>, and applies the parent's value before the child renders.</p>
+<pre><code>#[derive(Default, LivewireComponent)]
+#[livewire(view = "livewire.nested-child")]
+pub struct NestedChild {
+    #[livewire(reactive)]
+    pub step: i64,
+}</code></pre>
+    <p>An update can then be answered without a render. When the child's props are unchanged from what the parent passed in the same batch, the update carries no property change, and every call is <code>$commit</code>, the response for that child is only:</p>
+<pre><code>{"skip": true, "id": "n3Pq8sVtY2bKcW7hJ5Lm"}</code></pre>
+    <div class="callout warn">
+      <p><strong>Modelable bindings are not implemented.</strong> <code>#[livewire(modelable)]</code> is accepted and recorded, but nothing reads it: a child cannot bind its own field to a parent's <code>wire:model</code>. There is no <code>memo.bindings</code> and no <code>bindingsDirectives</code> in a snapshot this port writes.</p>
+    </div>
+
+    <h2 id="lazy">Lazy and deferred components</h2>
+    <p>Mark the component's <code>#[component]</code> attribute. The first render is a placeholder: one empty root element carrying <code>wire:init="__lazyLoad"</code> and a memo flag that says the component has not loaded.</p>
+<pre><code>#[derive(Default, LivewireComponent)]
+#[livewire(view = "livewire.deferred")]
+pub struct Deferred {
+    pub title: String,
+}
+
+#[component(lazy)]
+impl Deferred {}</code></pre>
+    <p>On mount the server writes <code>"lazyLoaded": false</code> into the snapshot and renders <code>&lt;div&gt;&lt;/div&gt;</code>. The browser fires <code>__lazyLoad</code>, which is a protocol signal rather than a method: the action allowlist accepts it and returns nothing. The update that follows renders the real view, and the snapshot it returns carries <code>"lazyLoaded": true</code>. <code>defer</code> takes the same path in this port: both options produce the same placeholder and the same <code>wire:init</code> signal.</p>
+    <div class="callout">
+      <p><strong>The placeholder is the only lazy path.</strong> This port does not force it for state that needs an await. A model reference is fetched in the update pipeline, before the hooks and the render, and page handlers fetch route data before the component mounts. Pass already-fetched rows to a component as props, or hold a <code>ModelRef</code> and let the update resolve it.</p>
+    </div>
+    <p>A lazy child that receives a slot renders its placeholder without that slot content, which appears with the real view. Upstream's placeholder slot is not implemented.</p>
+
+    <h2 id="islands">Islands</h2>
+    <p>An island is a region of a component that can be re-rendered alone. Write <code>@island</code> around it; the compiler turns the block into the fragment pair that the browser's island code parses.</p>
+<pre><code>@island(name: 'log')
+    &lt;p data-count&gt;{{ count }}&lt;/p&gt;
+@endisland</code></pre>
+<pre><code>&lt;!--[if FRAGMENT:type=island|name=log|token=1f2e3d4c-0|mode=morph]&gt;&lt;![endif]--&gt;
+    &lt;p data-count&gt;0&lt;/p&gt;
+&lt;!--[if ENDFRAGMENT:type=island|name=log|token=1f2e3d4c-0|mode=morph]&gt;&lt;![endif]--&gt;</code></pre>
+    <p>The options are <code>name</code>, <code>mode</code> (<code>morph</code>, <code>append</code>, or <code>prepend</code>), and the lazy pair <code>lazy: true</code> or <code>defer: true</code>. A lazy island gets <code>wire:intersect.once="__lazyLoadIsland"</code> on its first element; a deferred one gets <code>wire:init="__lazyLoadIsland"</code>. A block with no name uses its token, and two islands always have distinct tokens.</p>
+    <p>When an action runs inside an island, the browser sends the island's name and mode in the call's metadata. The server then renders the component and answers with that island's fragment in <code>effects.islandFragments</code> instead of the whole markup in <code>effects.html</code>; the fragment's markers are re-stamped with the mode the browser asked for, which is how <code>wire:island.append</code> and <code>wire:island.prepend</code> reach it. If the fragment cannot be found, the response falls back to the full markup.</p>
+    <p><code>__lazyLoadIsland</code> is answered like any other update: a full render of the component. The island's own markup is what the client then places.</p>
+
+    <h2 id="teleport-persist">Teleport and persist</h2>
+    <p>Both directives compile to Alpine attributes; the browser runtime does the work.</p>
+<pre><code>@teleport('#modal')
+    &lt;div class="dialog"&gt;Saved.&lt;/div&gt;
+@endteleport
+
+@persist('player')
+    &lt;div id="player"&gt;...&lt;/div&gt;
+@endpersist</code></pre>
+    <p>The first becomes <code>&lt;template x-teleport="#modal"&gt;...&lt;/template&gt;</code>, the second <code>&lt;div x-persist="player"&gt;...&lt;/div&gt;</code>, because Alpine requires a wrapper element there. Neither is a server feature, so neither survives if Alpine is not on the page.</p>
+
+    <h2 id="assets">Scripts and assets</h2>
+    <p>A component's <code>@script</code> and <code>@assets</code> blocks render once per component type and template position in a request, not once per instance. The snapshot records which blocks ran, so the browser does not run them again on a later update.</p>
+<pre><code>@script
+    &lt;script&gt;
+        window.__counterScripts = (window.__counterScripts || 0) + 1;
+    &lt;/script&gt;
+@endscript</code></pre>
+    <p>Two counters on one page emit that block once, and their snapshots carry <code>"scripts": ["counter:script:0"]</code>. An <code>@assets</code> block is recorded the same way in <code>memo.assets</code>, with its own counter.</p>
+    <p>The update response also carries an <code>assets</code> list next to <code>components</code>. It is filled from the assets a request reports through <code>LivewireRequest::add_asset</code>, and nothing in this port reports any yet, so it is empty.</p>
+
+    <h2 id="modules">Single-file components and modules</h2>
+    <p>A component names its view with <code>#[livewire(view = "livewire.counter")]</code>, which loads <code>resources/views/livewire/counter.livewire</code>, or carries the markup itself:</p>
+<pre><code>#[derive(Default, LivewireComponent)]
+#[livewire(inline = "&lt;div&gt;{{ count }}&lt;/div&gt;")]
+pub struct Counter {
+    pub count: i32,
+}</code></pre>
+    <p>A JavaScript or CSS file beside the component is served by the module routes, at a path built from the component name. The name is encoded because <code>.</code> and <code>:</code> are legal in a component name and not in a path segment: <code>.</code> becomes <code>--</code>, <code>::</code> becomes <code>---</code>, and <code>:</code> becomes <code>----</code>. So <code>pages::counter</code> is served at <code>/livewire-1a2b3c4d/js/pages---counter.js</code>. The files are read from <code>view_path</code> and <code>component_path</code>, a name that would leave those directories answers 404, and so does a component with no such file.</p>
+    <div class="callout warn">
+      <p><strong>No module effects.</strong> The server never sends <code>scriptModule</code>, <code>childScriptModules</code>, <code>styleModule</code>, or <code>globalStyleModule</code>, so a module is fetched only when something on the page asks for its URL. Scoped CSS is not injected automatically.</p>
+    </div>
+    <p>Move a component between the two forms with the console command:</p>
+<pre><code>cargo run -- livewire:convert counter</code></pre>
+    <p>Converting a single-file component writes the sibling <code>.livewire</code> view and rewrites the attribute to <code>#[livewire(view = "livewire.counter")]</code>. Converting the other way inlines the view and leaves the file behind; add <code>--remove-view</code> to delete it. The command rewrites the module it reads, so it needs no <code>--force</code>.</p>
+
+    <h2 id="absent">What is not here</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Feature</th><th>State</th></tr></thead>
+      <tbody>
+        <tr><td>Modelable bindings</td><td>Attribute accepted, not read; no <code>memo.bindings</code></td></tr>
+        <tr><td>Named slots, <code>x-slot</code></td><td>Absent; only the default <code>slot</code></td></tr>
+        <tr><td>Placeholder slot for a lazy child</td><td>Absent; the slot arrives with the loaded view</td></tr>
+        <tr><td>Component JS/CSS effects</td><td>Routes serve the files; no effect asks for them</td></tr>
+        <tr><td>Forwarded HTML attributes</td><td>Separated from props, never merged into the child's root element</td></tr>
+        <tr><td>File, form, wireable, and paginator synths</td><td>Absent; model references are covered in Models &amp; persistence</td></tr>
+      </tbody>
+    </table></div>
+  </article>
+</div>
+<footer class="site"><div class="wrap">
+  <p>livewire-rust — the Livewire 4 protocol, implemented in Rust for Laravel Rust.</p>
+  <p class="muted">Content follows the upstream documentation; behaviour follows the pinned Livewire 4.x source.</p>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streaming — livewire·rust</title>
+<meta name="description" content="Streamed responses in livewire-rust: the stream helper, the frame shape, the response headers, and a worked raw example.">
+<link rel="canonical" href="https://localdev.it/livewire-rust/streaming.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Streaming — livewire·rust">
+<meta property="og:description" content="Streamed responses in livewire-rust: the stream helper, the frame shape, the response headers, and a worked raw example.">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%23fb70a9' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#fb70a9"/></svg>livewire<span class="brand-dim">·rust</span></a>
+  <nav class="site">
+    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
+  </nav>
+</div></header>
+<div class="wrap docs-layout">
+  <aside class="toc">
+    <p class="toc-title">Guide</p>
+    <a href="docs.html">Getting started</a>
+    <a href="components.html">Components</a>
+    <a href="actions.html">Actions &amp; validation</a>
+    <a href="composition.html">Composition</a>
+    <a href="uploads.html">File uploads</a>
+    <a href="streaming.html" aria-current="page">Streaming</a>
+    <a href="pages.html">Pages &amp; guards</a>
+    <a href="persistence.html">Models &amp; persistence</a>
+    <a href="internals.html">Protocol internals</a>
+    <a href="reference.html">Reference</a>
+  </aside>
+  <article class="prose">
+    <h1>Streaming</h1>
+    <p class="lede">An action writes HTML into the page as it runs, and the response still ends with the ordinary snapshot and effects.</p>
+
+    <p>A streamed response is the normal update response with frames in front of it. The server collects what the action streamed, writes each frame, then writes the payload a plain answer would have carried. The client reads the frames while the body arrives and parses the payload as usual, so nothing about the snapshot or the protocol changes: streaming is a transport choice.</p>
+
+    <h2 id="helper">The helper</h2>
+    <p>Take a <code>ComponentContext</code> in the action and call <code>stream</code>. The name selects the element to write into.</p>
+<pre><code>#[component]
+impl Streamer {
+    pub fn run(&mut self, context: &amp;mut ComponentContext) {
+        for line in ["one", "two", "three"] {
+            context.stream("log", format!("&lt;div data-line&gt;{line}&lt;/div&gt;"));
+            self.lines.push(line.to_owned());
+        }
+    }
+}</code></pre>
+<pre><code>&lt;div wire:stream="log"&gt;
+    {% for line in lines %}&lt;div data-line&gt;{{ line }}&lt;/div&gt;{% endfor %}
+&lt;/div&gt;</code></pre>
+    <p>Each call produces one frame, in the order the action made the calls. The client appends the content to the end of the element marked <code>wire:stream="log"</code>. An element marked <code>wire:stream.replace="log"</code> replaces its contents instead. If the component holds no element with that name, the frame is read and dropped.</p>
+    <p>Frames belong to actions. A component that streams during <code>mount</code> has nowhere to send them: only the frames an update collects reach the response.</p>
+
+    <h2 id="frame">The frame</h2>
+    <p>One frame is one JSON object with three keys, written with no separator between frames:</p>
+<pre><code>{"stream":true,"body":{"id":"kOa7wQ2cJv9tLbX1mR4d","type":"directive","name":"log","content":"&lt;div data-line&gt;one&lt;/div&gt;"},"endStream":true}</code></pre>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Key</th><th>In the frame</th><th>In the body</th></tr></thead>
+      <tbody>
+        <tr><td><code>stream</code></td><td>Always <code>true</code></td><td></td></tr>
+        <tr><td><code>body</code></td><td>The chunk</td><td></td></tr>
+        <tr><td><code>endStream</code></td><td>Always <code>true</code></td><td></td></tr>
+        <tr><td><code>id</code></td><td></td><td>The component's instance ID</td></tr>
+        <tr><td><code>type</code></td><td></td><td><code>directive</code>, which selects by <code>wire:stream</code> name</td></tr>
+        <tr><td><code>name</code></td><td></td><td>The name the action passed</td></tr>
+        <tr><td><code>content</code></td><td></td><td>The HTML to write</td></tr>
+      </tbody>
+    </table></div>
+    <p>Upstream also puts <code>mode</code>, <code>el</code>, and <code>ref</code> in the body, for its element and ref targets. This port sends only the four keys above, which is the <code>directive</code> form the client needs for <code>wire:stream</code>.</p>
+    <p>The client reads a stream because of a response header, not because of the content type. It pulls every object that matches <code>{"stream":true</code> through <code>"endStream":true}</code> out of the arriving text, hands each <code>body</code> to the stream handler, and keeps the rest as the payload. That means frames must be concatenated exactly this way: one object after another, nothing between them, and the payload last.</p>
+
+    <h2 id="headers">The response headers</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Header</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td><code>content-type</code></td><td><code>text/event-stream</code></td></tr>
+        <tr><td><code>cache-control</code></td><td><code>no-cache</code></td></tr>
+        <tr><td><code>x-livewire-stream</code></td><td><code>true</code></td></tr>
+      </tbody>
+    </table></div>
+    <p>Upstream also sends <code>X-Accel-Buffering: no</code> so a proxy in front of PHP does not hold the body back. This port does not send it, because the body is not chunked: the handler buffers the frames and the payload and sends them in one response. A proxy therefore has nothing to flush early, and the header would claim an ordering the server does not provide.</p>
+
+    <h2 id="decision">Where the server decides</h2>
+    <p>An update handles every component in the batch first. Each component's action collects its frames into the request's state; the handler then joins them in component order, appends the payload, and only then picks the headers:</p>
+<pre><code>let (bytes, streamed) = if frames.is_empty() {
+    (payload, false)
+} else {
+    let mut bytes = Vec::with_capacity(payload.len());
+    for frame in &amp;frames {
+        match serde_json::to_vec(frame) {
+            Ok(frame) =&gt; bytes.extend(frame),
+            Err(_) =&gt; return empty(StatusCode::INTERNAL_SERVER_ERROR),
+        }
+    }
+    bytes.extend(payload);
+    (bytes, true)
+};</code></pre>
+    <p>Two consequences follow. One component with frames makes the whole batch a stream, and a batch with no frames is a plain JSON response with none of the three headers. And because the decision is taken after the renders, a guard that refuses an update, or an error, still answers with its own status and body: no frame was written before the refusal was known.</p>
+    <p>Asset injection also leaves a stream alone. The middleware that injects the runtime into a page runs only on responses whose content type contains <code>text/html</code>; a stream is <code>text/event-stream</code>, so its body is never buffered or rewritten.</p>
+
+    <h2 id="example">A worked example</h2>
+    <p>The component below streams three lines and keeps them. Its view has a <code>wire:stream="log"</code> element and a button that calls <code>run</code>.</p>
+<pre><code>#[derive(Default, LivewireComponent)]
+#[livewire(view = "livewire.streamer")]
+pub struct Streamer {
+    pub lines: Vec&lt;String&gt;,
+}
+
+#[component]
+impl Streamer {
+    pub fn run(&amp;mut self, context: &amp;mut ComponentContext) {
+        for line in ["one", "two", "three"] {
+            context.stream("log", format!("&lt;div data-line&gt;{line}&lt;/div&gt;"));
+            self.lines.push(line.to_owned());
+        }
+    }
+}</code></pre>
+    <p>The browser posts one call, <code>{"method":"run","params":[],"metadata":{}}</code>. The response is <code>200</code> with the three headers above, and its body is these four JSON objects, one after another, with no whitespace between them and with a shortened snapshot here. The line breaks below are for reading only:</p>
+<pre><code>{"stream":true,"body":{"id":"kOa7wQ2cJv9tLbX1mR4d","type":"directive","name":"log","content":"&lt;div data-line&gt;one&lt;/div&gt;"},"endStream":true}
+{"stream":true,"body":{"id":"kOa7wQ2cJv9tLbX1mR4d","type":"directive","name":"log","content":"&lt;div data-line&gt;two&lt;/div&gt;"},"endStream":true}
+{"stream":true,"body":{"id":"kOa7wQ2cJv9tLbX1mR4d","type":"directive","name":"log","content":"&lt;div data-line&gt;three&lt;/div&gt;"},"endStream":true}
+{"components":[{"snapshot":"{\"data\":{\"lines\":[\"one\",\"two\",\"three\"]},\"memo\":{...},\"checksum\":\"...\"}","effects":{"returns":[null],"html":"&lt;div class=\"card\" data-streamer&gt;...&lt;/div&gt;"}}],"assets":[]}</code></pre>
+    <p>The client appends each frame's content to the log element as it reads it, then morphs the final <code>effects.html</code> over the component. The snapshot in the last object holds <code>lines</code>, so the element the morph produces shows all three lines again. The browser's DOM is replaced, not appended twice.</p>
+    <div class="callout warn">
+      <p><strong>Appended content does not survive the payload.</strong> The final markup replaces the component's element, so anything a frame added is gone unless the component's own render includes it. That is why the example pushes each line into a field: the stream shows progress while the action runs, and the render makes it stay.</p>
+    </div>
+  </article>
+</div>
+<footer class="site"><div class="wrap">
+  <p>livewire-rust — the Livewire 4 protocol, implemented in Rust for Laravel Rust.</p>
+  <p class="muted">Content follows the upstream documentation; behaviour follows the pinned Livewire 4.x source.</p>
+</div></footer>
+</body>
+</html>

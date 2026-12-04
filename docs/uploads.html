@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File uploads — livewire·rust</title>
+<meta name="description" content="Temporary uploads in livewire-rust: the signed URL, the two endpoints, configuration, the 401/403/422 split, and cleanup.">
+<link rel="canonical" href="https://localdev.it/livewire-rust/uploads.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="File uploads — livewire·rust">
+<meta property="og:description" content="Temporary uploads in livewire-rust: the signed URL, the two endpoints, configuration, the 401/403/422 split, and cleanup.">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%23fb70a9' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#fb70a9"/></svg>livewire<span class="brand-dim">·rust</span></a>
+  <nav class="site">
+    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
+  </nav>
+</div></header>
+<div class="wrap docs-layout">
+  <aside class="toc">
+    <p class="toc-title">Guide</p>
+    <a href="docs.html">Getting started</a>
+    <a href="components.html">Components</a>
+    <a href="actions.html">Actions &amp; validation</a>
+    <a href="composition.html">Composition</a>
+    <a href="uploads.html" aria-current="page">File uploads</a>
+    <a href="streaming.html">Streaming</a>
+    <a href="pages.html">Pages &amp; guards</a>
+    <a href="persistence.html">Models &amp; persistence</a>
+    <a href="internals.html">Protocol internals</a>
+    <a href="reference.html">Reference</a>
+  </aside>
+  <article class="prose">
+    <h1>File uploads</h1>
+    <p class="lede">The browser uploads to a signed URL, the server keeps the file in a temporary directory, and the component's field holds only its name.</p>
+
+    <p>The client is upstream's, unchanged, so its handshake is the contract: ask the component for a URL, POST the file to that URL, then name the temporary file back to the component. This port implements all three steps on the local disk.</p>
+
+    <h2 id="model">The component's field</h2>
+    <p>A file property is a string. Nothing is uploaded while the page renders; the field is empty until the browser finishes an upload and names the file.</p>
+<pre><code>#[derive(Default, LivewireComponent)]
+#[livewire(view = "livewire.upload")]
+pub struct Upload {
+    pub photo: String,
+}</code></pre>
+    <p>A multiple upload holds <code>Vec&lt;String&gt;</code> instead. Each entry is a temporary file name with the prefix the client understands, <code>livewire-file:&lt;name&gt;</code>. It crosses the wire as an ordinary string, so no synthesizer is involved.</p>
+
+    <h2 id="endpoints">The two endpoints</h2>
+    <p>Both sit under the application's endpoint prefix, the same hashed prefix as the update route.</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Method</th><th>Path</th><th>Does</th></tr></thead>
+      <tbody>
+        <tr><td>POST</td><td><code>/livewire-{8 hex}/upload-file</code></td><td>Stores the files a signed URL was made for</td></tr>
+        <tr><td>GET</td><td><code>/livewire-{8 hex}/preview-file/{filename}</code></td><td>Serves a temporary file whose extension may be previewed</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="handshake">The upload handshake</h2>
+    <ol>
+      <li>The input fires <code>change</code>; the client calls <code>_startUpload(name, fileInfos, multiple)</code>.</li>
+      <li>The server answers with a <code>dispatches</code> effect named <code>upload:generatedSignedUrl</code> and parameters <code>{name, url}</code>.</li>
+      <li>The client POSTs a <code>FormData</code> whose repeated field is <code>files[]</code>, with <code>Accept: application/json</code> and the CSRF header.</li>
+      <li>The endpoint answers <code>{"paths":["livewire-file:&lt;name&gt;", ...]}</code>.</li>
+      <li>The client calls <code>_finishUpload(name, tmpFilenames, multiple, append)</code>, which writes the field.</li>
+    </ol>
+    <p>A signed URL names the component it was made for, expires with the configured upload window, and carries a lower-case hex SHA-256 over the application key, the component ID, and the expiry, joined by <code>|</code>:</p>
+<pre><code>/livewire-1a2b3c4d/upload-file?component=kOa7wQ2cJv9tLbX1mR4d&amp;expires=1796400000&amp;signature=9f2c...c41</code></pre>
+    <p>Nothing is stored by <code>_startUpload</code>. The signature covers the component and the expiry, not the file, because the file is not known when the URL is made.</p>
+
+    <h2 id="calls">The four upload calls</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Call</th><th>Parameters</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td><code>_startUpload</code></td><td><code>name</code></td><td><code>upload:generatedSignedUrl</code> <code>{name, url}</code></td></tr>
+        <tr><td><code>_finishUpload</code></td><td><code>name</code>, <code>tmpFilenames</code>, <code>multiple</code>, <code>append</code></td><td><code>upload:finished</code> <code>{name, tmpFilenames}</code></td></tr>
+        <tr><td><code>_uploadErrored</code></td><td><code>name</code></td><td><code>upload:errored</code> <code>{name}</code></td></tr>
+        <tr><td><code>_removeUpload</code></td><td><code>name</code>, <code>tmpFilename</code></td><td><code>upload:removed</code> <code>{name, tmpFilename}</code></td></tr>
+      </tbody>
+    </table></div>
+    <p>These four are the runtime's own. They never reach a component method of the same name, and an upload call never skips the render: the response carries the new field and the markup that shows it.</p>
+    <p><code>_finishUpload</code> writes the field, then the response renders. When the field already holds an array, the names are added to it. Otherwise a single upload writes the first name and a <code>multiple</code> one writes the whole array. <code>_removeUpload</code> deletes the file only when the name it was given is safe: non-empty, with no <code>..</code>, <code>/</code>, or <code>\</code>.</p>
+
+    <h2 id="storage">Temporary storage</h2>
+    <p>The file is written to the configured directory of the application's default local disk, which is <code>storage/app/private</code>:</p>
+<pre><code>storage/app/private/livewire-tmp/7kQ2xN4pR8sT1vW6yZ3b.jpg</code></pre>
+    <p>The name is twenty random alphanumeric characters. An extension is appended only when the browser's file name has one of one to eight ASCII alphanumeric characters; else the stored file has none. The browser's name is never used as a path, so a <code>../</code> in a file name cannot leave the directory.</p>
+
+    <h2 id="preview">Preview</h2>
+    <p><code>preview-file/{filename}</code> serves the stored bytes with the content type matching the extension. The extension must be one the configuration lists in <code>preview_mimes</code>; a name that is unsafe or an extension that is not listed is <code>403</code>, and a file that is not there is <code>404</code>.</p>
+    <p>The content types are a fixed table: <code>png</code>, <code>gif</code>, <code>bmp</code>, <code>svg</code>, <code>jpg</code>/<code>jpeg</code>, <code>webp</code>, <code>wav</code>, <code>mp3</code>/<code>mpga</code>, <code>m4a</code>, <code>mp4</code>, <code>mov</code>, <code>avi</code>, <code>wmv</code>, and <code>pdf</code>. <code>wma</code> is on the allowlist but has no entry in that table, so it is served as <code>application/octet-stream</code>.</p>
+
+    <h2 id="status">Status codes</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Status</th><th>When</th></tr></thead>
+      <tbody>
+        <tr><td><code>401</code></td><td>The URL's query does not parse, has no <code>component</code>, <code>expires</code>, or <code>signature</code>, or the signature is wrong or expired</td></tr>
+        <tr><td><code>403</code></td><td>The preview name is unsafe, or its extension is not in <code>preview_mimes</code></td></tr>
+        <tr><td><code>404</code></td><td>The preview file is missing, or the multipart body has no usable <code>files[]</code> part</td></tr>
+        <tr><td><code>422</code></td><td>A file is larger than the configured <code>max</code> rule</td></tr>
+      </tbody>
+    </table></div>
+    <p>The <code>422</code> body is JSON with a message the browser can show, and the limit in kilobytes:</p>
+<pre><code>{"message":"The file may not be larger than 12288 kilobytes."}</code></pre>
+    <p>Uploads are not guarded by the <code>payload</code> limits, which belong to the update endpoint. The size limit here is the configuration's rule, and the check runs before any file is written.</p>
+
+    <h2 id="config">Configuration</h2>
+    <p>Everything lives in the <code>temporary_file_upload</code> section, whose defaults mirror upstream's.</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Key</th><th>Default</th><th>Read by this port</th></tr></thead>
+      <tbody>
+        <tr><td><code>disk</code></td><td>the default disk</td><td>Recorded only; the file goes to the default local disk</td></tr>
+        <tr><td><code>rules</code></td><td><code>required</code>, <code>file</code>, <code>max:12288</code></td><td>Only <code>max:&lt;kilobytes&gt;</code>; the multipart form requires a file on its own</td></tr>
+        <tr><td><code>directory</code></td><td><code>livewire-tmp</code></td><td>Yes, under <code>storage/app/private</code></td></tr>
+        <tr><td><code>middleware.max_attempts</code></td><td><code>60</code></td><td>Through <code>config.upload_throttle()</code>, which the route does not apply yet</td></tr>
+        <tr><td><code>middleware.decay_seconds</code></td><td><code>60</code></td><td>Same</td></tr>
+        <tr><td><code>preview_mimes</code></td><td>16 extensions</td><td>Yes, for the preview endpoint</td></tr>
+        <tr><td><code>max_upload_time</code></td><td><code>5</code> minutes</td><td>Yes, as the signed URL's lifetime</td></tr>
+        <tr><td><code>cleanup</code></td><td><code>true</code></td><td>Recorded only; the scheduled task is the application's</td></tr>
+      </tbody>
+    </table></div>
+    <p>To read the size rule yourself, <code>livewire::uploads::max_bytes(&amp;config.temporary_file_upload.rules)</code> returns the limit in bytes, or <code>None</code> when no readable <code>max:</code> rule exists.</p>
+
+    <h2 id="cleanup">Cleanup</h2>
+    <p>An upload nobody finished stays in the directory after its URL expires, so it must be deleted. <code>livewire::uploads::prune</code> takes the directory and a maximum age, deletes the regular files at least that old, and returns how many it deleted. A missing directory deletes nothing and is not an error.</p>
+<pre><code>Application::configure().with_schedule(|schedule, _| {
+    schedule
+        .call(|| async {
+            let _ = livewire::uploads::prune(
+                std::path::Path::new("storage/app/private/livewire-tmp"),
+                std::time::Duration::from_secs(24 * 60 * 60),
+            )
+            .await;
+        })
+        .name("livewire:prune-uploads")
+        .daily();
+});</code></pre>
+    <p>The command upstream uses for S3 exists for parity, and answers about the disk it finds:</p>
+<pre><code>cargo run -- livewire:configure-s3-upload-cleanup</code></pre>
+    <p>On any disk whose name is not <code>s3</code>, it prints upstream's own error, <code>Configuration ['livewire.temporary_file_upload.disk'] is not set to a disk with an S3 driver.</code>, and exits zero. With <code>disk = "s3"</code> it reports that this port does not talk to S3 and names the scheduled prune instead. No bucket lifecycle is ever changed.</p>
+    <div class="callout warn">
+      <p><strong>There is no S3 disk.</strong> The <code>disk</code> key is not read, the upload URL is always a local path, and <code>upload:generatedSignedUrlForS3</code> is never dispatched. Everything on this page is the local disk.</p>
+    </div>
+  </article>
+</div>
+<footer class="site"><div class="wrap">
+  <p>livewire-rust — the Livewire 4 protocol, implemented in Rust for Laravel Rust.</p>
+  <p class="muted">Content follows the upstream documentation; behaviour follows the pinned Livewire 4.x source.</p>
+</div></footer>
+</body>
+</html>
