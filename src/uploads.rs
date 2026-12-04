@@ -612,13 +612,34 @@ mod tests {
         }
 
         // Ten bytes each, a cap of twenty-five: the oldest goes.
-        assert_eq!(super::trim(&directory, 25, std::time::Duration::from_secs(3_600)).await.expect("a trim"), 1);
+        assert_eq!(
+            super::trim(&directory, 25, std::time::Duration::from_secs(3_600))
+                .await
+                .expect("a trim"),
+            1
+        );
         assert!(!directory.join("a").exists(), "the oldest file went");
-        assert!(directory.join("b").exists() && directory.join("c").exists(), "the newest stay");
+        assert!(
+            directory.join("b").exists() && directory.join("c").exists(),
+            "the newest stay"
+        );
 
         // Nothing is recent enough when the lifetime is zero.
-        assert_eq!(super::trim(&directory, 1_024, std::time::Duration::ZERO).await.expect("a trim"), 2);
-        assert!(tokio::fs::read_dir(&directory).await.expect("entries").next_entry().await.expect("an entry").is_none());
+        assert_eq!(
+            super::trim(&directory, 1_024, std::time::Duration::ZERO)
+                .await
+                .expect("a trim"),
+            2
+        );
+        assert!(
+            tokio::fs::read_dir(&directory)
+                .await
+                .expect("entries")
+                .next_entry()
+                .await
+                .expect("an entry")
+                .is_none()
+        );
 
         tokio::fs::remove_dir(&directory).await.expect("cleanup");
     }
