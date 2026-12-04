@@ -82,6 +82,19 @@ test('a reactive child renders when its parent moves the prop', async ({ page })
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('an action streams its output into the page', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/streamer')
+  await expect(page.locator('[data-log]')).toBeEmpty()
+
+  await page.locator('[data-run]').click()
+
+  await expect(page.locator('[data-log] [data-line]')).toHaveCount(3, { timeout: 10_000 })
+  await expect(page.locator('[data-log]')).toContainText('three')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('a file uploads through the signed URL', async ({ page }) => {
   const errors = await watchConsole(page)
 

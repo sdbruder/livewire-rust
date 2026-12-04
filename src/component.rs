@@ -168,6 +168,8 @@ pub struct ComponentContext {
     /// The browser's request, so an action can read the signed-in user, run a policy, or use a
     /// service without the framework cloning the request per component.
     pub request: Option<Arc<Request>>,
+    /// The frames an action streamed, in the order it wrote them.
+    pub streamed: Vec<Value>,
 }
 
 /// Reads a browser-sent value into a field's type, accepting the strings form inputs send.
@@ -208,6 +210,7 @@ impl ComponentContext {
             effects: Map::new(),
             memo: Map::new(),
             request,
+            streamed: Vec::new(),
         }
     }
 
@@ -277,6 +280,26 @@ impl ComponentContext {
         request.change(&id, |state| {
             state.errors.insert(field, message);
         });
+    }
+
+    /// Sends `content` to the element marked `wire:stream="name"`, as the action runs.
+    ///
+    /// The browser appends it as the frame arrives, so a long action can show progress; the
+    /// ordinary response follows the frames.
+    pub fn stream(&mut self, name: impl Into<String>, content: impl Into<String>) {
+        self.streamed.push(Value::Object(Map::from_iter([
+            ("stream".to_owned(), Value::Bool(true)),
+            (
+                "body".to_owned(),
+                Value::Object(Map::from_iter([
+                    ("id".to_owned(), Value::from(self.id.clone())),
+                    ("type".to_owned(), Value::from("directive")),
+                    ("name".to_owned(), Value::from(name.into())),
+                    ("content".to_owned(), Value::from(content.into())),
+                ])),
+            ),
+            ("endStream".to_owned(), Value::Bool(true)),
+        ])));
     }
 
     /// Adds `value` under `name`, replacing any value already there.

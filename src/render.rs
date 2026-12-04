@@ -43,6 +43,8 @@ pub struct Updated {
     pub effects: Map<String, Value>,
     /// Whether the browser should leave the component alone, as an unchanged reactive child asks.
     pub skip: bool,
+    /// The frames the component streamed while it ran, which the response sends before its payload.
+    pub frames: Vec<Value>,
 }
 
 /// The request's Livewire state, created here when the caller has none, as a unit test does.
@@ -1167,6 +1169,7 @@ pub async fn update(
             snapshot: None,
             effects,
             skip: false,
+            frames: context.streamed,
         });
     }
 
@@ -1227,6 +1230,7 @@ pub async fn update(
         snapshot: Some(snapshot),
         effects,
         skip: false,
+        frames: std::mem::take(&mut context.streamed),
     })
 }
 

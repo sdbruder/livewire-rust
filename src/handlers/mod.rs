@@ -126,6 +126,7 @@ pub async fn update(registry: Inject<Arc<ComponentRegistry>>, request: Request) 
     state.set_http_request(Arc::new(request));
 
     let mut responses = Vec::with_capacity(parsed.len());
+    let mut frames: Vec<Value> = Vec::new();
 
     for (json, updates, calls) in parsed {
         let snapshot = match Snapshot::parse(json) {
@@ -136,7 +137,10 @@ pub async fn update(registry: Inject<Arc<ComponentRegistry>>, request: Request) 
         let result = update_one(&registry, &state, &snapshot, updates, calls).await;
 
         match result {
-            Ok(response) => responses.push(response),
+            Ok((response, streamed)) => {
+                responses.push(response);
+                frames.extend(streamed);
+            }
             Err(error) => return error.into_response(config_is_debug(&registry)),
         }
     }
@@ -146,16 +150,48 @@ pub async fn update(registry: Inject<Arc<ComponentRegistry>>, request: Request) 
         "assets": state.take_assets(),
     });
 
-    match serde_json::to_vec(&body) {
-        Ok(bytes) => {
-            let mut response = Response::new(bytes);
-            if let Ok(value) = "application/json".parse() {
-                response.headers_mut().insert("content-type", value);
+    let payload = match serde_json::to_vec(&body) {
+        Ok(bytes) => bytes,
+        Err(_) => return empty(StatusCode::INTERNAL_SERVER_ERROR),
+    };
+
+    // A streamed answer is its frames, in order, followed by the payload a plain answer would
+    // have carried; the client reads the frames as they arrive and then parses the payload.
+    let (bytes, streamed) = if frames.is_empty() {
+        (payload, false)
+    } else {
+        let mut bytes = Vec::with_capacity(payload.len());
+        for frame in &frames {
+            match serde_json::to_vec(frame) {
+                Ok(frame) => bytes.extend(frame),
+                Err(_) => return empty(StatusCode::INTERNAL_SERVER_ERROR),
             }
-            response
         }
-        Err(_) => empty(StatusCode::INTERNAL_SERVER_ERROR),
+        bytes.extend(payload);
+
+        (bytes, true)
+    };
+
+    let mut response = Response::new(bytes);
+
+    let headers: &[(&str, &str)] = if streamed {
+        // The browser reads the frames as they arrive; nothing may buffer or cache them.
+        &[
+            ("content-type", "text/event-stream"),
+            ("cache-control", "no-cache"),
+            ("x-livewire-stream", "true"),
+        ]
+    } else {
+        &[("content-type", "application/json")]
+    };
+
+    for (name, value) in headers {
+        if let Ok(value) = value.parse() {
+            response.headers_mut().insert(*name, value);
+        }
     }
+
+    response
 }
 
 /// Whether the application renders detailed errors, which its debug mode decides.
@@ -218,7 +254,7 @@ async fn update_one(
     snapshot: &Snapshot,
     updates: Map<String, Value>,
     calls: Vec<Call>,
-) -> Result<Value, LivewireError> {
+) -> Result<(Value, Vec<Value>), LivewireError> {
     let id = snapshot.id()?.to_owned();
 
     // A batch with no calls at all must still prove its snapshot, so the checksum comes first.
@@ -227,7 +263,7 @@ async fn update_one(
     // An unchanged reactive child is answered without a render, but only after its snapshot is
     // verified: a caller that cannot prove it owns the component learns nothing.
     if crate::render::should_skip(registry, snapshot, &updates, &calls) {
-        return Ok(serde_json::json!({"skip": true, "id": id}));
+        return Ok((serde_json::json!({"skip": true, "id": id}), Vec::new()));
     }
 
     let http = state.http_request();
@@ -239,7 +275,7 @@ async fn update_one(
     }
     entry.insert("effects".to_owned(), Value::Object(updated.effects));
 
-    Ok(Value::Object(entry))
+    Ok((Value::Object(entry), updated.frames))
 }
 
 /// Verifies a snapshot's checksum, enforcing the client's failure allowance once per batch.

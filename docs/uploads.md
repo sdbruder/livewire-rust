@@ -1,9 +1,9 @@
 # Local uploads, and streamed responses
 
 **Status.** Phase 1 of the uploads (signed URL, temporary storage, `_startUpload`, `_finishUpload`,
-`_uploadErrored`, `_removeUpload`, the configured size limit, and the demo with its browser test) is
-implemented, and the preview route serves what the configuration allows; the cleanup command, S3,
-and everything below about streaming are not. Of the configured rules only `max:<kilobytes>` is read — the typed form enforces `required`,
+`_uploadErrored`, `_removeUpload`, the configured size limit, the preview route, and the demo with
+its browser test) is implemented. Streaming is implemented as described below. The cleanup command
+and S3 are not. Of the configured rules only `max:<kilobytes>` is read — the typed form enforces `required`,
 and any other rule string is recorded but not interpreted.
 
 Two features with nothing in common except a plan item: uploads put a file on the server through a
@@ -89,8 +89,15 @@ component once per frame — for a component with `#[livewire(stream)]`-style ch
 actions — and finally sends the same payload a normal request would. Nothing about the snapshot
 changes between frames; the stream is a transport choice, not a new protocol.
 
-This needs the update handler to return a `Body` rather than a `Vec<u8>`, and the render pipeline to
-be callable incrementally, which is why it is its own item.
+**Implemented, with one deliberate difference.** `ComponentContext::stream(name, content)` collects
+frames while an action runs; the handler sets the four headers and sends the frames followed by the
+ordinary payload in one body. The client parses that identically, but the bytes are buffered rather
+than flushed as each frame is written, so a frame arrives with the response instead of ahead of it.
+A true chunked body is a later change to the handler's return type, not to the protocol.
+
+**One consequence worth knowing:** the final payload's markup replaces the component, so content a
+frame appended to a `wire:stream` element is gone unless the component's own render includes it. The
+demo accumulates the lines in a field for that reason; upstream behaves the same way.
 
 ## Tests
 
