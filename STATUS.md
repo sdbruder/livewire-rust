@@ -60,6 +60,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `@script`/`@assets` run once per component type and land in `memo.scripts`/`memo.assets` | done | `tests/livewire.rs` |
 | Protocol fixtures: the envelope, effects, and memo shapes, each citing its pinned PHP source | done | `tests/protocol.rs` in both crates |
 | Hydration: dotted paths, session fields, and `#[livewire(form)]` objects updated by path | done | `tests/forms.rs`, `tests/livewire.rs` |
+| `testing::Testable`: mount, set, call, and assert without HTTP, with marker-aware text assertions | done | `src/testing.rs`, `tests/testing.rs` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet
