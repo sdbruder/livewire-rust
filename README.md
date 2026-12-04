@@ -9,7 +9,7 @@ commit `e8ffabe`; the browser runtime under `js/` and `dist/` is Livewire's own 
 unchanged.
 
 The documentation site is at <https://localdev.it/livewire-rust/>, and its source is `docs/`. A deployed example plays
-through every capability at <https://livewire-rust-example.bruder.com.br/livewire/lab>. What is tested is in `STATUS.md`; the release notes — features, known
+through every capability at <https://livewire-rust-example.bruder.com.br/>. What is tested is in `STATUS.md`; the release notes — features, known
 shortcomings, the path to parity, and what differs from PHP by design — are in `CHANGELOG.md`.
 
 ```rust

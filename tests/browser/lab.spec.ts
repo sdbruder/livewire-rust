@@ -57,6 +57,24 @@ test('a JSON action hands its value to the browser, and a render keeps it on scr
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('the nested child keeps its slot on repeated bumps', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/')
+  const section = page.locator('[data-point="06"]')
+  await expect(section.locator('[data-child-step]')).toHaveText('0')
+
+  await section.locator('[data-bump]').click()
+  await expect(section.locator('[data-child-step]')).toHaveText('1')
+  await section.locator('[data-bump]').click()
+  await expect(section.locator('[data-child-step]')).toHaveText('2')
+  await expect(section.locator('[data-slot-content]')).toHaveText('from the parent')
+
+  // A failed update would open the client's error dialog over the page.
+  await expect(page.locator('#livewire-error')).toHaveCount(0)
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('the teleported dialog mounts on the body', async ({ page }) => {
   const errors = await watchConsole(page)
 
@@ -88,14 +106,21 @@ test('the island ticks in place, and the scripts ran once for the whole page', a
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
-test('the lazy section fills itself in, and the nav reaches the lab', async ({ page }) => {
+test('the lab is the home page, and the demo pages it replaced are gone', async ({ page }) => {
   const errors = await watchConsole(page)
 
   await page.goto('/')
-  await page.locator('[data-nav-lab]').click()
-
-  // The counter's `always_show` query field appends itself to the page's URL.
-  await expect(page).toHaveURL(/\/livewire\/lab(\?.*)?$/)
+  await expect(page.locator('h1')).toHaveText('Feature lab')
+  await expect(page.locator('[data-point]')).toHaveCount(15)
   await expect(page.locator('[data-point="07"]')).toContainText('Rendered on the second request')
+
+  // The page itself is clean; a visit to a removed page logs the browser's own 404, so record the
+  // lab's errors first.
   expect(errors, 'the page logs no console errors').toEqual([])
+
+  // The three framework pages the lab replaced answer 404 now.
+  for (const gone of ['/posts', '/posts/1']) {
+    const response = await page.goto(gone)
+    expect(response?.status(), `${gone} is gone`).toBe(404)
+  }
 })

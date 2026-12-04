@@ -7,10 +7,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The example's home page is the feature lab; the three framework pages it replaced are gone.
+
 - The feature lab: `laravel-rust`'s `/livewire/lab`, fifteen sections over every capability, deployed
   at <https://livewire-rust-example.bruder.com.br/livewire/lab> with its own browser suite.
 
 ### Fixed
+
+- A child's later updates keep the parent's slot: the update context carries `memo.slots` into the
+  snapshot it signs, so `{{ slot }}` no longer renders as `undefined` on the second action.
 
 - A renderless, JSON, or redirecting answer carries the signed snapshot; it used to omit it, and the
   client failed parsing `undefined`.

@@ -279,6 +279,10 @@ impl LivewireError {
     /// the framework's detailed error page; every other error answers with its status and, for a
     /// `429`, the retry information.
     pub fn into_response(self, debug: bool) -> Response {
+        // A refused request is a normal answer; logging it at debug keeps a diagnosis possible
+        // without making the log a report of expected 419s and 404s.
+        tracing::debug!(error = ?self, "livewire answered with an error");
+
         if debug && self.renders_framework_error() {
             return framework_error_page(self);
         }

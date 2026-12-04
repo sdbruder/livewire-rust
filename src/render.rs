@@ -1012,6 +1012,12 @@ pub async fn update(
 
     let mut context = ComponentContext::updating(id.clone(), name.clone(), http);
 
+    // A slot is the parent's content: only mount sees it, so the child keeps it in its memo from
+    // one snapshot to the next. The update context carries it, and the snapshot builder signs it.
+    if let Some(slots) = snapshot.memo_value("slots") {
+        context.memo.insert("slots".to_owned(), slots.clone());
+    }
+
     // The children this component rendered last time are the ones its view will meet again: each
     // becomes a stub in the new markup, keeping its own ID rather than mounting afresh.
     for (key, child) in snapshot.children() {
@@ -1189,12 +1195,12 @@ pub async fn update(
         // The state changed even when the markup does not, so the browser still receives a signed
         // snapshot to keep. Only the render is skipped; a missing snapshot would leave the client
         // parsing `undefined`.
-        let snapshot = snapshot_for(registry, &*component, &id, &name, &request, &context, &Map::new())?;
+        let next = snapshot_for(registry, &*component, &id, &name, &request, &context, &Map::new())?;
         let effects = std::mem::take(&mut context.effects);
         component.destroy();
 
         return Ok(Updated {
-            snapshot: Some(snapshot),
+            snapshot: Some(next),
             effects,
             skip: false,
             frames: context.streamed,
@@ -1231,7 +1237,7 @@ pub async fn update(
 
     emit_slot_fragments(&request, &id, &mut context);
 
-    let snapshot = snapshot_for(registry, &*component, &id, &name, &request, &context, &Map::new())?;
+    let next = snapshot_for(registry, &*component, &id, &name, &request, &context, &Map::new())?;
 
     // The client morphs this markup over the element it already has, and keeps the component only
     // while the root still names it. The snapshot and effects it reads back are the ones it just
@@ -1240,7 +1246,7 @@ pub async fn update(
         let mut attributes = vec![
             ("wire:id".to_owned(), id.clone()),
             ("wire:name".to_owned(), name.clone()),
-            ("wire:snapshot".to_owned(), snapshot.encode()),
+            ("wire:snapshot".to_owned(), next.encode()),
             ("wire:effects".to_owned(), encode_effects(&context.effects)?),
         ];
         attributes.retain(|(attribute, _)| !first_tag_declares(&html, attribute));
@@ -1255,7 +1261,7 @@ pub async fn update(
     component.destroy();
 
     Ok(Updated {
-        snapshot: Some(snapshot),
+        snapshot: Some(next),
         effects,
         skip: false,
         frames: std::mem::take(&mut context.streamed),
