@@ -1,0 +1,103 @@
+# livewire-rust: implementation status
+
+A Rust port of Livewire 4.x's server for Laravel for Rust, from the pinned upstream commit
+`e8ffabecdfa9795f89f1ba8791161bcab6dab6c6`. The browser runtime is upstream's, unmodified.
+
+This file records what is built, what is verified, and what is still missing. It is deliberately
+specific: every claim below has a test or a command behind it.
+
+## What works end to end
+
+A page renders `<div wire:id=… wire:name=… wire:key=… wire:snapshot=… wire:effects=…>` from a
+`.livewire` template, the browser runtime posts that snapshot back to the application-specific
+endpoint, the server verifies it, rebuilds the typed component, runs properties and actions, and
+answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
+`../laravel-rust` proves it, and `tests/livewire.rs` exercises every path in-process.
+
+| Area | State | Proof |
+| --- | --- | --- |
+| Workspace, pinned framework (`=0.1.4`), macros crate | done | `cargo build --workspace` |
+| Vendored runtime, deterministic `dist`, Vitest | done | `npm run test:run` 115 pass; two builds byte-identical |
+| Wire payload contract (`_token`, three component fields, JSON, `X-Livewire`) | done | `js/request/request.spec.js` |
+| Config section with upstream defaults | done | `cargo test --lib config` |
+| Registry: names, duplicates, normalization, synth keys | done | `cargo test --lib registry` |
+| Provider: registry freeze, engine, routes, asset injection | done | `tests/livewire.rs` |
+| Request-local state instead of statics | done | `cargo test --lib context` |
+| Snapshot envelope, minified order, `{}` children | done | `cargo test --lib snapshot` |
+| HMAC-SHA256 checksum over `{data, memo}` without `children` | done | `cargo test --lib checksum` |
+| Release token `a-{app}-{component}` | done | `tests/livewire.rs` |
+| Checksum failure allowance (10 per 10 min, once per batch) | done | `src/checksum.rs` |
+| `#[derive(LivewireComponent)]`: order, skip, locked, session, url, validate, synth | done | `cargo test --lib component` |
+| `#[livewire::component]`: lifecycle forwarding, action dispatch, listeners, flags | done | `cargo test --lib component` |
+| Dotted updates, removals, missing objects, depth guard, locked rejection | done | `cargo test --lib render` |
+| `.livewire` engine over MiniJinja with the framework's helpers | done | `tests/livewire.rs` |
+| Directive compilation, morph markers, derived wire keys | done | `cargo test --lib compile` |
+| Root-tag injection without reformatting, escaping, root counting | done | `cargo test --lib html` |
+| Frontend assets: paths, cache busting, CSP bundle, script config | done | `cargo test --lib assets`, `--lib frontend` |
+| Asset endpoint serving (`js`, `min.js`, CSP, source maps) | done | `tests/livewire.rs` |
+| Update guards: headers, size, component count, call count, malformed envelopes | done | `tests/livewire.rs` |
+| 404 / 419 / 429 / 500 split, production leaks nothing | done | `tests/livewire.rs` |
+| `wire:model` updates and typed action parameters | done | `tests/livewire.rs` |
+| Effects: `html`, `dispatches`, `xjs`, `redirect`, `skipRender` | done | `tests/livewire.rs` |
+| Nested components: mount, record on parent, stub on re-render | done | `src/render.rs` |
+| Auto-injection that never doubles an explicit helper | done | `tests/livewire.rs` (runtime appears once) |
+
+## Not implemented yet
+
+These are gaps, not placeholders: nothing below is faked or stubbed, it is simply absent.
+
+1. **Validation.** No `validate`/`add_error` helpers, no `memo.errors`, no old-input flashing from
+   a component. The derive records `rules` in `WireField`, but no lifecycle step runs them.
+2. **Authorization.** The macro accepts `authorize(path::to::policy)` and the update path answers
+   `403`, but there is no policy API on `ComponentContext` to write one against.
+3. **Computed properties.** `computed(...)` is rejected by the macro; `LivewireRequest` already
+   memoizes per request, so the storage exists.
+4. **Lazy, defer, islands, slots, SFC modules.** Compilation emits island fragment comments and
+   lazy attributes, but the server does not render placeholders, `__lazyLoad`, `__lazyLoadIsland`,
+   `slotFragments`, `islandFragments`, or per-component JS/CSS module routes.
+5. **Model, collection, file, wireable, form, and paginator synthesizers.** Only
+   `arr`/`std`/`str`/`int`/`float` are registered, so a component cannot hold a `Post` directly;
+   fetched rows must be passed as props.
+6. **Uploads.** No `upload-file` or `preview-file` routes.
+7. **Streaming responses.** `LivewireRequest` collects `Stream` chunks, but the handler always
+   answers with one JSON body.
+8. **Page components and persistent middleware.** No `RouterLivewireExt::livewire`, no
+   `memo.path`/`origin`/`route`, no replay of the route's middleware on update.
+9. **Query-string and session property binding end to end.** The derive writes session values and
+   the `effects.url` slot exists in the config, but neither path is wired or tested.
+10. **Console commands.** No `make:livewire`, `livewire:config`, `livewire:publish`, and so on.
+11. **PHP protocol fixtures.** The plan's oracle capture was not produced; the protocol is pinned
+    instead by literal request/response tests in `tests/livewire.rs` and the JS payload spec.
+12. **Playwright suite.** No browser test runs. The server side is verified by HTTP tests, and the
+    runtime by upstream's Vitest suite; the DOM behaviour of the vendored client is unverified here.
+13. **Integration application.** Only `Counter` exists. `PostBrowser`, `PostRow`, and
+    `ContactForm` are not written, and the app has no paginated or uploaded demonstration.
+
+## Running it
+
+```sh
+# the crate
+cd livewire-rust
+cargo test --workspace --all-features
+cargo clippy --workspace --all-targets
+npm ci && npm run test:run && npm run build
+
+# the application
+cd ../laravel-rust
+cargo test --all-targets
+cargo run            # then open http://127.0.0.1:8000/livewire/counter
+```
+
+## Design decisions worth knowing
+
+- **No statics.** Upstream's render stack, component stack, and weak maps became one
+  `LivewireRequest` in the framework's request-local store, so two applications in one test process
+  cannot see each other's state.
+- **Typed components, not reflection.** The derive writes an ordered field table; the server never
+  inspects a type at runtime and never instantiates a type named by input.
+- **The endpoint prefix comes from the configured `APP_KEY` string**, because the page and the
+  registered route must hash the same bytes.
+- **Debug mode renders the framework's page for the three errors upstream does** (corrupt payload,
+  release mismatch, unknown method); production answers the bare status.
+- **`missing_errors_doc` is allowed** in this crate: every fallible function returns
+  `LivewireError`, whose variants each document one failure.
