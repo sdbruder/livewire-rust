@@ -745,7 +745,7 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
 
             quote! {
                 if let ::core::option::Option::Some(value) = data.get(#field_name) {
-                    self.#ident = ::livewire::__private::serde_json::from_value::<#ty>(value.clone()).map_err(|error| {
+                    self.#ident = ::livewire::component::coerce::<#ty>(&value).map_err(|error| {
                         ::livewire::error::LivewireError::HydrationFailed {
                             property: ::std::string::String::from(#field_name),
                             component: ::std::string::String::from(
@@ -812,7 +812,7 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
 
             quote! {
                 #field_name => {
-                    self.#ident = ::livewire::__private::serde_json::from_value::<#ty>(value).map_err(|error| {
+                    self.#ident = ::livewire::component::coerce::<#ty>(&value).map_err(|error| {
                         ::livewire::error::LivewireError::HydrationFailed {
                             property: ::std::string::String::from(#field_name),
                             component: ::std::string::String::from(
@@ -1539,7 +1539,7 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
             ) -> ::livewire::component::Result<::core::option::Option<::livewire::__private::serde_json::Value>> {
                 match call.method.as_str() {
                     #(#arms)*
-                    "$refresh" | "$commit" | "$sync" | "__dispatch" => ::core::result::Result::Ok(::core::option::Option::None),
+                    "$refresh" | "$commit" | "$sync" | "__dispatch" | "__lazyLoad" | "__lazyLoadIsland" => ::core::result::Result::Ok(::core::option::Option::None),
                     "$set" => {
                         let property: ::std::string::String = call.params.arg("property", 0)?;
                         let value: ::livewire::__private::serde_json::Value = call.params.arg("value", 1)?;

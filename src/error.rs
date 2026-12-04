@@ -320,7 +320,13 @@ fn sanitize_header(message: &str) -> String {
 /// The framework's own error page, for a `500` in debug mode.
 fn framework_error_page(error: LivewireError) -> Response {
     let error = laravel::Error::new(StatusCode::INTERNAL_SERVER_ERROR, error);
-    laravel::http::IntoResponse::into_response(error)
+    let mut response = laravel::http::IntoResponse::into_response(error);
+
+    // The framework's page carries a `content-length` that does not match the body it finally
+    // sends, and hyper aborts the connection when it disagrees. The header is hyper's to compute.
+    response.headers_mut().remove("content-length");
+
+    response
 }
 
 #[cfg(test)]

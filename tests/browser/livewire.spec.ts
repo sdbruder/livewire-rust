@@ -1,0 +1,83 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// A page that reports a console error fails its test: the vendored client is expected to run clean.
+async function watchConsole(page: Page): Promise<string[]> {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  page.on('pageerror', (error) => errors.push(error.message))
+
+  return errors
+}
+
+test('the counter increments without reloading', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/counter')
+  await expect(page.locator('[data-count]')).toHaveText('5')
+
+  await page.locator('[data-increment]').click()
+
+  await expect(page.locator('[data-count]')).toHaveText('6')
+  await expect(page.locator('[data-doubled]')).toHaveText('doubled: 12')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
+test('the step field updates on every keystroke', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/counter')
+  await page.locator('[data-step]').fill('4')
+  await page.locator('[data-increment]').click()
+
+  await expect(page.locator('[data-count]')).toHaveText('9')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
+test('a lazy component loads its view after the placeholder', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/deferred')
+
+  // The first response is the placeholder; the browser's load fills it in.
+  await expect(page.locator('[data-title]')).toHaveText('Late')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
+test('an island re-renders alone', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/ticker')
+  await expect(page.locator('[data-count]')).toHaveText('0')
+
+  await page.locator('[data-tick]').click()
+
+  await expect(page.locator('[data-count]')).toHaveText('1')
+  await expect(page.locator('[data-tick]')).toBeVisible()
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
+test('a model reference renders the row its action names', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/post-card')
+  await expect(page.locator('[data-empty]')).toBeVisible()
+
+  await page.locator('[data-load]').click()
+
+  await expect(page.locator('[data-title]')).toHaveText('Why this example exists')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
+test('a reactive child renders when its parent moves the prop', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/nested')
+  await expect(page.locator('[data-child-step]')).toHaveText('0')
+
+  await page.locator('[data-bump]').click()
+
+  await expect(page.locator('[data-child-step]')).toHaveText('1')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})

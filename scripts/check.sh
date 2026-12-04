@@ -23,6 +23,12 @@ cargo test --workspace --all-features
 if command -v npm >/dev/null 2>&1 && [ -d node_modules ]; then
     echo "== browser runtime =="
     npm run test:run
+
+    if [ -x node_modules/.bin/playwright ]; then
+        echo "== browser suite =="
+        scripts/e2e-db.sh >/dev/null
+        npx playwright test
+    fi
 else
     echo "== browser runtime skipped: no node_modules =="
 fi

@@ -76,6 +76,10 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | An `async fn` action is awaited, so its body runs rather than being dropped | done | `tests/async_actions.rs` |
 | Pagination: a component pages with the framework's `paginate`, and a page past the end clamps | done | `tests/livewire.rs` |
 | Model synths: `#[livewire(model)]` sends a reference, fetches the row before render, and 404s a missing row | done | `tests/models.rs`, `tests/livewire.rs` |
+| A `wire:model` form string reads into a typed field, so `"4"` reaches an `i32` | done | `cargo test --lib coerce`, `tests/browser` |
+| An update's markup carries `wire:id`, `wire:snapshot`, and `wire:effects`, so the client keeps the component | done | `tests/browser` |
+| The client's `__lazyLoad` and `__lazyLoadIsland` reach the dispatcher | done | `tests/browser` |
+| A debug error page no longer ships a stale `content-length` | done | `tests/browser` |
 | Lifecycle hooks run in registration order and report what each event knows | done | `cargo test --lib hooks` |
 | `page::render_page` names the component it could not find | done | `cargo test --lib page` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
@@ -130,11 +134,12 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
     `livewire:configure-s3-upload-cleanup` needs uploads, which are also absent.
 11. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
     no PHP application was executed.
-12. **A browser test.** No Playwright config or spec exists in either repository, so no real click
-    has ever run the vendored client against this server. The server is verified by HTTP tests and
-    the client by upstream's Vitest suite (jsdom); the two are never joined in a browser. The
-    plan's item "HTTP tests and Playwright suite" is therefore **half done**: the HTTP half exists,
-    the browser half does not.
+12. **A browser test, outside CI.** `playwright.config.ts` starts the demo application on an
+    isolated SQLite database (`scripts/e2e-db.sh` prepares it) and six specs drive it in Chromium:
+    the counter, `wire:model` typing, the lazy load, an island, a model reference, and a reactive
+    child. They pass, and they found four server bugs that no HTTP test could (see the table above).
+    CI still runs only the server-side gates, because a browser image and the database step are the
+    host's to provide.
 13. **Uploads, and the commands that need them.** The client's upload contract is four calls
     (`_startUpload` answering with a signed URL, a multipart `POST` to it, `_finishUpload`,
     `_uploadErrored`) plus a preview route and temporary storage. None of it exists, so

@@ -170,6 +170,32 @@ pub struct ComponentContext {
     pub request: Option<Arc<Request>>,
 }
 
+/// Reads a browser-sent value into a field's type, accepting the strings form inputs send.
+///
+/// `wire:model` sends `"4"` for a number field and `""` for an emptied one; a snapshot this crate
+/// wrote carries real JSON types. Both reach here, so a value that is already the field's type is
+/// read as it is, and a string is read as JSON text, with the empty string as `null`.
+///
+/// # Errors
+///
+/// Returns the decoder's error when neither reading fits the type.
+pub fn coerce<T: DeserializeOwned>(value: &Value) -> std::result::Result<T, serde_json::Error> {
+    match serde_json::from_value::<T>(value.clone()) {
+        Ok(value) => Ok(value),
+        Err(error) => {
+            let Some(text) = value.as_str() else {
+                return Err(error);
+            };
+
+            if text.is_empty() {
+                return serde_json::from_value(Value::Null);
+            }
+
+            serde_json::from_str::<T>(text.trim())
+        }
+    }
+}
+
 impl ComponentContext {
     /// A context for a component that is mounting, in a request that has `request`.
     #[must_use]
@@ -793,6 +819,18 @@ mod derive_tests {
         Component::mount(&mut counter, Params::default(), &mut context()).expect("mounts");
 
         assert_eq!(counter.count, 7);
+    }
+
+    #[test]
+    fn a_form_string_reads_into_a_typed_field() {
+        use super::coerce;
+
+        assert_eq!(coerce::<i32>(&Value::from("4")).expect("a numeral"), 4);
+        assert_eq!(coerce::<i32>(&Value::from(4)).expect("real JSON"), 4);
+        assert!(coerce::<bool>(&Value::from("true")).expect("a boolean"));
+        assert_eq!(coerce::<Option<i32>>(&Value::from("")).expect("an emptied field"), None);
+        assert_eq!(coerce::<String>(&Value::from("plain")).expect("text"), "plain");
+        assert!(coerce::<i32>(&Value::from("not a number")).is_err());
     }
 
     #[test]

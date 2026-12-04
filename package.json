@@ -7,11 +7,13 @@
     "watch": "node ./scripts/build.js --watch",
     "test": "vitest",
     "test:run": "vitest run",
-    "bump-alpine": "node scripts/bump-alpine.js"
+    "bump-alpine": "node scripts/bump-alpine.js",
+    "test:e2e": "playwright test"
   },
   "author": "Caleb Porzio",
   "license": "MIT",
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "brotli-size": "^4.0.0",
     "esbuild": "^0.14.49",
     "jsdom": "27.0.0",

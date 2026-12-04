@@ -1175,11 +1175,6 @@ pub async fn update(
         .collect();
 
     component.dehydrate(&mut context)?;
-    if island_fragments.is_empty() {
-        context.add_effect("html", Value::from(html));
-    } else {
-        context.add_effect("islandFragments", Value::Array(island_fragments));
-    }
     class_effects(&*component, &mut context);
 
     // The first update renders what the mount left out; from then on the component is loaded.
@@ -1190,6 +1185,24 @@ pub async fn update(
     emit_slot_fragments(&request, &id, &mut context);
 
     let snapshot = snapshot_for(registry, &*component, &id, &name, &request, &context, &Map::new())?;
+
+    // The client morphs this markup over the element it already has, and keeps the component only
+    // while the root still names it. The snapshot and effects it reads back are the ones it just
+    // received, so the attributes must carry them too.
+    if island_fragments.is_empty() {
+        let mut attributes = vec![
+            ("wire:id".to_owned(), id.clone()),
+            ("wire:name".to_owned(), name.clone()),
+            ("wire:snapshot".to_owned(), snapshot.encode()),
+            ("wire:effects".to_owned(), encode_effects(&context.effects)?),
+        ];
+        attributes.retain(|(attribute, _)| !first_tag_declares(&html, attribute));
+
+        let html = html::insert_attributes(&html, &attributes)?;
+        context.add_effect("html", Value::from(html));
+    } else {
+        context.add_effect("islandFragments", Value::Array(island_fragments));
+    }
 
     let effects = std::mem::take(&mut context.effects);
     component.destroy();
