@@ -11,8 +11,7 @@ use quote::{ToTokens, format_ident, quote};
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{
-    Attribute, FnArg, Ident, ImplItem, ItemImpl, ItemStruct, LitStr, Path, ReturnType, Token, Type,
-    parse_macro_input,
+    Attribute, FnArg, Ident, ImplItem, ItemImpl, ItemStruct, LitStr, Path, ReturnType, Token, Type, parse_macro_input,
 };
 
 /// Makes a struct a Livewire component's state: its wire-public fields, their rules, and the view it
@@ -266,7 +265,10 @@ fn parse_session_options(content: ParseStream<'_>) -> syn::Result<SessionOptions
     while index < entries.len() {
         let key = entries[index].clone();
         let Some(value) = entries.get(index + 2).cloned() else {
-            return Err(syn::Error::new(key.span(), "each `session(..)` option needs `key = value`"));
+            return Err(syn::Error::new(
+                key.span(),
+                "each `session(..)` option needs `key = value`",
+            ));
         };
         index += 3;
 
@@ -1001,9 +1003,9 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
                 }
                 if meta.path.is_ident("computed") {
                     if meta.input.peek(syn::token::Paren) {
-                        return Err(meta.error(
-                            "`computed(..)` options are not implemented: write `#[livewire(computed)]`",
-                        ));
+                        return Err(
+                            meta.error("`computed(..)` options are not implemented: write `#[livewire(computed)]`")
+                        );
                     }
                     parsed.computed = true;
                     return Ok(());

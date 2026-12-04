@@ -38,11 +38,7 @@ pub async fn update(registry: Inject<Arc<ComponentRegistry>>, request: Request) 
     let body = match read_body(request, limit).await {
         Ok(ReadBody::Bytes(pair)) => *pair,
         Ok(ReadBody::TooLarge { size }) => {
-            return LivewireError::PayloadTooLarge {
-                size,
-                max: limit,
-            }
-            .into_response(false);
+            return LivewireError::PayloadTooLarge { size, max: limit }.into_response(false);
         }
         Ok(ReadBody::Unreadable(error)) => return empty(error),
         Err(response) => return response,
@@ -280,9 +276,9 @@ fn app_key() -> Result<Vec<u8>, LivewireError> {
         LivewireError::MalformedPayload("Livewire needs the application to sign a snapshot".to_owned())
     })?;
 
-    let encrypter = context.encrypter().map_err(|error| {
-        LivewireError::MalformedPayload(format!("the application's key is invalid: {error}"))
-    })?;
+    let encrypter = context
+        .encrypter()
+        .map_err(|error| LivewireError::MalformedPayload(format!("the application's key is invalid: {error}")))?;
 
     Ok(encrypter.key().to_vec())
 }

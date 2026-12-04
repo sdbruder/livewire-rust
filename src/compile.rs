@@ -37,7 +37,11 @@ pub struct TemplateIdentity {
 impl TemplateIdentity {
     /// A stable, source-derived tag applied to this template's generated keys.
     fn hash(&self) -> String {
-        let seed = if self.source.is_empty() { self.name.as_str() } else { self.source.as_str() };
+        let seed = if self.source.is_empty() {
+            self.name.as_str()
+        } else {
+            self.source.as_str()
+        };
 
         let mut hash: u32 = 0x811c_9dc5;
 
@@ -260,9 +264,12 @@ impl Compiler {
                     }
                     Some(end) => {
                         let tag = &text[index..end];
-                        let keyword = if bytes[index + 1] == b'%' { jinja_keyword(tag) } else { "" };
-                        let markers =
-                            self.options.inject_morph_markers && !in_tag && raw_text.is_none();
+                        let keyword = if bytes[index + 1] == b'%' {
+                            jinja_keyword(tag)
+                        } else {
+                            ""
+                        };
+                        let markers = self.options.inject_morph_markers && !in_tag && raw_text.is_none();
 
                         if keyword == "raw" {
                             match text.get(end..).and_then(|rest| rest.find("{% endraw %}")) {
@@ -281,11 +288,7 @@ impl Compiler {
                                 self.loops.pop();
                             }
 
-                            if keyword == "for"
-                                && self.options.smart_wire_keys
-                                && self.alias_loops
-                                && !in_tag
-                            {
+                            if keyword == "for" && self.options.smart_wire_keys && self.alias_loops && !in_tag {
                                 let alias = format!("lw_loop_{}", self.loop_occurrence);
                                 self.loop_occurrence += 1;
 
@@ -326,9 +329,7 @@ impl Compiler {
                     let start = index;
                     index += 1;
 
-                    while index < bytes.len()
-                        && !matches!(bytes[index], b'@' | b'<' | b'{' | b'"' | b'\'' | b'>')
-                    {
+                    while index < bytes.len() && !matches!(bytes[index], b'@' | b'<' | b'{' | b'"' | b'\'' | b'>') {
                         index += 1;
                     }
 
@@ -418,21 +419,13 @@ impl Compiler {
             "island" => self.island(text, at, expression, after),
             "livewireStyles" => Some((word_consumed, "{{ livewire_styles() }}".to_string())),
             "livewireScripts" => Some((word_consumed, "{{ livewire_scripts() }}".to_string())),
-            "livewireScriptConfig" => {
-                Some((word_consumed, "{{ livewire_script_config() }}".to_string()))
-            }
+            "livewireScriptConfig" => Some((word_consumed, "{{ livewire_script_config() }}".to_string())),
             _ => None,
         }
     }
 
     /// Compile `@island … @endisland` into the fragment markers the island client parses.
-    fn island(
-        &mut self,
-        text: &str,
-        at: usize,
-        expression: Option<&str>,
-        after: usize,
-    ) -> Option<(usize, String)> {
+    fn island(&mut self, text: &str, at: usize, expression: Option<&str>, after: usize) -> Option<(usize, String)> {
         let (end_at, end_after) = find_matching_endisland(text, after)?;
         let options = IslandOptions::parse(expression);
 
@@ -450,9 +443,8 @@ impl Compiler {
         };
 
         let metadata = format!("type=island|name={name}|token={token}|mode={mode}");
-        let replacement = format!(
-            "<!--[if FRAGMENT:{metadata}]><![endif]-->{inner}<!--[if ENDFRAGMENT:{metadata}]><![endif]-->"
-        );
+        let replacement =
+            format!("<!--[if FRAGMENT:{metadata}]><![endif]-->{inner}<!--[if ENDFRAGMENT:{metadata}]><![endif]-->");
 
         Some((end_after - at, replacement))
     }
@@ -481,9 +473,7 @@ impl Compiler {
 
             if let Some(rest) = argument.strip_prefix("key:") {
                 key = Some(rest.trim().to_string());
-            } else if let Some(inner) =
-                argument.strip_prefix("key(").and_then(|rest| rest.strip_suffix(')'))
-            {
+            } else if let Some(inner) = argument.strip_prefix("key(").and_then(|rest| rest.strip_suffix(')')) {
                 key = Some(inner.trim().to_string());
             }
         }
@@ -767,9 +757,7 @@ fn parse_attributes(attributes: &str) -> Vec<(String, Option<String>)> {
 
         let name_start = index;
 
-        while index < bytes.len()
-            && !bytes[index].is_ascii_whitespace()
-            && !matches!(bytes[index], b'=' | b'/' | b'>')
+        while index < bytes.len() && !bytes[index].is_ascii_whitespace() && !matches!(bytes[index], b'=' | b'/' | b'>')
         {
             index += 1;
         }
@@ -840,11 +828,18 @@ struct IslandOptions {
 impl IslandOptions {
     /// Read the directive's named arguments.
     fn parse(expression: Option<&str>) -> Self {
-        let mut options = Self { defer: false, lazy: false, mode: None, name: None };
+        let mut options = Self {
+            defer: false,
+            lazy: false,
+            mode: None,
+            name: None,
+        };
 
         if let Some(expression) = expression {
             for part in split_top_level(expression, ',') {
-                let Some((key, value)) = part.split_once(':') else { continue };
+                let Some((key, value)) = part.split_once(':') else {
+                    continue;
+                };
 
                 let key = key.trim();
                 let value = value.trim();
@@ -889,9 +884,7 @@ fn find_matching_endisland(text: &str, from: usize) -> Option<(usize, usize)> {
         if bytes[index] == b'@' {
             let mut word_end = index + 1;
 
-            while word_end < bytes.len()
-                && (bytes[word_end].is_ascii_alphanumeric() || bytes[word_end] == b'_')
-            {
+            while word_end < bytes.len() && (bytes[word_end].is_ascii_alphanumeric() || bytes[word_end] == b'_') {
                 word_end += 1;
             }
 
@@ -931,7 +924,11 @@ fn loops_need_aliases(source: &str) -> bool {
             && starts_jinja(bytes, index)
             && let Some(end) = jinja_end(source, index)
         {
-            let keyword = if bytes[index + 1] == b'%' { jinja_keyword(&source[index..end]) } else { "" };
+            let keyword = if bytes[index + 1] == b'%' {
+                jinja_keyword(&source[index..end])
+            } else {
+                ""
+            };
 
             match keyword {
                 "for" => depth += 1,
@@ -975,9 +972,7 @@ fn inject_island_attribute(html: &str, attribute: &str) -> String {
         if bytes[index] == b'<' && bytes[index + 1].is_ascii_alphabetic() {
             let mut cursor = index + 2;
 
-            while cursor < bytes.len()
-                && (bytes[cursor].is_ascii_alphanumeric() || bytes[cursor] == b'-')
-            {
+            while cursor < bytes.len() && (bytes[cursor].is_ascii_alphanumeric() || bytes[cursor] == b'-') {
                 cursor += 1;
             }
 
@@ -1068,10 +1063,7 @@ fn convert_php_array(inner: &str) -> String {
             let key = entry[..position].trim();
             let value = entry[position + 2..].trim();
 
-            pairs.push((
-                Some(unquote(key).unwrap_or(key).to_string()),
-                convert_value(value),
-            ));
+            pairs.push((Some(unquote(key).unwrap_or(key).to_string()), convert_value(value)));
         } else {
             pairs.push((None, convert_value(entry)));
         }
@@ -1123,10 +1115,7 @@ fn convert_object(inner: &str) -> String {
         let key = entry[..position].trim();
         let value = entry[position + 1..].trim();
 
-        pairs.push((
-            unquote(key).unwrap_or(key).to_string(),
-            convert_value(value),
-        ));
+        pairs.push((unquote(key).unwrap_or(key).to_string(), convert_value(value)));
     }
 
     let mut out = String::from("{");
@@ -1452,14 +1441,28 @@ fn find_top_level(value: &str, needle: &str) -> Option<usize> {
 mod tests {
     use super::*;
 
-    const NO_OPTIONS: CompileOptions =
-        CompileOptions { inject_morph_markers: false, smart_wire_keys: false };
-    const MORPH: CompileOptions = CompileOptions { inject_morph_markers: true, smart_wire_keys: false };
-    const KEYS: CompileOptions = CompileOptions { inject_morph_markers: false, smart_wire_keys: true };
-    const ALL: CompileOptions = CompileOptions { inject_morph_markers: true, smart_wire_keys: true };
+    const NO_OPTIONS: CompileOptions = CompileOptions {
+        inject_morph_markers: false,
+        smart_wire_keys: false,
+    };
+    const MORPH: CompileOptions = CompileOptions {
+        inject_morph_markers: true,
+        smart_wire_keys: false,
+    };
+    const KEYS: CompileOptions = CompileOptions {
+        inject_morph_markers: false,
+        smart_wire_keys: true,
+    };
+    const ALL: CompileOptions = CompileOptions {
+        inject_morph_markers: true,
+        smart_wire_keys: true,
+    };
 
     fn identity() -> TemplateIdentity {
-        TemplateIdentity { name: "counter".to_string(), source: "livewire.counter".to_string() }
+        TemplateIdentity {
+            name: "counter".to_string(),
+            source: "livewire.counter".to_string(),
+        }
     }
 
     fn hash() -> String {
@@ -1542,7 +1545,10 @@ mod tests {
         );
 
         assert_eq!(run("@entangle('open').live", NO_OPTIONS), "$wire.entangle('open').live");
-        assert_eq!(run("@entangle('open').defer", NO_OPTIONS), "$wire.entangle('open').defer");
+        assert_eq!(
+            run("@entangle('open').defer", NO_OPTIONS),
+            "$wire.entangle('open').defer"
+        );
     }
 
     #[test]
@@ -1615,10 +1621,7 @@ mod tests {
 
     #[test]
     fn an_island_carries_its_mode() {
-        assert!(
-            run("@island(name: 'feed', mode: 'append')x@endisland", NO_OPTIONS)
-                .contains("mode=append")
-        );
+        assert!(run("@island(name: 'feed', mode: 'append')x@endisland", NO_OPTIONS).contains("mode=append"));
     }
 
     #[test]

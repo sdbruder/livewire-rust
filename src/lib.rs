@@ -43,12 +43,12 @@
 //! });
 //! ```
 //!
-//! A page renders a component with [`livewire`], or routes to one with
-//! [`RouterLivewireExt::livewire`](RouterLivewireExt::livewire).
+//! A page renders a component with [`livewire`]; a component that should render the whole document
+//! is mounted by its route with [`page::render_page`].
 //!
 //! | Module | Holds |
 //! | --- | --- |
-//! | [`component`] | The authoring contract: [`Component`], [`LivewireState`], and the call envelope |
+//! | [`mod@component`] | The authoring contract: [`Component`], [`LivewireState`], and the call envelope |
 //! | [`snapshot`] | The signed wire envelope and its checksum |
 //! | [`context`] | One request's mutable Livewire state, kept out of statics |
 //! | [`engine`] | The `.livewire` template engine |
@@ -65,11 +65,12 @@ pub mod config;
 pub mod context;
 pub mod engine;
 pub mod error;
-pub mod features;
 pub mod frontend;
 pub mod handlers;
+pub mod hooks;
 pub mod html;
 pub mod jinja_helpers;
+pub mod page;
 pub mod provider;
 pub mod registry;
 pub mod render;
@@ -77,8 +78,6 @@ pub mod routes;
 pub mod session;
 pub mod snapshot;
 pub mod synthesizers;
-pub mod hooks;
-pub mod page;
 pub mod testing;
 
 pub use self::component::{Call, Component, ComponentContext, ComponentView, LivewireState, Params};

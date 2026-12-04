@@ -11,13 +11,11 @@ use laravel::http::Request;
 use serde_json::{Map, Value};
 
 use crate::checksum;
-use crate::component::{
-    ActionResultKind, Call, Component, ComponentContext, ComponentView, Params, WireField,
-};
+use crate::component::{ActionResultKind, Call, Component, ComponentContext, ComponentView, Params, WireField};
 use crate::context::{Child, ComponentState, Download, LivewireRequest};
 use crate::error::LivewireError;
-use crate::html;
 use crate::hooks::HookEvent;
+use crate::html;
 use crate::registry::ComponentRegistry;
 use crate::snapshot::Snapshot;
 
@@ -92,15 +90,11 @@ fn mount_with(
 ) -> Result<Rendered, LivewireError> {
     let fields = registry
         .wire_fields(name)
-        .ok_or_else(|| LivewireError::ComponentNotFound {
-            name: name.to_owned(),
-        })?;
+        .ok_or_else(|| LivewireError::ComponentNotFound { name: name.to_owned() })?;
 
     let mut component = registry
         .instantiate(name)
-        .ok_or_else(|| LivewireError::ComponentNotFound {
-            name: name.to_owned(),
-        })?;
+        .ok_or_else(|| LivewireError::ComponentNotFound { name: name.to_owned() })?;
 
     let id = laravel::str::random(20);
     let (params, slots) = take_slots(params);
@@ -181,15 +175,7 @@ fn mount_with(
 
     emit_slot_fragments(request, &id, &mut context);
 
-    let snapshot = snapshot_for(
-        registry,
-        &*component,
-        &id,
-        name,
-        request,
-        &context,
-        &forwarded,
-    )?;
+    let snapshot = snapshot_for(registry, &*component, &id, name, request, &context, &forwarded)?;
 
     component.destroy();
 
@@ -240,9 +226,7 @@ fn slots_of(params: &Params) -> Map<String, Value> {
 fn slot_fragment(id: &str, name: &str, content: &str) -> String {
     let metadata = format!("type=slot|name={name}|token={name}|id={id}");
 
-    format!(
-        "<!--[if FRAGMENT:{metadata}]><![endif]-->{content}<!--[if ENDFRAGMENT:{metadata}]><![endif]-->"
-    )
+    format!("<!--[if FRAGMENT:{metadata}]><![endif]-->{content}<!--[if ENDFRAGMENT:{metadata}]><![endif]-->")
 }
 
 /// Splits the slot content a parent passed out of the mount params.
@@ -323,9 +307,7 @@ pub fn should_skip(
         return false;
     };
 
-    props
-        .iter()
-        .all(|name| snapshot.data.get(*name) == provided.get(*name))
+    props.iter().all(|name| snapshot.data.get(*name) == provided.get(*name))
 }
 
 /// Mounts a component that another component's template renders, and records it on its parent.
@@ -351,10 +333,7 @@ pub fn mount_child(
     // A parent that renders the same child twice in one request embeds the first render's element
     // again instead of mounting the child a second time.
     if let (Some(parent), Some(key)) = (parent.as_deref(), key.as_deref())
-        && let Some(existing) = request
-            .children(parent)
-            .into_iter()
-            .find(|child| child.key == key)
+        && let Some(existing) = request.children(parent).into_iter().find(|child| child.key == key)
     {
         // The child re-renders only if these differ from what it already holds, so the params the
         // parent passes now are kept for its own payload in this batch.
@@ -403,7 +382,10 @@ pub fn mount_child(
 /// A key for a child the template did not give one, stable for the child's position.
 fn next_child_key(request: &LivewireRequest, parent: &str, name: &str) -> String {
     let children = request.children(parent);
-    let count = children.iter().filter(|child| !child.id.is_empty() && !child.tag.is_empty()).count();
+    let count = children
+        .iter()
+        .filter(|child| !child.id.is_empty() && !child.tag.is_empty())
+        .count();
     let existing = children.iter().filter(|child| child.key.starts_with(name)).count();
     let _ = count;
 
@@ -426,8 +408,6 @@ fn render_component(
     data.remove("__meta__");
     data.extend(component.computed_values(id));
 
-
-
     let _rendering = request.push_rendering(id);
 
     let html = render_view_of(registry, &view, data, slots, id)?;
@@ -437,9 +417,7 @@ fn render_component(
         return Err(LivewireError::RootTagMissing);
     }
     if roots > 1 {
-        return Err(LivewireError::MultipleRootElements {
-            name: name.to_owned(),
-        });
+        return Err(LivewireError::MultipleRootElements { name: name.to_owned() });
     }
 
     Ok(html)
@@ -528,7 +506,11 @@ fn hydrate_query(component: &mut dyn Component, fields: &[WireField]) {
         };
         let key = binding.as_name.unwrap_or(field.name);
 
-        let Some(raw) = query.iter().find(|(name, _)| name == key).map(|(_, value)| value.clone()) else {
+        let Some(raw) = query
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value.clone())
+        else {
             continue;
         };
 
@@ -605,9 +587,7 @@ fn resolve_event_call(component: &dyn Component, call: Call) -> Result<Call, Liv
         .listeners()
         .iter()
         .find(|listener| listener.event == event)
-        .ok_or_else(|| LivewireError::EventListenerMissing {
-            event: event.clone(),
-        })?;
+        .ok_or_else(|| LivewireError::EventListenerMissing { event: event.clone() })?;
 
     Ok(Call {
         method: listener.method.unwrap_or(listener.event).to_owned(),
@@ -658,10 +638,7 @@ fn snapshot_for(
     }
     memo.insert("children".to_owned(), Value::Object(child_map));
 
-    memo.insert(
-        "release".to_owned(),
-        Value::from(release_token(registry, component)),
-    );
+    memo.insert("release".to_owned(), Value::from(release_token(registry, component)));
 
     // The browser reads these three from the snapshot: which actions answer with JSON, which it may
     // send ahead of the others, and whether this component's requests skip the components around it.
@@ -745,11 +722,7 @@ fn snapshot_for(
 /// The token a redeployment changes: the protocol version, the application's token, and the
 /// component's own.
 fn release_token(registry: &ComponentRegistry, component: &dyn Component) -> String {
-    format!(
-        "a-{}-{}",
-        registry.config().release_token,
-        component.release_token()
-    )
+    format!("a-{}-{}", registry.config().release_token, component.release_token())
 }
 
 /// The application's encryption key, which signs snapshots.
@@ -771,17 +744,12 @@ fn app_key() -> Result<Vec<u8>, LivewireError> {
 
 /// Serializes the effects the browser reads off the element.
 fn encode_effects(effects: &Map<String, Value>) -> Result<String, LivewireError> {
-    serde_json::to_string(effects).map_err(|error| {
-        LivewireError::MalformedPayload(format!("the effects can't be serialized: {error}"))
-    })
+    serde_json::to_string(effects)
+        .map_err(|error| LivewireError::MalformedPayload(format!("the effects can't be serialized: {error}")))
 }
 
 /// Splits a mount's parameters into the component's props and the HTML attributes it forwards.
-fn separate(
-    params: Params,
-    fields: &[WireField],
-    mut attributes: Map<String, Value>,
-) -> (Params, Map<String, Value>) {
+fn separate(params: Params, fields: &[WireField], mut attributes: Map<String, Value>) -> (Params, Map<String, Value>) {
     let Params::Named(named) = params else {
         return (params, attributes);
     };
@@ -899,9 +867,8 @@ fn set_in_place(document: &mut Value, path: &[&str], value: Value) -> Result<(),
             set_in_place(entry, rest, value)
         }
         Value::Array(values) => {
-            let index = array_index(first).ok_or_else(|| {
-                LivewireError::MalformedPayload(format!("[{first}] is not an array index"))
-            })?;
+            let index = array_index(first)
+                .ok_or_else(|| LivewireError::MalformedPayload(format!("[{first}] is not an array index")))?;
             let entry = values
                 .get_mut(index)
                 .ok_or_else(|| LivewireError::MalformedPayload(format!("the array has no index {index}")))?;
@@ -928,9 +895,8 @@ fn assign(document: &mut Value, key: &str, value: Value) -> Result<(), LivewireE
             Ok(())
         }
         Value::Array(values) => {
-            let index = array_index(key).ok_or_else(|| {
-                LivewireError::MalformedPayload(format!("[{key}] is not an array index"))
-            })?;
+            let index = array_index(key)
+                .ok_or_else(|| LivewireError::MalformedPayload(format!("[{key}] is not an array index")))?;
             if removal {
                 if index < values.len() {
                     values.remove(index);
@@ -1101,7 +1067,11 @@ pub async fn update(
         let json = component.action_result_kind(&method) == ActionResultKind::Json;
         all_calls_are_json &= json;
 
-        registry.run_hooks(&HookEvent::BeforeCall { name: &name, id: &id, method: &method });
+        registry.run_hooks(&HookEvent::BeforeCall {
+            name: &name,
+            id: &id,
+            method: &method,
+        });
 
         if !component.authorize(&method, &context).await? {
             if !json {
@@ -1115,7 +1085,11 @@ pub async fn update(
         }
 
         let outcome = component.call(call, &mut context).await;
-        registry.run_hooks(&HookEvent::Call { name: &name, id: &id, method: &method });
+        registry.run_hooks(&HookEvent::Call {
+            name: &name,
+            id: &id,
+            method: &method,
+        });
 
         match outcome {
             Ok(value) => returns.push(value.unwrap_or(Value::Null)),
@@ -1194,15 +1168,7 @@ pub async fn update(
 
     emit_slot_fragments(&request, &id, &mut context);
 
-    let snapshot = snapshot_for(
-        registry,
-        &*component,
-        &id,
-        &name,
-        &request,
-        &context,
-        &Map::new(),
-    )?;
+    let snapshot = snapshot_for(registry, &*component, &id, &name, &request, &context, &Map::new())?;
 
     let effects = std::mem::take(&mut context.effects);
     component.destroy();
@@ -1230,7 +1196,9 @@ pub(crate) fn fragment_of(html: &str, kind: &str, name: &str) -> Option<String> 
         let matches = metadata
             .split('|')
             .any(|field| field.strip_prefix("type=") == Some(kind))
-            && metadata.split('|').any(|field| field.strip_prefix("name=") == Some(name));
+            && metadata
+                .split('|')
+                .any(|field| field.strip_prefix("name=") == Some(name));
 
         if matches {
             let closer = format!("<!--[if ENDFRAGMENT:{metadata}]>");
@@ -1263,10 +1231,16 @@ fn fragment_in_mode(fragment: String, mode: &str) -> String {
 
             let close = tail.find(']').unwrap_or(tail.len());
             let metadata = &tail[..close];
-            out.push_str(&metadata.split('|').map(|field| match field.strip_prefix("mode=") {
-                Some(_) => format!("mode={mode}"),
-                None => field.to_owned(),
-            }).collect::<Vec<_>>().join("|"));
+            out.push_str(
+                &metadata
+                    .split('|')
+                    .map(|field| match field.strip_prefix("mode=") {
+                        Some(_) => format!("mode={mode}"),
+                        None => field.to_owned(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join("|"),
+            );
             rest = &tail[close..];
         }
     }
@@ -1335,7 +1309,14 @@ mod tests {
     fn a_dotted_update_creates_missing_objects() {
         let mut component = Nested::default();
 
-        apply_update(&mut component, fields(), None, "config.theme.color", Value::from("dark")).expect("updates");
+        apply_update(
+            &mut component,
+            fields(),
+            None,
+            "config.theme.color",
+            Value::from("dark"),
+        )
+        .expect("updates");
 
         assert_eq!(component.config["theme"]["color"], serde_json::json!("dark"));
     }
@@ -1362,7 +1343,8 @@ mod tests {
     fn a_path_deeper_than_the_limit_is_rejected() {
         let mut component = Nested::default();
 
-        let error = apply_update(&mut component, fields(), Some(2), "config.a.b.c", Value::from(1)).expect_err("too deep");
+        let error =
+            apply_update(&mut component, fields(), Some(2), "config.a.b.c", Value::from(1)).expect_err("too deep");
 
         assert!(matches!(error, LivewireError::NestingDepthExceeded { max: 2, .. }));
     }
@@ -1376,7 +1358,10 @@ mod tests {
             "<!--[if FRAGMENT:type=slot|name=header|token=header|id=abc]><![endif]--><h1>hi</h1>\
              <!--[if ENDFRAGMENT:type=slot|name=header|token=header|id=abc]><![endif]-->"
         );
-        assert!(fragment_of(&fragment, "slot", "header").is_some(), "the parser reads it back");
+        assert!(
+            fragment_of(&fragment, "slot", "header").is_some(),
+            "the parser reads it back"
+        );
     }
 
     #[test]
@@ -1389,7 +1374,9 @@ mod tests {
 
         let (params, slots) = take_slots(params);
 
-        let Params::Named(params) = params else { panic!("named params") };
+        let Params::Named(params) = params else {
+            panic!("named params")
+        };
         assert_eq!(params.get("step"), Some(&Value::from(1)), "a real param stays");
         assert!(params.get("slot").is_none(), "the slot is not a mount param");
         assert!(params.get("slots").is_none());
@@ -1414,17 +1401,29 @@ mod tests {
             format!("<!--[if ENDFRAGMENT:type=island|name={name}|token={token}|mode=morph]><![endif]-->")
         };
         let html = [
-            "a", &open("outer", "t1"), &open("inner", "t2"), "i",
-            &close("inner", "t2"), "x", &close("outer", "t1"), "b",
+            "a",
+            &open("outer", "t1"),
+            &open("inner", "t2"),
+            "i",
+            &close("inner", "t2"),
+            "x",
+            &close("outer", "t1"),
+            "b",
         ]
         .concat();
 
         let inner = fragment_of(&html, "island", "inner").expect("the inner island");
         assert!(inner.starts_with("<!--[if FRAGMENT:type=island|name=inner"));
-        assert!(!inner.contains("name=outer"), "the inner island ends at its own closer: {inner}");
+        assert!(
+            !inner.contains("name=outer"),
+            "the inner island ends at its own closer: {inner}"
+        );
 
         let outer = fragment_of(&html, "island", "outer").expect("the outer island");
-        assert!(outer.contains("name=inner"), "the outer island spans the inner one: {outer}");
+        assert!(
+            outer.contains("name=inner"),
+            "the outer island spans the inner one: {outer}"
+        );
         assert!(outer.ends_with("mode=morph]><![endif]-->"));
 
         assert!(fragment_of(&html, "island", "missing").is_none());
@@ -1437,11 +1436,22 @@ mod tests {
 
         let appended = fragment_in_mode(fragment_of(html, "island", "log").expect("the island"), "append");
 
-        assert_eq!(appended.matches("mode=append").count(), 2, "both markers name the mode: {appended}");
-        assert!(!appended.contains("mode=morph"), "no marker keeps the old mode: {appended}");
+        assert_eq!(
+            appended.matches("mode=append").count(),
+            2,
+            "both markers name the mode: {appended}"
+        );
+        assert!(
+            !appended.contains("mode=morph"),
+            "no marker keeps the old mode: {appended}"
+        );
         assert!(appended.contains(">row<"), "the content is untouched: {appended}");
 
-        assert_eq!(fragment_in_mode(html.to_owned(), "morph"), html, "morph leaves the fragment alone");
+        assert_eq!(
+            fragment_in_mode(html.to_owned(), "morph"),
+            html,
+            "morph leaves the fragment alone"
+        );
     }
 
     #[test]

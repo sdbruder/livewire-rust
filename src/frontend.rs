@@ -32,7 +32,9 @@ impl Endpoints {
             let _ = write!(hash, "{byte:02x}");
         }
 
-        Self { prefix: format!("/livewire-{hash}") }
+        Self {
+            prefix: format!("/livewire-{hash}"),
+        }
     }
 
     /// The prefix every endpoint path starts with.
@@ -101,11 +103,7 @@ impl Endpoints {
     /// The URL of a component's global CSS module.
     #[must_use]
     pub fn module_global_css(&self, component: &str) -> String {
-        format!(
-            "{}/css/{}.global.css",
-            self.prefix,
-            encode_component_name(component)
-        )
+        format!("{}/css/{}.global.css", self.prefix, encode_component_name(component))
     }
 }
 
@@ -120,10 +118,7 @@ pub fn encode_component_name(name: &str) -> String {
 /// three encodings: four dashes first, then three, then two.
 #[must_use]
 pub fn decode_component_name(encoded: &str) -> String {
-    encoded
-        .replace("----", ":")
-        .replace("---", "::")
-        .replace("--", ".")
+    encoded.replace("----", ":").replace("---", "::").replace("--", ".")
 }
 
 /// The bundle file name a script endpoint serves.
@@ -141,7 +136,11 @@ fn script_file(minified: bool, csp: bool) -> String {
 
 /// The source map file name a map endpoint serves.
 fn map_file(csp: bool) -> String {
-    if csp { "livewire.csp.min.js.map".to_owned() } else { "livewire.min.js.map".to_owned() }
+    if csp {
+        "livewire.csp.min.js.map".to_owned()
+    } else {
+        "livewire.min.js.map".to_owned()
+    }
 }
 
 #[cfg(test)]
@@ -152,12 +151,18 @@ mod tests {
 
     #[test]
     fn the_prefix_is_stable_for_one_key() {
-        assert_eq!(Endpoints::new("base64:test-key").prefix(), Endpoints::new("base64:test-key").prefix());
+        assert_eq!(
+            Endpoints::new("base64:test-key").prefix(),
+            Endpoints::new("base64:test-key").prefix()
+        );
     }
 
     #[test]
     fn the_prefix_differs_for_another_key() {
-        assert_ne!(Endpoints::new("base64:first").prefix(), Endpoints::new("base64:second").prefix());
+        assert_ne!(
+            Endpoints::new("base64:first").prefix(),
+            Endpoints::new("base64:second").prefix()
+        );
     }
 
     #[test]
@@ -169,7 +174,10 @@ mod tests {
             text
         });
 
-        assert_eq!(Endpoints::new("base64:test-key").prefix(), format!("/livewire-{expected}"));
+        assert_eq!(
+            Endpoints::new("base64:test-key").prefix(),
+            format!("/livewire-{expected}")
+        );
         assert_eq!(Endpoints::new("base64:test-key").prefix().len(), "/livewire-".len() + 8);
     }
 

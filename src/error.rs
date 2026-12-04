@@ -151,7 +151,9 @@ pub enum LivewireError {
     )]
     RootTagMissing,
     /// A component's view rendered more than one HTML element.
-    #[error("Livewire only supports one HTML element per component. Multiple root elements detected for component: [{name}]")]
+    #[error(
+        "Livewire only supports one HTML element per component. Multiple root elements detected for component: [{name}]"
+    )]
     MultipleRootElements {
         /// The component that rendered several elements.
         name: String,
@@ -280,9 +282,7 @@ impl LivewireError {
 
 /// Rounds a byte count to the kilobytes upstream's message reports.
 fn kb(bytes: usize) -> f64 {
-    format!("{:.0}", bytes as f64 / 1024.0)
-        .parse()
-        .unwrap_or_default()
+    format!("{:.0}", bytes as f64 / 1024.0).parse().unwrap_or_default()
 }
 
 /// A message with the characters an HTTP header cannot carry removed.

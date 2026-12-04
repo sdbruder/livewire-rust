@@ -68,10 +68,8 @@ fn the_signed_bytes_are_the_envelope_without_its_checksum_or_children() {
 
 #[test]
 fn an_empty_component_set_writes_children_as_an_object() {
-    let mut snapshot = Snapshot::parse(
-        &serde_json::to_string(&fixture()["snapshot"]).expect("encodes"),
-    )
-    .expect("parses");
+    let mut snapshot =
+        Snapshot::parse(&serde_json::to_string(&fixture()["snapshot"]).expect("encodes")).expect("parses");
 
     snapshot.set_children(serde_json::Map::new());
 

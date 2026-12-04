@@ -123,9 +123,8 @@ impl Params {
 
 /// Decodes one wire value into the parameter's Rust type.
 fn decode<T: DeserializeOwned>(value: Value, name: &str) -> Result<T> {
-    serde_json::from_value(value).map_err(|error| {
-        LivewireError::MalformedPayload(format!("the parameter [{name}] can't be decoded: {error}"))
-    })
+    serde_json::from_value(value)
+        .map_err(|error| LivewireError::MalformedPayload(format!("the parameter [{name}] can't be decoded: {error}")))
 }
 
 /// One action call, as the browser sent it.
@@ -239,12 +238,7 @@ impl ComponentContext {
     ///
     /// The response carries the file base64-encoded in the `download` effect, which the runtime
     /// turns into a save dialog; the component renders nothing.
-    pub fn download(
-        &mut self,
-        name: impl Into<String>,
-        content: impl AsRef<[u8]>,
-        content_type: impl Into<String>,
-    ) {
+    pub fn download(&mut self, name: impl Into<String>, content: impl AsRef<[u8]>, content_type: impl Into<String>) {
         use base64::Engine as _;
 
         self.add_effect(
@@ -276,9 +270,10 @@ impl ComponentContext {
             ));
         };
 
-        request.user().await.map_err(|error| {
-            LivewireError::MalformedPayload(format!("the request's user can't be read: {error}"))
-        })
+        request
+            .user()
+            .await
+            .map_err(|error| LivewireError::MalformedPayload(format!("the request's user can't be read: {error}")))
     }
 }
 
@@ -578,7 +573,10 @@ pub fn to_wire<T: serde::Serialize>(value: &T) -> Value {
 fn normalize(value: &mut Value) {
     match value {
         Value::Number(number) => {
-            if number.as_f64().is_some_and(|float| float == 0.0 && float.is_sign_negative()) {
+            if number
+                .as_f64()
+                .is_some_and(|float| float == 0.0 && float.is_sign_negative())
+            {
                 *number = serde_json::Number::from(0);
             }
         }
@@ -674,10 +672,25 @@ mod derive_tests {
             fields.iter().map(|field| field.name).collect::<Vec<_>>(),
             ["count", "id", "step", "label"]
         );
-        assert!(fields.iter().find(|field| field.name == "id").is_some_and(|field| field.locked));
-        assert_eq!(fields.iter().find(|field| field.name == "step").and_then(|field| field.session).and_then(|session| session.key), Some("counter-step"));
+        assert!(
+            fields
+                .iter()
+                .find(|field| field.name == "id")
+                .is_some_and(|field| field.locked)
+        );
         assert_eq!(
-            fields.iter().find(|field| field.name == "label").map(|field| field.rules),
+            fields
+                .iter()
+                .find(|field| field.name == "step")
+                .and_then(|field| field.session)
+                .and_then(|session| session.key),
+            Some("counter-step")
+        );
+        assert_eq!(
+            fields
+                .iter()
+                .find(|field| field.name == "label")
+                .map(|field| field.rules),
             Some(&["required", "max_length(255)"][..])
         );
     }
@@ -738,7 +751,9 @@ mod derive_tests {
     #[test]
     fn a_locked_field_rejects_updates_but_hydrates() {
         let mut counter = Counter::default();
-        counter.hydrate_fields(&Map::from_iter([("id".to_owned(), Value::from("from-snapshot"))])).expect("hydrates");
+        counter
+            .hydrate_fields(&Map::from_iter([("id".to_owned(), Value::from("from-snapshot"))]))
+            .expect("hydrates");
         assert_eq!(counter.id, "from-snapshot");
 
         let error = counter.set_field("id", Value::from("hacked")).expect_err("locked");
@@ -777,7 +792,10 @@ mod derive_tests {
 
     #[test]
     fn a_returning_action_becomes_a_returns_value() {
-        let mut counter = Counter { count: 2, ..Counter::default() };
+        let mut counter = Counter {
+            count: 2,
+            ..Counter::default()
+        };
 
         let value = futures_util::FutureExt::now_or_never(Component::call(
             &mut counter,
@@ -917,7 +935,10 @@ mod derive_tests {
 
         let totals = Totals { count: 4 };
 
-        assert_eq!(Component::computed_values(&totals, "id")["doubled"], serde_json::json!(8));
+        assert_eq!(
+            Component::computed_values(&totals, "id")["doubled"],
+            serde_json::json!(8)
+        );
 
         // A computed property is read by the template, never dispatched by the browser.
         let error = futures_util::FutureExt::now_or_never(Component::call(

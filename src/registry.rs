@@ -109,10 +109,7 @@ impl ComponentRegistry {
     /// Registers a lifecycle hook, which the pipeline runs at each step.
     ///
     /// Hooks run in registration order, on every request, for every component.
-    pub fn hook(
-        &mut self,
-        callback: impl Fn(&crate::hooks::HookEvent<'_>) + Send + Sync + 'static,
-    ) -> &mut Self {
+    pub fn hook(&mut self, callback: impl Fn(&crate::hooks::HookEvent<'_>) + Send + Sync + 'static) -> &mut Self {
         self.hooks.push(std::sync::Arc::new(callback));
 
         self
@@ -193,9 +190,7 @@ impl ComponentRegistry {
     /// Fails when another synthesizer already has the key.
     pub fn register_synth_key(&mut self, key: &'static str) -> Result<&mut Self, RegistryError> {
         if !self.synthesizers.insert(key) {
-            return Err(RegistryError::DuplicateSynth {
-                key: key.to_owned(),
-            });
+            return Err(RegistryError::DuplicateSynth { key: key.to_owned() });
         }
 
         Ok(self)
@@ -228,9 +223,7 @@ impl ComponentRegistry {
     /// The wire-public fields of the component registered as `name`.
     #[must_use]
     pub fn wire_fields(&self, name: &str) -> Option<&'static [WireField]> {
-        self.components
-            .get(name)
-            .map(|registration| (registration.fields)())
+        self.components.get(name).map(|registration| (registration.fields)())
     }
 
     /// The names of the registered components, in order.
@@ -289,9 +282,7 @@ pub fn normalize_name(name: &str) -> Result<String, RegistryError> {
         || name.ends_with('.');
 
     if invalid {
-        return Err(RegistryError::InvalidName {
-            name,
-        });
+        return Err(RegistryError::InvalidName { name });
     }
 
     Ok(name)
@@ -364,7 +355,12 @@ mod tests {
 
         let error = registry.register::<Other>("counter").expect_err("duplicate");
 
-        assert_eq!(error, RegistryError::DuplicateComponent { name: "counter".to_owned() });
+        assert_eq!(
+            error,
+            RegistryError::DuplicateComponent {
+                name: "counter".to_owned()
+            }
+        );
     }
 
     #[test]
@@ -403,7 +399,9 @@ mod tests {
     fn a_synthesizer_key_may_not_be_registered_twice() {
         let mut registry = ComponentRegistry::new(LivewireConfig::default());
 
-        let error = registry.register_synth::<crate::synthesizers::Arr>().expect_err("duplicate");
+        let error = registry
+            .register_synth::<crate::synthesizers::Arr>()
+            .expect_err("duplicate");
 
         assert_eq!(error, RegistryError::DuplicateSynth { key: "arr".to_owned() });
     }

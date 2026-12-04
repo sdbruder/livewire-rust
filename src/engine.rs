@@ -92,7 +92,11 @@ impl Engine for LivewireEngine {
             source: template.extension().to_owned(),
         };
 
-        let compiled = compile(&source, &identity, compile_options(LivewireConfig::of(template.config())));
+        let compiled = compile(
+            &source,
+            &identity,
+            compile_options(LivewireConfig::of(template.config())),
+        );
         let prepared = preprocess_blocks(&compiled);
 
         let environment = self.environment(template.finder(), template.debug());
@@ -148,11 +152,12 @@ pub fn render_inline_with(
     let prepared = preprocess_blocks(&compiled);
     let environment = build_environment(Arc::clone(registry), None, false);
 
-    let template = environment.template_from_str(&prepared).map_err(|error| {
-        crate::error::LivewireError::ViewNotFound {
-            view: format!("inline: {error}"),
-        }
-    })?;
+    let template =
+        environment
+            .template_from_str(&prepared)
+            .map_err(|error| crate::error::LivewireError::ViewNotFound {
+                view: format!("inline: {error}"),
+            })?;
 
     let safe: Value = markup
         .iter()
@@ -225,14 +230,12 @@ pub fn register_functions(environment: &mut Environment<'static>, registry: &Arc
     let components = Arc::clone(registry);
     environment.add_function("livewire", move |name: &str, params: Value, key: Option<Value>| {
         let params = match params.kind() {
-            laravel::view::minijinja::value::ValueKind::Undefined | laravel::view::minijinja::value::ValueKind::None => {
-                Params::List(Vec::new())
-            }
+            laravel::view::minijinja::value::ValueKind::Undefined
+            | laravel::view::minijinja::value::ValueKind::None => Params::List(Vec::new()),
             _ => {
                 let json = serde_json::to_value(&params)
                     .map_err(|error| Error::new(ErrorKind::InvalidOperation, error.to_string()))?;
-                Params::from_json(json)
-                    .map_err(|error| Error::new(ErrorKind::InvalidOperation, error.to_string()))?
+                Params::from_json(json).map_err(|error| Error::new(ErrorKind::InvalidOperation, error.to_string()))?
             }
         };
 
@@ -278,11 +281,7 @@ pub fn register_functions(environment: &mut Environment<'static>, registry: &Arc
             request.mark_styles_rendered();
         }
 
-        Value::from_safe_string(
-            FrontendAssets::new(&styles, endpoints(&styles))
-                .styles()
-                .into_string(),
-        )
+        Value::from_safe_string(FrontendAssets::new(&styles, endpoints(&styles)).styles().into_string())
     });
 
     let scripts = registry.config().clone();
@@ -306,11 +305,8 @@ pub fn register_functions(environment: &mut Environment<'static>, registry: &Arc
         let csrf = crate::session::csrf_token().unwrap_or_default();
         let nonce = laravel::view::csp_nonce();
 
-        Value::from_safe_string(
-            FrontendAssets::new(&config, endpoints(&config)).script_config(&csrf, nonce.as_deref()),
-        )
+        Value::from_safe_string(FrontendAssets::new(&config, endpoints(&config)).script_config(&csrf, nonce.as_deref()))
     });
-
 }
 
 /// The endpoint paths of the application being rendered.

@@ -184,10 +184,7 @@ impl Synth for Float {
     }
 
     fn hydrate(value: &Value, _meta: Option<&Map<String, Value>>) -> Result<Self> {
-        value
-            .as_f64()
-            .map(Self)
-            .ok_or_else(|| SynthError::corrupt("a number"))
+        value.as_f64().map(Self).ok_or_else(|| SynthError::corrupt("a number"))
     }
 }
 
@@ -225,8 +222,14 @@ mod tests {
 
     #[test]
     fn a_mismatched_value_is_corrupt_not_a_panic() {
-        assert_eq!(Arr::hydrate(&serde_json::json!("nope"), None), Err(SynthError::corrupt("an array")));
-        assert_eq!(Int::hydrate(&serde_json::json!(1.5), None), Err(SynthError::corrupt("an integer")));
+        assert_eq!(
+            Arr::hydrate(&serde_json::json!("nope"), None),
+            Err(SynthError::corrupt("an array"))
+        );
+        assert_eq!(
+            Int::hydrate(&serde_json::json!(1.5), None),
+            Err(SynthError::corrupt("an integer"))
+        );
         assert!(Str::hydrate(&serde_json::json!(1), None).is_err());
     }
 

@@ -126,7 +126,10 @@ pub struct Layout {
 
 /// Moves a component between its single-file and module-and-view forms.
 #[derive(Debug, clap::Parser)]
-#[command(name = "livewire:convert", about = "Convert a component between single-file and multi-file")]
+#[command(
+    name = "livewire:convert",
+    about = "Convert a component between single-file and multi-file"
+)]
 pub struct Convert {
     /// The component's name, such as `counter` or `pages.counter`.
     pub name: String,
@@ -252,9 +255,8 @@ impl Convert {
 
         match (&plan.leftover_view, self.remove_view) {
             (Some(view), true) => {
-                std::fs::remove_file(view).map_err(|error| {
-                    laravel::Error::msg(format!("{} can't be removed: {error}", view.display()))
-                })?;
+                std::fs::remove_file(view)
+                    .map_err(|error| laravel::Error::msg(format!("{} can't be removed: {error}", view.display())))?;
                 console.line(format!("removed {}", view.display()));
             }
             (Some(view), false) => console.line(format!(
@@ -429,14 +431,12 @@ pub fn write(plan: &[Planned], force: bool) -> laravel::Result<Vec<PathBuf>> {
         }
 
         if let Some(parent) = file.path.parent() {
-            std::fs::create_dir_all(parent).map_err(|error| {
-                laravel::Error::msg(format!("{} can't be created: {error}", parent.display()))
-            })?;
+            std::fs::create_dir_all(parent)
+                .map_err(|error| laravel::Error::msg(format!("{} can't be created: {error}", parent.display())))?;
         }
 
-        std::fs::write(&file.path, &file.contents).map_err(|error| {
-            laravel::Error::msg(format!("{} can't be written: {error}", file.path.display()))
-        })?;
+        std::fs::write(&file.path, &file.contents)
+            .map_err(|error| laravel::Error::msg(format!("{} can't be written: {error}", file.path.display())))?;
 
         written.push(file.path.clone());
     }
@@ -462,7 +462,10 @@ pub fn plan_layout(name: &str, base: Option<&Path>) -> laravel::Result<Vec<Plann
         )));
     }
 
-    let root = base.map_or_else(|| PathBuf::from("resources/views/layouts"), |base| base.join("resources/views/layouts"));
+    let root = base.map_or_else(
+        || PathBuf::from("resources/views/layouts"),
+        |base| base.join("resources/views/layouts"),
+    );
 
     Ok(vec![Planned {
         path: root.join(leaf).with_extension("html"),
@@ -507,11 +510,7 @@ pub struct ConvertPlan {
 /// # Errors
 ///
 /// Fails when the component does not exist, or when its module declares neither form.
-pub fn plan_convert(
-    name: &str,
-    base: Option<&Path>,
-    config: &LivewireConfig,
-) -> laravel::Result<ConvertPlan> {
+pub fn plan_convert(name: &str, base: Option<&Path>, config: &LivewireConfig) -> laravel::Result<ConvertPlan> {
     let name = normalize_name(name).map_err(|error| laravel::Error::msg(error.to_string()))?;
     let parts: Vec<&str> = name.split(['.', ':']).filter(|part| !part.is_empty()).collect();
     let Some(leaf) = parts.last() else {
@@ -527,9 +526,8 @@ pub fn plan_convert(
     let module_path = root(&config.component_path).join(&relative).with_extension("rs");
     let view_path = root(&config.view_path).join(&relative).with_extension("livewire");
 
-    let source = std::fs::read_to_string(&module_path).map_err(|error| {
-        laravel::Error::msg(format!("{} can't be read: {error}", module_path.display()))
-    })?;
+    let source = std::fs::read_to_string(&module_path)
+        .map_err(|error| laravel::Error::msg(format!("{} can't be read: {error}", module_path.display())))?;
 
     if let Some(markup) = inline_markup(&source) {
         return Ok(ConvertPlan {
@@ -551,9 +549,8 @@ pub fn plan_convert(
     }
 
     if source.contains("#[livewire(view = ") {
-        let markup = std::fs::read_to_string(&view_path).map_err(|error| {
-            laravel::Error::msg(format!("{} can't be read: {error}", view_path.display()))
-        })?;
+        let markup = std::fs::read_to_string(&view_path)
+            .map_err(|error| laravel::Error::msg(format!("{} can't be read: {error}", view_path.display())))?;
         let escaped = escape_literal(markup.trim_end());
 
         let start = source.find("#[livewire(view = ").unwrap_or(0);
@@ -599,10 +596,7 @@ fn inline_markup(source: &str) -> Option<String> {
 
 /// Escapes markup for a Rust string literal.
 fn escape_literal(markup: &str) -> String {
-    markup
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace('\n', "\\n")
+    markup.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n")
 }
 
 /// Reads markup back out of a Rust string literal, for the escapes the generator writes.
@@ -637,7 +631,10 @@ pub fn plan_publish(base: Option<&Path>) -> Vec<Planned> {
         let contents = String::from_utf8_lossy(bytes).into_owned();
         files.push(Planned {
             path: base
-                .map_or_else(|| PathBuf::from("public/vendor/livewire"), |base| base.join("public/vendor/livewire"))
+                .map_or_else(
+                    || PathBuf::from("public/vendor/livewire"),
+                    |base| base.join("public/vendor/livewire"),
+                )
                 .join(path),
             contents,
         });
@@ -782,7 +779,11 @@ mod tests {
 
         assert_eq!(plan.len(), 2);
         assert_eq!(plan[0].path, Path::new("/tmp/app/src/livewire/pages/counter.rs"));
-        assert!(plan[0].contents.contains("#[livewire(view = \"livewire.pages.counter\")]"));
+        assert!(
+            plan[0]
+                .contents
+                .contains("#[livewire(view = \"livewire.pages.counter\")]")
+        );
         assert_eq!(
             plan[1].path,
             Path::new("/tmp/app/resources/views/livewire/pages/counter.livewire")
@@ -810,7 +811,10 @@ mod tests {
         assert_eq!(plan.len(), 5);
         assert!(plan.iter().any(|file| file.path.ends_with("post-editor.js")));
         assert!(plan.iter().any(|file| file.path.ends_with("post-editor.css")));
-        assert!(plan.iter().any(|file| file.path == Path::new("/tmp/app/tests/post-editor.rs")));
+        assert!(
+            plan.iter()
+                .any(|file| file.path == Path::new("/tmp/app/tests/post-editor.rs"))
+        );
         assert!(plan[0].contents.contains("pub struct PostEditor"));
     }
 
@@ -869,10 +873,20 @@ mod tests {
         write(&plan("counter", &options, &config).expect("a plan"), false).expect("written");
 
         let converted = plan_convert("counter", Some(base), &config).expect("a conversion");
-        assert!(converted.leftover_view.is_none(), "converting to a view leaves nothing behind");
-        assert!(converted.files[0].contents.contains("#[livewire(view = \"livewire.counter\")]"));
+        assert!(
+            converted.leftover_view.is_none(),
+            "converting to a view leaves nothing behind"
+        );
+        assert!(
+            converted.files[0]
+                .contents
+                .contains("#[livewire(view = \"livewire.counter\")]")
+        );
         assert!(!converted.files[0].contents.contains("inline"));
-        assert_eq!(converted.files[1].path, base.join("resources/views/livewire/counter.livewire"));
+        assert_eq!(
+            converted.files[1].path,
+            base.join("resources/views/livewire/counter.livewire")
+        );
         assert!(converted.files[1].contents.contains("<h2>Counter</h2>"));
         write(&converted.files, true).expect("written");
 
@@ -933,9 +947,8 @@ mod tests {
             let plan = plan("pages.post-editor", &options(kind), &config).expect("a plan");
             let module = &plan[0];
 
-            syn::parse_file(&module.contents).unwrap_or_else(|error| {
-                panic!("the {kind} module does not parse: {error}\n{}", module.contents)
-            });
+            syn::parse_file(&module.contents)
+                .unwrap_or_else(|error| panic!("the {kind} module does not parse: {error}\n{}", module.contents));
         }
     }
 

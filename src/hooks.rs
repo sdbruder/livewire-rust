@@ -114,7 +114,10 @@ pub struct Hooks {
 
 impl std::fmt::Debug for Hooks {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("Hooks").field("callbacks", &self.callbacks.len()).finish()
+        formatter
+            .debug_struct("Hooks")
+            .field("callbacks", &self.callbacks.len())
+            .finish()
     }
 }
 

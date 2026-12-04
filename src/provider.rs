@@ -177,8 +177,7 @@ impl Middleware for InjectAssets {
 
         let (parts, body) = response.into_http().into_parts();
         let Ok(collected) = body.collect().await else {
-            return Ok(Response::new("")
-                .with_status(laravel::http::StatusCode::INTERNAL_SERVER_ERROR));
+            return Ok(Response::new("").with_status(laravel::http::StatusCode::INTERNAL_SERVER_ERROR));
         };
 
         let html = String::from_utf8_lossy(&collected.to_bytes()).into_owned();
@@ -208,16 +207,12 @@ fn inject(
     let styles_done = rendered.is_some_and(LivewireRequest::styles_rendered);
     let scripts_done = rendered.is_some_and(LivewireRequest::scripts_rendered);
 
-    if !styles_done
-        && let Some(index) = html.rfind("</head>")
-    {
+    if !styles_done && let Some(index) = html.rfind("</head>") {
         let styles = assets.styles().into_string();
         html.insert_str(index, &styles);
     }
 
-    if !scripts_done
-        && let Some(index) = html.rfind("</body>")
-    {
+    if !scripts_done && let Some(index) = html.rfind("</body>") {
         let scripts = assets.scripts(csrf, nonce, &[]).into_string();
         html.insert_str(index, &scripts);
     }

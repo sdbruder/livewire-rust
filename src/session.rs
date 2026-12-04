@@ -2,8 +2,8 @@
 //! persist under.
 
 use laravel::session::Session;
-use laravel_http::session::SessionInternals as _;
 use laravel_core::context::Context;
+use laravel_http::session::SessionInternals as _;
 use serde_json::Value;
 
 /// The session of the request being handled, or `None` on a route without one.
@@ -64,7 +64,12 @@ pub fn exists(key: &str) -> bool {
 /// A property without one uses `lw{crc32}`, so two components with a property of the same name do
 /// not share a value.
 #[must_use]
-pub fn property_key(component: &str, property: &str, configured: Option<&str>, lookup: impl Fn(&str) -> Option<String>) -> String {
+pub fn property_key(
+    component: &str,
+    property: &str,
+    configured: Option<&str>,
+    lookup: impl Fn(&str) -> Option<String>,
+) -> String {
     match configured {
         Some(key) => replace_placeholders(key, lookup),
         None => {
@@ -159,6 +164,9 @@ mod tests {
 
     #[test]
     fn a_configured_key_without_placeholders_is_used_as_it_is() {
-        assert_eq!(property_key("counter", "step", Some("component-key"), |_| None), "component-key");
+        assert_eq!(
+            property_key("counter", "step", Some("component-key"), |_| None),
+            "component-key"
+        );
     }
 }

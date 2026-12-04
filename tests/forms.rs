@@ -33,12 +33,18 @@ fn hydrate(component: &mut impl LivewireState, data: &Value) -> livewire::compon
 }
 
 fn preferences(step: i64, label: Option<&str>) -> Preferences {
-    Preferences { step, label: label.map(ToOwned::to_owned) }
+    Preferences {
+        step,
+        label: label.map(ToOwned::to_owned),
+    }
 }
 
 #[test]
 fn a_form_object_crosses_the_wire_as_the_object_of_its_fields() {
-    let contact = Contact { name: "Ada".to_owned(), preferences: preferences(1, Some("first")) };
+    let contact = Contact {
+        name: "Ada".to_owned(),
+        preferences: preferences(1, Some("first")),
+    };
 
     assert_eq!(
         dehydrate(&contact),
@@ -51,20 +57,29 @@ fn a_form_object_crosses_the_wire_as_the_object_of_its_fields() {
 
 #[test]
 fn only_the_fields_present_are_hydrated() {
-    let mut contact = Contact { name: "Ada".to_owned(), preferences: preferences(1, Some("first")) };
+    let mut contact = Contact {
+        name: "Ada".to_owned(),
+        preferences: preferences(1, Some("first")),
+    };
 
     hydrate(&mut contact, &json!({ "preferences": { "step": 7 } })).expect("hydrates");
 
     assert_eq!(contact.name, "Ada", "a field outside the form is untouched");
     assert_eq!(contact.preferences.step, 7);
-    assert_eq!(contact.preferences.label.as_deref(), Some("first"), "a missing field keeps its value");
+    assert_eq!(
+        contact.preferences.label.as_deref(),
+        Some("first"),
+        "a missing field keeps its value"
+    );
 }
 
 #[test]
 fn a_consolidated_update_replaces_the_form_from_its_object() {
     let mut contact = Contact::default();
 
-    contact.set_field("preferences", json!({ "step": 3, "label": null })).expect("sets the object");
+    contact
+        .set_field("preferences", json!({ "step": 3, "label": null }))
+        .expect("sets the object");
 
     assert_eq!(contact.preferences.step, 3);
     assert_eq!(contact.preferences.label, None);
@@ -74,7 +89,9 @@ fn a_consolidated_update_replaces_the_form_from_its_object() {
 fn a_scalar_cannot_become_a_form_object() {
     let mut contact = Contact::default();
 
-    let error = contact.set_field("preferences", json!("nope")).expect_err("a scalar is refused");
+    let error = contact
+        .set_field("preferences", json!("nope"))
+        .expect_err("a scalar is refused");
 
     assert!(
         error.to_string().contains("a form object is an object of its fields"),
@@ -99,7 +116,10 @@ fn a_form_inside_a_form_still_writes_plain_objects() {
         advanced: Advanced,
     }
 
-    let mut nested = Nested { preferences: preferences(2, None), advanced: Advanced { audit: true } };
+    let mut nested = Nested {
+        preferences: preferences(2, None),
+        advanced: Advanced { audit: true },
+    };
 
     assert_eq!(
         dehydrate(&nested),

@@ -26,10 +26,7 @@ use crate::error::LivewireError;
 ///
 /// Returns [`LivewireError::RootTagMissing`] when the document contains no element at all, and
 /// [`LivewireError::MalformedPayload`] when the HTML scanner rejects the document.
-pub fn insert_attributes(
-    html: &str,
-    attributes: &[(String, String)],
-) -> Result<String, LivewireError> {
+pub fn insert_attributes(html: &str, attributes: &[(String, String)]) -> Result<String, LivewireError> {
     if attributes.is_empty() {
         return Ok(html.to_owned());
     }
@@ -43,7 +40,11 @@ pub fn insert_attributes(
     }
 
     let mut output = String::with_capacity(
-        html.len() + attributes.iter().map(|(name, value)| name.len() + value.len() + 4).sum::<usize>(),
+        html.len()
+            + attributes
+                .iter()
+                .map(|(name, value)| name.len() + value.len() + 4)
+                .sum::<usize>(),
     );
 
     output.push_str(&html[..insert_at]);
@@ -269,7 +270,10 @@ mod tests {
 
     #[test]
     fn missing_root_element_is_an_error() {
-        assert_eq!(insert_attributes("", &attributes(&[("wire:id", "abc")])), Err(LivewireError::RootTagMissing));
+        assert_eq!(
+            insert_attributes("", &attributes(&[("wire:id", "abc")])),
+            Err(LivewireError::RootTagMissing)
+        );
         assert_eq!(
             insert_attributes("just some text", &attributes(&[("wire:id", "abc")])),
             Err(LivewireError::RootTagMissing)
@@ -331,8 +335,7 @@ mod tests {
     fn escapes_a_snapshot_json_value() {
         let snapshot = r#"{"data":{"count":1},"memo":{"id":"a","name":"counter"},"checksum":"ab<&"}"#;
 
-        let html = insert_attributes("<div></div>", &attributes(&[("wire:snapshot", snapshot)]))
-            .unwrap();
+        let html = insert_attributes("<div></div>", &attributes(&[("wire:snapshot", snapshot)])).unwrap();
 
         assert_eq!(
             html,

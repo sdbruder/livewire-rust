@@ -65,7 +65,10 @@ impl FrontendAssets {
     /// The assets an application configured and the endpoints its routes registered.
     #[must_use]
     pub fn new(config: &LivewireConfig, endpoints: Endpoints) -> Self {
-        Self { config: config.clone(), endpoints }
+        Self {
+            config: config.clone(),
+            endpoints,
+        }
     }
 
     /// The `@livewireStyles` markup: the exact inline `<style>` from upstream `styles()`.
@@ -81,14 +84,22 @@ impl FrontendAssets {
         let mut entries = serde_json::Map::new();
         entries.insert("csrf".to_owned(), serde_json::Value::String(csrf.to_owned()));
         entries.insert("uri".to_owned(), serde_json::Value::String(self.update_uri()));
-        entries.insert("moduleUrl".to_owned(), serde_json::Value::String(self.endpoints.prefix().to_owned()));
-        entries.insert("progressBar".to_owned(), serde_json::Value::String(self.progress_bar_attribute().to_owned()));
+        entries.insert(
+            "moduleUrl".to_owned(),
+            serde_json::Value::String(self.endpoints.prefix().to_owned()),
+        );
+        entries.insert(
+            "progressBar".to_owned(),
+            serde_json::Value::String(self.progress_bar_attribute().to_owned()),
+        );
         if let Some(nonce) = nonce {
             entries.insert("nonce".to_owned(), serde_json::Value::String(nonce.to_owned()));
         }
 
         let config = serde_json::Value::Object(entries);
-        let nonce = nonce.map(|nonce| format!(" nonce=\"{}\"", escape_html(nonce))).unwrap_or_default();
+        let nonce = nonce
+            .map(|nonce| format!(" nonce=\"{}\"", escape_html(nonce)))
+            .unwrap_or_default();
 
         format!("<script{nonce} data-navigate-once=\"true\">window.livewireScriptConfig = {config};</script>")
     }
@@ -172,12 +183,19 @@ impl FrontendAssets {
 
     /// The path or URL that receives component updates.
     fn update_uri(&self) -> String {
-        self.config.update_uri.clone().unwrap_or_else(|| self.endpoints.update())
+        self.config
+            .update_uri
+            .clone()
+            .unwrap_or_else(|| self.endpoints.update())
     }
 
     /// The script tag attribute that suppresses the progress bar, or an empty string.
     fn progress_bar_attribute(&self) -> &'static str {
-        if self.config.navigate.show_progress_bar { "" } else { "data-no-progress-bar" }
+        if self.config.navigate.show_progress_bar {
+            ""
+        } else {
+            "data-no-progress-bar"
+        }
     }
 }
 
@@ -234,7 +252,6 @@ fn drain_whitespace(whitespace: &mut String, minified: &mut String) {
 }
 
 #[cfg(test)]
-#[allow(clippy::field_reassign_with_default)]
 mod tests {
     use super::{FrontendAssets, minify};
     use crate::config::LivewireConfig;
@@ -293,15 +310,25 @@ mod tests {
 
         assert!(markup.as_str().starts_with(&expected), "{markup}");
         assert!(markup.as_str().contains("data-csrf=\"csrf-token\""));
-        assert!(markup.as_str().contains(&format!("data-module-url=\"{}\"", assets_id::prefix())));
-        assert!(markup.as_str().contains(&format!("data-update-uri=\"{}/update\"", assets_id::prefix())));
+        assert!(
+            markup
+                .as_str()
+                .contains(&format!("data-module-url=\"{}\"", assets_id::prefix()))
+        );
+        assert!(
+            markup
+                .as_str()
+                .contains(&format!("data-update-uri=\"{}/update\"", assets_id::prefix()))
+        );
         assert!(markup.as_str().ends_with("></script>"));
     }
 
     #[test]
     fn a_csp_build_loads_the_csp_bundle_and_busts_its_own_cache() {
-        let mut config = LivewireConfig::default();
-        config.csp_safe = true;
+        let config = LivewireConfig {
+            csp_safe: true,
+            ..LivewireConfig::default()
+        };
         let assets = FrontendAssets::new(&config, Endpoints::new("base64:test-key"));
 
         let markup = assets.scripts("csrf-token", Some("nonce-value"), &[]);
@@ -314,8 +341,10 @@ mod tests {
 
     #[test]
     fn asset_url_replaces_the_endpoint_url() {
-        let mut config = LivewireConfig::default();
-        config.asset_url = Some("https://cdn.example.com/livewire.js".to_owned());
+        let config = LivewireConfig {
+            asset_url: Some("https://cdn.example.com/livewire.js".to_owned()),
+            ..LivewireConfig::default()
+        };
         let assets = FrontendAssets::new(&config, Endpoints::new("base64:test-key"));
 
         let markup = assets.scripts("csrf-token", None, &[]);
@@ -328,20 +357,34 @@ mod tests {
 
     #[test]
     fn a_relative_asset_url_gains_a_leading_slash() {
-        let mut config = LivewireConfig::default();
-        config.asset_url = Some("vendor/livewire.js".to_owned());
+        let config = LivewireConfig {
+            asset_url: Some("vendor/livewire.js".to_owned()),
+            ..LivewireConfig::default()
+        };
         let assets = FrontendAssets::new(&config, Endpoints::new("base64:test-key"));
 
-        assert!(assets.scripts("csrf", None, &[]).as_str().contains("src=\"/vendor/livewire.js?id="));
+        assert!(
+            assets
+                .scripts("csrf", None, &[])
+                .as_str()
+                .contains("src=\"/vendor/livewire.js?id=")
+        );
     }
 
     #[test]
     fn an_asset_url_with_a_query_uses_an_ampersand() {
-        let mut config = LivewireConfig::default();
-        config.asset_url = Some("https://cdn.example.com/livewire.js?token=abc".to_owned());
+        let config = LivewireConfig {
+            asset_url: Some("https://cdn.example.com/livewire.js?token=abc".to_owned()),
+            ..LivewireConfig::default()
+        };
         let assets = FrontendAssets::new(&config, Endpoints::new("base64:test-key"));
 
-        assert!(assets.scripts("csrf", None, &[]).as_str().contains("?token=abc&amp;id="));
+        assert!(
+            assets
+                .scripts("csrf", None, &[])
+                .as_str()
+                .contains("?token=abc&amp;id=")
+        );
     }
 
     #[test]
@@ -369,12 +412,23 @@ mod tests {
 
     #[test]
     fn script_config_uses_the_configured_update_uri() {
-        let mut livewire = LivewireConfig::default();
-        livewire.update_uri = Some("/custom/update".to_owned());
+        let livewire = LivewireConfig {
+            update_uri: Some("/custom/update".to_owned()),
+            ..LivewireConfig::default()
+        };
         let assets = FrontendAssets::new(&livewire, Endpoints::new("base64:test-key"));
 
-        assert!(assets.script_config("csrf", None).contains("\"uri\":\"/custom/update\""));
-        assert!(assets.scripts("csrf", None, &[]).as_str().contains("data-update-uri=\"/custom/update\""));
+        assert!(
+            assets
+                .script_config("csrf", None)
+                .contains("\"uri\":\"/custom/update\"")
+        );
+        assert!(
+            assets
+                .scripts("csrf", None, &[])
+                .as_str()
+                .contains("data-update-uri=\"/custom/update\"")
+        );
     }
 
     #[test]
@@ -383,8 +437,17 @@ mod tests {
         config.navigate.show_progress_bar = false;
         let assets = FrontendAssets::new(&config, Endpoints::new("base64:test-key"));
 
-        assert!(assets.scripts("csrf", None, &[]).as_str().contains(" data-no-progress-bar "));
-        assert!(assets.script_config("csrf", None).contains("\"progressBar\":\"data-no-progress-bar\""));
+        assert!(
+            assets
+                .scripts("csrf", None, &[])
+                .as_str()
+                .contains(" data-no-progress-bar ")
+        );
+        assert!(
+            assets
+                .script_config("csrf", None)
+                .contains("\"progressBar\":\"data-no-progress-bar\"")
+        );
     }
 
     #[test]
@@ -406,7 +469,12 @@ mod tests {
     fn bundles_are_the_embedded_files() {
         let assets = assets();
 
-        assert!(!assets.bundle("livewire.min.js").expect("livewire.min.js is embedded").is_empty());
+        assert!(
+            !assets
+                .bundle("livewire.min.js")
+                .expect("livewire.min.js is embedded")
+                .is_empty()
+        );
         assert!(assets.bundle("livewire.csp.min.js").is_some());
         assert!(assets.bundle("../secret").is_none());
         assert!(assets.bundle("missing.js").is_none());

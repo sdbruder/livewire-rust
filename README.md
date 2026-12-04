@@ -48,21 +48,27 @@ server verifies the signed snapshot, runs the component, and answers with new ma
 `../laravel-rust` is a working application with a `counter` component on `/livewire/counter`;
 `tests/livewire.rs` there exercises every protocol path.
 
+## Features
+
+`database` adds model synths, paginators, and persistent middleware, and needs a driver beside it:
+`database-sqlite`, `database-mysql`, or `database-postgres`. The framework's `database` feature
+alone leaves its connection enum empty, so enabling it without one cannot compile.
+
 ## What works, and what does not
 
 [`STATUS.md`](STATUS.md) lists each area with the test or command that proves it, and each gap
-without one. In short: rendering, snapshots, checksums, actions, property updates, events, redirects,
-asset serving, and nested components work; validation, authorization policies, computed properties,
-lazy loading, islands, uploads, streaming, page components, and the console commands do not yet.
+without one. It is the only current list: this file does not duplicate it.
 
 ## Development
 
 ```sh
-cargo test --workspace --all-features   # 158 tests
-cargo clippy --workspace --all-targets  # no warnings
-npm ci && npm run test:run              # the vendored runtime's own suite
-npm run build                           # rebuilds dist/, byte-identically
+scripts/check.sh        # format, features, clippy, docs, tests, and the runtime suite
+cargo test --workspace --all-features
+npm ci && npm run build # rebuilds dist/, byte-identically
 ```
+
+`AGENTS.md` records the conventions these gates enforce, and `.github/workflows/ci.yml` runs the same
+checks for every push.
 
 `dist/` is committed, so an application that depends on this crate never runs Node.
 

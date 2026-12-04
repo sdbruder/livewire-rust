@@ -28,8 +28,8 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value};
 
-use crate::component::{Call, Params};
 use crate::component::Result;
+use crate::component::{Call, Params};
 use crate::error::LivewireError;
 use crate::registry::ComponentRegistry;
 use crate::render::{self, Rendered, Updated};
@@ -52,7 +52,11 @@ impl Testable {
     pub fn mount(registry: Arc<ComponentRegistry>, name: &str, params: Params) -> Result<Self> {
         let rendered = render::mount(&registry, name, params, None, Map::new())?;
 
-        Ok(Self { registry, rendered, updated: None })
+        Ok(Self {
+            registry,
+            rendered,
+            updated: None,
+        })
     }
 
     /// Sets one wire-public field, by its name or by a dotted path, and renders again.
@@ -71,7 +75,11 @@ impl Testable {
     /// Fails when the action is unknown, when a parameter does not fit its type, or when the
     /// action itself reports an error.
     pub async fn call(&mut self, method: &str, params: Params) -> Result<&mut Self> {
-        let call = Call { method: method.to_owned(), params, metadata: Map::new() };
+        let call = Call {
+            method: method.to_owned(),
+            params,
+            metadata: Map::new(),
+        };
 
         self.apply(Map::new(), vec![call]).await
     }
@@ -124,7 +132,11 @@ impl Testable {
     /// The values the latest update's calls returned, one slot per call.
     #[must_use]
     pub fn returns(&self) -> Value {
-        self.rendered.effects.get("returns").cloned().unwrap_or(Value::Array(Vec::new()))
+        self.rendered
+            .effects
+            .get("returns")
+            .cloned()
+            .unwrap_or(Value::Array(Vec::new()))
     }
 
     /// Whether the component asked the browser to leave it alone.
@@ -171,7 +183,11 @@ impl Testable {
         }
         let actual = actual.cloned();
 
-        assert_eq!(actual, Some(expected), "the snapshot's {path:?} does not hold that value");
+        assert_eq!(
+            actual,
+            Some(expected),
+            "the snapshot's {path:?} does not hold that value"
+        );
     }
 
     /// Asserts that the latest update dispatched `event` to the browser.
@@ -187,10 +203,16 @@ impl Testable {
             .get("dispatch")
             .and_then(Value::as_array)
             .is_some_and(|events| {
-                events.iter().any(|sent| sent.get("name").and_then(Value::as_str) == Some(event))
+                events
+                    .iter()
+                    .any(|sent| sent.get("name").and_then(Value::as_str) == Some(event))
             });
 
-        assert!(dispatched, "the update did not dispatch {event:?}: {:?}", self.rendered.effects);
+        assert!(
+            dispatched,
+            "the update did not dispatch {event:?}: {:?}",
+            self.rendered.effects
+        );
     }
 
     /// Asserts that the latest update asked the browser to leave, either to `url` or anywhere.

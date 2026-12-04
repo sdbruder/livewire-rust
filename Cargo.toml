@@ -19,8 +19,22 @@ members = ["macros"]
 
 [features]
 default = []
-# Model synths, paginators, and persistent middleware that read the database.
+# Model synths, paginators, and persistent middleware that read the database. It needs one driver
+# beside it: the framework's database feature alone leaves its connection enum empty, so enable
+# `database-sqlite`, `database-mysql`, or `database-postgres` as well.
 database = ["laravel/database", "laravel_http/database", "laravel_core/database"]
+database-mysql = [
+    "database",
+    "laravel/database-mysql",
+    "laravel_http/database-mysql",
+    "laravel_core/database-mysql",
+]
+database-postgres = [
+    "database",
+    "laravel/database-postgres",
+    "laravel_http/database-postgres",
+    "laravel_core/database-postgres",
+]
 # The SQLite driver, so that `--all-features` and the test suite can run against a real database.
 database-sqlite = [
     "database",
@@ -81,6 +95,10 @@ priority = -1
 
 [lints.rust]
 missing_debug_implementations = "warn"
+# A library that parses the wire and renders HTML keeps its public surface documented, and needs no
+# unsafe code at all.
+missing_docs = "warn"
+unsafe_code = "forbid"
 
 [profile.dev]
 debug = "line-tables-only"

@@ -163,9 +163,7 @@ impl LivewireRequest {
             state.parent = parent;
         }
 
-        StackGuard {
-            stack: &self.mounting,
-        }
+        StackGuard { stack: &self.mounting }
     }
 
     /// The component that is mounting now, which is the parent of a component being mounted inside
@@ -178,9 +176,7 @@ impl LivewireRequest {
     /// Marks a component as rendering, and returns a guard that unmarks it when dropped.
     pub fn push_rendering(&self, id: &str) -> StackGuard<'_> {
         Self::lock(&self.rendering).push(id.to_owned());
-        StackGuard {
-            stack: &self.rendering,
-        }
+        StackGuard { stack: &self.rendering }
     }
 
     /// The component that is rendering now.
@@ -237,8 +233,7 @@ impl LivewireRequest {
     /// The nested components a component rendered.
     #[must_use]
     pub fn children(&self, parent: &str) -> Vec<Child> {
-        self.read(parent, |state| state.children.clone())
-            .unwrap_or_default()
+        self.read(parent, |state| state.children.clone()).unwrap_or_default()
     }
 
     /// Records an asset the response reports, returning whether it is new.
@@ -307,15 +302,12 @@ impl LivewireRequest {
     /// The memoized value of a computed property, if this request computed it already.
     #[must_use]
     pub fn computed(&self, component: &str, name: &str) -> Option<Value> {
-        Self::lock(&self.computed)
-            .get(&format!("{component}:{name}"))
-            .cloned()
+        Self::lock(&self.computed).get(&format!("{component}:{name}")).cloned()
     }
 
     /// Memoizes a computed property's value for the rest of the request.
     pub fn set_computed(&self, component: &str, name: &str, value: Value) {
-        Self::lock(&self.computed)
-            .insert(format!("{component}:{name}"), value);
+        Self::lock(&self.computed).insert(format!("{component}:{name}"), value);
     }
 
     /// Forgets a computed property, so the next read recomputes it.
@@ -402,7 +394,10 @@ mod tests {
         }
 
         assert_eq!(request.mounting(), None);
-        assert_eq!(request.read("child", |state| state.parent.clone()), Some(Some("parent".to_owned())));
+        assert_eq!(
+            request.read("child", |state| state.parent.clone()),
+            Some(Some("parent".to_owned()))
+        );
     }
 
     #[test]

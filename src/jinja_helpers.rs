@@ -41,11 +41,10 @@ const OLD_INPUT: &str = "laravel::old_input";
 /// `vendor_asset`, `csrf_token`, `csrf_field`, `session`, `error`, and `old`; and the globals
 /// `app_name`, `app_url`, `mail_logo`, and `mail_text` come from the application's configuration.
 ///
-/// [`format`] becomes the environment's formatter: `None` prints nothing, booleans print
+/// [`fn@format`] becomes the environment's formatter: `None` prints nothing, booleans print
 /// `true`/`false`, safe markup prints unescaped, and strings escape HTML without escaping slashes.
 pub fn register(environment: &mut Environment<'static>) {
-    let configuration = Context::current()
-        .map_or_else(Config::default, |context| context.config().as_ref().clone());
+    let configuration = Context::current().map_or_else(Config::default, |context| context.config().as_ref().clone());
 
     environment.add_global("app_name", configuration.app.name.clone());
     environment.add_global("app_url", configuration.app.url.clone());
@@ -66,14 +65,11 @@ pub fn register(environment: &mut Environment<'static>) {
             .map_err(|error| helper_error(&error))
     });
 
-    environment.add_function(
-        "vite",
-        |entries: Rest<Value>| -> Result<Value, Error> {
-            Ok(Value::from_safe_string(
-                laravel::view::vite(strings(&entries)?).into_string(),
-            ))
-        },
-    );
+    environment.add_function("vite", |entries: Rest<Value>| -> Result<Value, Error> {
+        Ok(Value::from_safe_string(
+            laravel::view::vite(strings(&entries)?).into_string(),
+        ))
+    });
     environment.add_function("vite_react_refresh", || {
         Value::from_safe_string(laravel::view::vite_react_refresh().into_string())
     });
@@ -100,8 +96,7 @@ pub fn register(environment: &mut Environment<'static>) {
         needed_session(state, "csrf_token").map(|session| session.token())
     });
     environment.add_function("csrf_field", |state: &State| {
-        needed_session(state, "csrf_field")
-            .map(|session| Value::from_safe_string(token_field(&session.token())))
+        needed_session(state, "csrf_field").map(|session| Value::from_safe_string(token_field(&session.token())))
     });
     environment.add_function("session", |state: &State, name: &str| -> Result<Value, Error> {
         Ok(needed_session(state, "session")?
@@ -228,10 +223,7 @@ fn needed_session(state: &State<'_, '_>, helper: &str) -> Result<Session, Error>
 }
 
 /// The value at a dot-notation path in a map of input, as the framework's `input::get` reads it.
-fn get_input<'a>(
-    input: &'a serde_json::Map<String, serde_json::Value>,
-    path: &str,
-) -> Option<&'a serde_json::Value> {
+fn get_input<'a>(input: &'a serde_json::Map<String, serde_json::Value>, path: &str) -> Option<&'a serde_json::Value> {
     let mut segments = path.split('.');
     let mut value = input.get(segments.next()?)?;
 
@@ -370,11 +362,7 @@ fn for_humans(value: &Value, compact: bool) -> Result<Value, Error> {
         }));
     }
 
-    let filter = if compact {
-        "compact_for_humans"
-    } else {
-        "for_humans"
-    };
+    let filter = if compact { "compact_for_humans" } else { "for_humans" };
     let Some(then) = read(value, filter, &TimeZone::UTC)? else {
         return Ok(Value::from(()));
     };
@@ -388,9 +376,7 @@ fn for_humans(value: &Value, compact: bool) -> Result<Value, Error> {
 
 fn date_only(text: &str) -> Option<Date> {
     // Jiff also reads a date from the start of a date-time, so only the date's own form counts.
-    text.parse::<Date>()
-        .ok()
-        .filter(|date| date.to_string() == text)
+    text.parse::<Date>().ok().filter(|date| date.to_string() == text)
 }
 
 fn read(value: &Value, filter: &str, zone: &TimeZone) -> Result<Option<ZonedDateTime>, Error> {
@@ -493,12 +479,7 @@ impl Object for TemplateAttributes {
         fmt::Display::fmt(&self.0, f)
     }
 
-    fn call_method(
-        self: &Arc<Self>,
-        _: &State<'_, '_>,
-        method: &str,
-        args: &[Value],
-    ) -> Result<Value, Error> {
+    fn call_method(self: &Arc<Self>, _: &State<'_, '_>, method: &str, args: &[Value]) -> Result<Value, Error> {
         let attributes = match method {
             "merge" => {
                 let (map, kwargs): (Option<Value>, Kwargs) = from_args(args)?;
@@ -528,9 +509,7 @@ impl Object for TemplateAttributes {
                 let (name,): (&str,) = from_args(args)?;
                 return Ok(match self.0.get(name) {
                     Some(AttributeValue::Text(text)) => Value::from(text.as_str()),
-                    Some(AttributeValue::Html(html)) => {
-                        Value::from_safe_string(html.as_str().to_owned())
-                    }
+                    Some(AttributeValue::Html(html)) => Value::from_safe_string(html.as_str().to_owned()),
                     Some(AttributeValue::Flag(flag)) => Value::from(*flag),
                     None => Value::from(()),
                 });
@@ -560,9 +539,7 @@ fn insert(attributes: &mut Attributes, name: &str, value: &Value) -> Result<(), 
         ValueKind::Undefined | ValueKind::None => AttributeValue::Flag(false),
         ValueKind::Bool => AttributeValue::Flag(value.is_true()),
         ValueKind::String if value.is_safe() => AttributeValue::Html(Html::raw(value.to_string())),
-        ValueKind::Seq | ValueKind::Map if name == "class" => {
-            AttributeValue::Text(classes(value)?.join(" "))
-        }
+        ValueKind::Seq | ValueKind::Map if name == "class" => AttributeValue::Text(classes(value)?.join(" ")),
         ValueKind::String | ValueKind::Number => AttributeValue::Text(value.to_string()),
         _ => {
             return Err(Error::new(
@@ -629,16 +606,11 @@ fn classes_of(item: &Value) -> Result<Vec<String>, Error> {
 )]
 fn route(name: &str, parameters: Rest<Value>, named: Kwargs) -> Result<String, Error> {
     let mut params = Params {
-        positional: parameters
-            .iter()
-            .map(param)
-            .collect::<Result<_, _>>()?,
+        positional: parameters.iter().map(param).collect::<Result<_, _>>()?,
         named: Vec::new(),
     };
     for key in named.args() {
-        params
-            .named
-            .push((key.to_owned(), param(&named.get::<Value>(key)?)?));
+        params.named.push((key.to_owned(), param(&named.get::<Value>(key)?)?));
     }
 
     let context = Context::expect("route()");
@@ -653,14 +625,10 @@ fn route(name: &str, parameters: Rest<Value>, named: Kwargs) -> Result<String, E
 
 fn param(value: &Value) -> Result<Box<dyn RouteParam>, Error> {
     match value.kind() {
-        ValueKind::String | ValueKind::Number | ValueKind::Map => {
-            Ok(Box::new(TemplateParam(value.clone())))
-        }
+        ValueKind::String | ValueKind::Number | ValueKind::Map => Ok(Box::new(TemplateParam(value.clone()))),
         kind => Err(Error::new(
             ErrorKind::InvalidOperation,
-            format!(
-                "a route parameter must be a string, a number or a map with an `id`, not {kind}"
-            ),
+            format!("a route parameter must be a string, a number or a map with an `id`, not {kind}"),
         )),
     }
 }
@@ -679,18 +647,12 @@ impl RouteParam for TemplateParam {
             return Ok(self.0.to_string());
         }
         match self.0.get_attr(field.unwrap_or("id")) {
-            Ok(value) if matches!(value.kind(), ValueKind::String | ValueKind::Number) => {
-                Ok(value.to_string())
-            }
+            Ok(value) if matches!(value.kind(), ValueKind::String | ValueKind::Number) => Ok(value.to_string()),
             _ => Err(match field {
-                None => {
-                    "a route parameter given a map uses its `id`, which this one doesn't have: \
+                None => "a route parameter given a map uses its `id`, which this one doesn't have: \
                      pass the value itself, such as `post.slug`"
-                        .to_owned()
-                }
-                Some(field) => format!(
-                    "the map has no `{field}` for `{{..:{field}}}` to fill the placeholder with"
-                ),
+                    .to_owned(),
+                Some(field) => format!("the map has no `{field}` for `{{..:{field}}}` to fill the placeholder with"),
             }),
         }
     }
@@ -725,10 +687,7 @@ fn destination_named(
     origin: &str,
 ) -> Result<String, String> {
     let ends_with = |handler: &str, name: &str| {
-        handler == name
-            || handler
-                .strip_suffix(name)
-                .is_some_and(|parent| parent.ends_with("::"))
+        handler == name || handler.strip_suffix(name).is_some_and(|parent| parent.ends_with("::"))
     };
 
     let mut handlers: Vec<&str> = table
@@ -858,16 +817,10 @@ enum Unfilled<'a> {
     Missing(&'a str),
     /// An optional parameter has a value, but an optional parameter before it doesn't, so the URL
     /// would read the value as the earlier parameter's.
-    AfterOmitted {
-        param: &'a str,
-        omitted: &'a str,
-    },
+    AfterOmitted { param: &'a str, omitted: &'a str },
     /// The value can't fill the parameter, such as a domain label with a dot, or a map without
     /// the field the parameter names, as `{post:slug}` does.
-    Invalid {
-        param: &'a str,
-        problem: String,
-    },
+    Invalid { param: &'a str, problem: String },
 }
 
 /// Fill a URI's parameters by name, then in order. Named parameters that aren't in the URI become
@@ -901,10 +854,7 @@ fn fill<'a>(uri: &'a str, params: &mut Params) -> Result<String, Unfilled<'a>> {
         }
         let value = value.ok_or(Unfilled::Missing(name))?;
         if let Some(omitted) = omitted {
-            return Err(Unfilled::AfterOmitted {
-                param: name,
-                omitted,
-            });
+            return Err(Unfilled::AfterOmitted { param: name, omitted });
         }
         path.push('/');
         path.push_str(&encode_text(&text));
@@ -961,10 +911,7 @@ fn form_encode_into(text: &str, encoded: &mut String) {
 
 /// Percent-encode each segment of a wildcard parameter's value, keeping its slashes.
 fn encode_path(path: &str) -> String {
-    path.split('/')
-        .map(encode_segment)
-        .collect::<Vec<_>>()
-        .join("/")
+    path.split('/').map(encode_segment).collect::<Vec<_>>().join("/")
 }
 
 fn encode_segment(segment: &str) -> String {
@@ -1035,9 +982,7 @@ impl<'a> Placeholder<'a> {
         let (name, optional) = placeholder
             .strip_suffix('?')
             .map_or((placeholder, false), |name| (name, true));
-        let (name, wildcard) = name
-            .strip_prefix('*')
-            .map_or((name, false), |name| (name, true));
+        let (name, wildcard) = name.strip_prefix('*').map_or((name, false), |name| (name, true));
         let (name, field) = name
             .split_once(':')
             .map_or((name, None), |(name, field)| (name, Some(field)));
@@ -1057,12 +1002,7 @@ fn encode_text(text: &str) -> String {
     let mut encoded = String::with_capacity(text.len());
 
     for byte in text.bytes() {
-        if byte <= b' '
-            || byte >= 0x7F
-            || matches!(
-                byte,
-                b'"' | b'#' | b'<' | b'>' | b'?' | b'^' | b'`' | b'{' | b'}'
-            )
+        if byte <= b' ' || byte >= 0x7F || matches!(byte, b'"' | b'#' | b'<' | b'>' | b'?' | b'^' | b'`' | b'{' | b'}')
         {
             let _ = write!(encoded, "%{byte:02X}");
         } else {
@@ -1089,11 +1029,7 @@ impl Domain {
         let mut names = Vec::new();
         for label in pattern.split('.') {
             if let Some(name) = label.strip_prefix('{').and_then(|name| name.strip_suffix('}')) {
-                if name.is_empty()
-                    || !name
-                        .bytes()
-                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
-                {
+                if name.is_empty() || !name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_') {
                     return Err(format!("invalid domain parameter `{name}`"));
                 }
                 if names.contains(&name) {
@@ -1104,10 +1040,7 @@ impl Domain {
             } else if is_label(label) {
                 labels.push(Label::Literal(label.to_ascii_lowercase()));
             } else {
-                return Err(
-                    "domains must contain host labels or `{parameters}`, without a scheme or port"
-                        .to_owned(),
-                );
+                return Err("domains must contain host labels or `{parameters}`, without a scheme or port".to_owned());
             }
         }
         Ok(Self { labels })
@@ -1120,10 +1053,7 @@ impl Domain {
             let value = match label {
                 Label::Literal(value) => value.clone(),
                 Label::Parameter(name) => {
-                    let value = params
-                        .take(name)
-                        .ok_or(Unfilled::Missing(name))?
-                        .to_route_param();
+                    let value = params.take(name).ok_or(Unfilled::Missing(name))?.to_route_param();
                     if !is_label(&value) {
                         return Err(Unfilled::Invalid {
                             param: name,
@@ -1186,10 +1116,7 @@ mod tests {
         application
             .scope(async || {
                 let environment = environment();
-                assert_eq!(
-                    environment.render_str("{{ app_name }}", ()).unwrap(),
-                    "Livewire"
-                );
+                assert_eq!(environment.render_str("{{ app_name }}", ()).unwrap(), "Livewire");
                 assert_eq!(
                     environment.render_str("{{ app_url }}", ()).unwrap(),
                     "https://livewire.test"
@@ -1233,14 +1160,8 @@ mod tests {
     #[test]
     fn escape_filter_escapes_once_and_leaves_safe_values_alone() {
         let environment = environment();
-        assert_eq!(
-            environment.render_str("{{ '<b>'|e }}", ()).unwrap(),
-            "&lt;b&gt;"
-        );
-        assert_eq!(
-            environment.render_str("{{ '<b>'|escape }}", ()).unwrap(),
-            "&lt;b&gt;"
-        );
+        assert_eq!(environment.render_str("{{ '<b>'|e }}", ()).unwrap(), "&lt;b&gt;");
+        assert_eq!(environment.render_str("{{ '<b>'|escape }}", ()).unwrap(), "&lt;b&gt;");
         let markup = Value::from_safe_string("<b>ok</b>".to_owned());
         assert_eq!(
             environment
@@ -1253,19 +1174,11 @@ mod tests {
     #[test]
     fn dates_read_timestamps_dates_and_unix_seconds() {
         let environment = environment();
-        for source in [
-            r#"{{ "2026-10-05T14:30:00Z"|date }}"#,
-            r#"{{ "2026-10-05"|date }}"#,
-        ] {
-            assert_eq!(
-                environment.render_str(source, ()).unwrap(),
-                "October 5, 2026"
-            );
+        for source in [r#"{{ "2026-10-05T14:30:00Z"|date }}"#, r#"{{ "2026-10-05"|date }}"#] {
+            assert_eq!(environment.render_str(source, ()).unwrap(), "October 5, 2026");
         }
         assert_eq!(
-            environment
-                .render_str(r#"{{ 0|date("%Y-%m-%d %H:%M") }}"#, ())
-                .unwrap(),
+            environment.render_str(r#"{{ 0|date("%Y-%m-%d %H:%M") }}"#, ()).unwrap(),
             "1970-01-01 00:00"
         );
         assert_eq!(environment.render_str("{{ missing|date }}", ()).unwrap(), "");
@@ -1289,10 +1202,7 @@ mod tests {
                 ] {
                     assert!(!environment.render_str(source, ()).unwrap().is_empty());
                 }
-                assert_eq!(
-                    environment.render_str("{{ missing|for_humans }}", ()).unwrap(),
-                    ""
-                );
+                assert_eq!(environment.render_str("{{ missing|for_humans }}", ()).unwrap(), "");
             })
             .await;
     }
@@ -1335,19 +1245,13 @@ mod tests {
         let environment = environment();
         assert_eq!(
             environment
-                .render_str(
-                    r#"{{ attributes({"title": "a&b", "hidden": false}) }}"#,
-                    (),
-                )
+                .render_str(r#"{{ attributes({"title": "a&b", "hidden": false}) }}"#, (),)
                 .unwrap(),
             r#"title="a&amp;b""#
         );
         assert_eq!(
             environment
-                .render_str(
-                    r#"{{ attributes({"class": "mr-2"}).merge(class="btn") }}"#,
-                    (),
-                )
+                .render_str(r#"{{ attributes({"class": "mr-2"}).merge(class="btn") }}"#, (),)
                 .unwrap(),
             r#"class="btn mr-2""#
         );
