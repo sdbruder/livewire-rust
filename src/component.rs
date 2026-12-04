@@ -240,9 +240,7 @@ impl ComponentContext {
         let rules = component.validation_rules();
 
         match rules.validate(&data).await {
-            Ok(()) => {
-                Ok(())
-            }
+            Ok(()) => Ok(()),
             Err(laravel::validation::ValidationError::Invalid(invalid)) => {
                 let errors = serde_json::to_value(&invalid)
                     .ok()

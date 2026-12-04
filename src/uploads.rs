@@ -537,20 +537,36 @@ mod prune_tests {
     #[tokio::test]
     async fn prune_deletes_what_is_old_enough_and_keeps_the_rest() {
         let directory = std::env::temp_dir().join(format!("livewire-prune-{}", laravel::str::random(8)));
-        tokio::fs::create_dir_all(&directory).await.expect("a directory to prune");
-        tokio::fs::write(directory.join("one.txt"), b"one").await.expect("a file");
-        tokio::fs::write(directory.join("two.txt"), b"two").await.expect("another file");
+        tokio::fs::create_dir_all(&directory)
+            .await
+            .expect("a directory to prune");
+        tokio::fs::write(directory.join("one.txt"), b"one")
+            .await
+            .expect("a file");
+        tokio::fs::write(directory.join("two.txt"), b"two")
+            .await
+            .expect("another file");
 
-        assert_eq!(prune(&directory, Duration::from_secs(3_600)).await.expect("a prune"), 0, "fresh files stay");
+        assert_eq!(
+            prune(&directory, Duration::from_secs(3_600)).await.expect("a prune"),
+            0,
+            "fresh files stay"
+        );
         assert_eq!(count_entries(&directory).await, 2);
 
-        assert_eq!(prune(&directory, Duration::ZERO).await.expect("a prune"), 2, "and old enough means old enough");
+        assert_eq!(
+            prune(&directory, Duration::ZERO).await.expect("a prune"),
+            2,
+            "and old enough means old enough"
+        );
         assert_eq!(count_entries(&directory).await, 0);
 
         tokio::fs::remove_dir(&directory).await.expect("cleanup");
 
         assert_eq!(
-            prune(&directory, Duration::ZERO).await.expect("a missing directory is not an error"),
+            prune(&directory, Duration::ZERO)
+                .await
+                .expect("a missing directory is not an error"),
             0
         );
     }
