@@ -86,9 +86,11 @@ pretending to await inside it.
 The existing synth envelope: the key in `data`, the metadata in `__meta__`.
 
 ```json
-"data":  { "post": 12 },
-"memo":  { "__meta__": { "post": { "s": "mdl", "class": "post" } } }
+"data": { "post": 12, "__meta__": { "post": { "s": "mdl", "class": "post" } } }
 ```
+
+`__meta__` sits inside `data`, beside the synthesized fields, which is where every synthesizer's
+metadata already lives in this port.
 
 Upstream writes `[null, {"s": "mdl", "class": …, "key": …}]` because PHP and Rust never share a
 snapshot (a stated non-goal of the port), so the shape is ours; the readable form is worth more than

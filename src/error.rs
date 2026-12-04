@@ -26,6 +26,20 @@ pub enum LivewireError {
     /// A component's snapshot is not the structure the protocol defines.
     #[error("Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].")]
     InvalidSnapshot,
+    /// A model reference names a row that no longer exists.
+    #[error("Unable to find the [{class}] model for the reference [{key}].")]
+    ModelNotFound {
+        /// The model's class name, as the wire names it.
+        class: String,
+        /// The key the reference carried.
+        key: String,
+    },
+    /// A database query the framework ran for a component failed.
+    #[error("A database query failed: {message}")]
+    Database {
+        /// What the framework reported.
+        message: String,
+    },
     /// A validation rule rejected the component's state. The browser reads the messages from the
     /// snapshot, so this error is not an HTTP failure of its own: the response still renders.
     #[error("The given data was invalid.")]
@@ -220,11 +234,13 @@ impl LivewireError {
 
             Self::TooManyChecksumFailures { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::Unauthorized { .. } => StatusCode::FORBIDDEN,
+            Self::ModelNotFound { .. } => StatusCode::NOT_FOUND,
             Self::InvalidUploadSignature => StatusCode::UNAUTHORIZED,
             Self::InvalidSignedReference => StatusCode::FORBIDDEN,
             Self::UploadValidation(_) | Self::ValidationFailed { .. } => StatusCode::UNPROCESSABLE_ENTITY,
 
             Self::PolicyFailed { .. }
+            | Self::Database { .. }
             | Self::ComponentNotFound { .. }
             | Self::SynthNotFound { .. }
             | Self::UnknownProperty { .. }

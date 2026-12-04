@@ -75,6 +75,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `#[livewire(validate(..))]` rules run against the component, and a failure renders with `memo.errors` | done | `tests/validation.rs`, `tests/livewire.rs` |
 | An `async fn` action is awaited, so its body runs rather than being dropped | done | `tests/async_actions.rs` |
 | Pagination: a component pages with the framework's `paginate`, and a page past the end clamps | done | `tests/livewire.rs` |
+| Model synths: `#[livewire(model)]` sends a reference, fetches the row before render, and 404s a missing row | done | `tests/models.rs`, `tests/livewire.rs` |
 | Lifecycle hooks run in registration order and report what each event knows | done | `cargo test --lib hooks` |
 | `page::render_page` names the component it could not find | done | `cargo test --lib page` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |

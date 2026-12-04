@@ -404,7 +404,7 @@ fn render_component(
     let view = component.render()?;
 
     let mut data = Map::new();
-    component.dehydrate_fields(&mut data);
+    component.render_values(&mut data);
     data.remove("__meta__");
     data.extend(component.computed_values(id));
 
@@ -1015,6 +1015,9 @@ pub async fn update(
         component.hydrate(&mut context)?;
     }
 
+    // A model reference fetches its row before the hooks, the actions, and the render read it.
+    component.hydrate_models(&mut context).await?;
+
     // A reactive prop takes the value its parent passed in this request, so a changed parent
     // resets the child before it renders.
     if let Some(provided) = request.read(&id, |state| state.provided_props.clone()).flatten() {
@@ -1119,6 +1122,10 @@ pub async fn update(
             }
         }
     }
+
+    // A call may have written a new key; the reference fetches it before this same response
+    // renders, so an element bound to the model shows its row.
+    component.hydrate_models(&mut context).await?;
 
     registry.run_hooks(&HookEvent::Update { name: &name, id: &id });
 

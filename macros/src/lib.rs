@@ -98,7 +98,8 @@ struct FieldOptions {
     locked: bool,
     modelable: bool,
     reactive: bool,
-    synth: Option<Path>,
+    model: bool,
+    synth: Option<syn::Type>,
     form: bool,
     url: Option<UrlOptions>,
     session: Option<SessionOptions>,
@@ -142,7 +143,11 @@ impl FieldOptions {
             if meta.path.is_ident("synth") {
                 let content;
                 syn::parenthesized!(content in meta.input);
-                options.synth = Some(content.parse()?);
+                options.synth = Some(content.parse::<syn::Type>()?);
+                return Ok(());
+            }
+            if meta.path.is_ident("model") {
+                options.model = true;
                 return Ok(());
             }
             if meta.path.is_ident("form") {
@@ -181,6 +186,14 @@ impl FieldOptions {
                  synth(..), url(..), session(..), or validate(..)",
             ))
         })?;
+
+        if options.model && (options.synth.is_some() || options.session.is_some() || options.skip) {
+            return Err(syn::Error::new_spanned(
+                attribute,
+                "`model` cannot be combined with `synth`, `session`, or `skip`: the reference is its \
+                 own wire form",
+            ));
+        }
 
         if options.form && (options.synth.is_some() || options.session.is_some() || options.locked || options.skip) {
             return Err(syn::Error::new_spanned(
@@ -347,6 +360,55 @@ fn rule_constructor(rule: &str) -> syn::Result<TokenStream2> {
     Ok(path)
 }
 
+/// The synthesizer a field's value goes through: the path it names, or the reference its `model`
+/// type declares.
+fn synth_type(ty: &syn::Type, options: &FieldOptions) -> syn::Result<Option<TokenStream2>> {
+    if let Some(synth) = &options.synth {
+        return Ok(Some(quote!(#synth)));
+    }
+
+    if !options.model {
+        return Ok(None);
+    }
+
+    let model = model_type(ty)?;
+
+    Ok(Some(quote!(::livewire::models::ModelRef<#model>)))
+}
+
+/// The model type inside `ModelRef<T>`, which a `model` field must declare.
+fn model_type(ty: &syn::Type) -> syn::Result<syn::Type> {
+    let wrong = || {
+        syn::Error::new_spanned(
+            ty,
+            "a `model` field is declared as `ModelRef<Model>`, as in `pub post: ModelRef<Post>`",
+        )
+    };
+
+    let syn::Type::Path(path) = ty else {
+        return Err(wrong());
+    };
+
+    let segment = path.path.segments.last().ok_or_else(wrong)?;
+
+    if segment.ident != "ModelRef" {
+        return Err(wrong());
+    }
+
+    let syn::PathArguments::AngleBracketed(arguments) = &segment.arguments else {
+        return Err(wrong());
+    };
+
+    arguments
+        .args
+        .iter()
+        .find_map(|argument| match argument {
+            syn::GenericArgument::Type(ty) => Some(ty.clone()),
+            _ => None,
+        })
+        .ok_or_else(wrong)
+}
+
 fn parse_rules(content: ParseStream<'_>) -> syn::Result<Vec<String>> {
     let mut rules = Vec::new();
 
@@ -449,6 +511,48 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
         fields.push((ident.clone(), field.ty.clone(), options));
     }
 
+    let synth_by_name: std::collections::BTreeMap<String, TokenStream2> = fields
+        .iter()
+        .filter_map(|(ident, ty, options)| {
+            synth_type(ty, options)
+                .transpose()
+                .map(|synth| synth.map(|synth| (ident.to_string(), synth)))
+        })
+        .collect::<syn::Result<_>>()?;
+
+    let model_blocks = fields
+        .iter()
+        .filter(|(_, _, options)| options.model)
+        .map(|(ident, ty, _)| {
+            let model = model_type(ty)?;
+
+            Ok(quote! {
+                if let ::core::option::Option::Some(key) = self.#ident.unresolved().cloned() {
+                    let found = <#model>::query().find(key).await.map_err(|error| {
+                        ::livewire::error::LivewireError::Database { message: error.to_string() }
+                    })?;
+                    self.#ident.found(found)?;
+                }
+            })
+        })
+        .collect::<syn::Result<Vec<_>>>()?;
+
+    let render_models = fields
+        .iter()
+        .filter(|(_, _, options)| options.model)
+        .map(|(ident, _, _)| {
+            let name = ident.to_string();
+
+            quote! {
+                if let ::core::option::Option::Some(row) = self.#ident.get()
+                    && let ::core::result::Result::Ok(value) = ::livewire::__private::serde_json::to_value(row)
+                {
+                    data.insert(::std::string::String::from(#name), value);
+                }
+            }
+        })
+        .collect::<Vec<_>>();
+
     let wire_fields = fields
         .iter()
         .filter(|(_, _, options)| !options.skip)
@@ -488,7 +592,7 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                 }
             };
 
-            let synth = match &options.synth {
+            let synth = match synth_by_name.get(&field_name) {
                 None => quote!(::core::option::Option::None),
                 Some(path) => quote!(::core::option::Option::Some(<#path as ::livewire::synthesizers::Synth>::KEY)),
             };
@@ -517,7 +621,7 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
         .map(|(ident, ty, options)| {
             let field_name = ident.to_string();
 
-            if let Some(path) = &options.synth {
+            if let Some(path) = synth_by_name.get(&field_name) {
                 return quote! {
                     if let ::core::option::Option::Some((value, meta)) =
                         <#path as ::livewire::synthesizers::Synth>::dehydrate(&self.#ident)
@@ -580,7 +684,7 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
         .map(|(ident, ty, options)| {
             let field_name = ident.to_string();
 
-            if let Some(path) = &options.synth {
+            if let Some(path) = synth_by_name.get(&field_name) {
                 return quote! {
                     if let ::core::option::Option::Some(value) = data.get(#field_name) {
                         self.#ident = <#path as ::livewire::synthesizers::Synth>::hydrate(
@@ -691,7 +795,7 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                 };
             }
 
-            if let Some(path) = &options.synth {
+            if let Some(path) = synth_by_name.get(&field_name) {
                 return quote! {
                     #field_name => {
                         self.#ident = <#path as ::livewire::synthesizers::Synth>::hydrate(&value, ::core::option::Option::None)
@@ -759,6 +863,16 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
     let component_name = kebab_case(name);
 
     Ok(quote! {
+        impl #name {
+            /// Fetches the model references this component holds, which the update pipeline calls
+            /// before the hooks, the actions, and the render.
+            pub(crate) async fn resolve_model_refs(&mut self) -> ::livewire::component::Result<()> {
+                #(#model_blocks)*
+
+                ::core::result::Result::Ok(())
+            }
+        }
+
         impl ::livewire::component::LivewireState for #name {
             fn wire_fields() -> &'static [::livewire::component::WireField] {
                 &[#(#wire_fields),*]
@@ -810,6 +924,17 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                 }
 
                 ::core::result::Result::Ok(())
+            }
+
+            fn render_values(
+                &self,
+                data: &mut ::livewire::__private::serde_json::Map<::std::string::String, ::livewire::__private::serde_json::Value>,
+            ) {
+                <Self as ::livewire::component::LivewireState>::dehydrate_fields(self, data);
+
+                // A model field shows its row to the template, while the snapshot keeps the
+                // reference, so the browser never receives the row.
+                #(#render_models)*
             }
 
             fn default_view(&self) -> ::livewire::component::ComponentView {
@@ -1396,6 +1521,13 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
         impl ::livewire::component::Component for #self_ty {
             #mount
             #computed_impl
+
+            async fn hydrate_models(
+                &mut self,
+                _context: &mut ::livewire::component::ComponentContext,
+            ) -> ::livewire::component::Result<()> {
+                self.resolve_model_refs().await
+            }
             #(#hooks)*
             #listeners
             #authorize

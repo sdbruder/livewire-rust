@@ -70,6 +70,8 @@ pub mod handlers;
 pub mod hooks;
 pub mod html;
 pub mod jinja_helpers;
+#[cfg(feature = "database")]
+pub mod models;
 pub mod page;
 pub mod provider;
 pub mod registry;

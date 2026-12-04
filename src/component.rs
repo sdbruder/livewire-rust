@@ -402,6 +402,15 @@ pub trait LivewireState: Send + Sync + 'static {
     /// Fails when the field is not wire-public, or when the value cannot be assigned.
     fn set_field(&mut self, field: &str, value: Value) -> Result<()>;
 
+    /// The values a template reads, which are the fields as they cross the wire unless the
+    /// component shows more.
+    ///
+    /// The derive overrides this for `#[livewire(model)]` fields: the view reads the fetched row,
+    /// while the snapshot keeps only the reference.
+    fn render_values(&self, data: &mut Map<String, Value>) {
+        self.dehydrate_fields(data);
+    }
+
     /// The view the component renders by default.
     fn default_view(&self) -> ComponentView;
 
@@ -537,6 +546,17 @@ pub trait Component: LivewireState {
     async fn authorize(&mut self, method: &str, context: &ComponentContext) -> Result<bool> {
         let _ = (method, context);
         Ok(true)
+    }
+
+    /// Fetches the model references this component holds, before the hooks, the actions, and the
+    /// render read them.
+    ///
+    /// The derive generates this for `#[livewire(model)]` fields; a component without one keeps the
+    /// default, which resolves nothing.
+    async fn hydrate_models(&mut self, context: &mut ComponentContext) -> Result<()> {
+        let _ = context;
+
+        Ok(())
     }
 
     /// The token a redeployment changes, so a stale browser page is asked to reload.
