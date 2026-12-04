@@ -122,6 +122,8 @@ pub struct LivewireRequest {
     computed: Mutex<BTreeMap<String, Value>>,
     /// Values the route's persistent middleware resolved, so the batch reuses them.
     persistent: Mutex<Map<String, Value>>,
+    /// The HTTP request being handled, so an action can read the signed-in user or a service.
+    http: Mutex<Option<Arc<laravel::http::Request>>>,
 }
 
 impl LivewireRequest {
@@ -285,6 +287,17 @@ impl LivewireRequest {
     #[must_use]
     pub fn first_checksum_check(&self) -> bool {
         !self.checksum_checked.swap(true, Ordering::AcqRel)
+    }
+
+    /// Keeps the HTTP request being handled, so an action can reach it.
+    pub fn set_http_request(&self, request: Arc<laravel::http::Request>) {
+        *Self::lock(&self.http) = Some(request);
+    }
+
+    /// The HTTP request being handled, or `None` outside a request.
+    #[must_use]
+    pub fn http_request(&self) -> Option<Arc<laravel::http::Request>> {
+        Self::lock(&self.http).clone()
     }
 
     /// Records a value the route's persistent middleware resolved.

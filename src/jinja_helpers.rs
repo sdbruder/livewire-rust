@@ -171,6 +171,28 @@ pub fn escape_filter(value: &Value) -> Result<Value, Error> {
     Ok(Value::from_safe_string(escape(&text)))
 }
 
+/// The context entry that makes a rendered template's session available to `session(..)`,
+/// `csrf_token()`, and `csrf_field()`.
+///
+/// The engine must put this entry in the render context under its own key, so that a template that
+/// renders during a request uses the session of that request and not a later one.
+#[must_use]
+pub fn session_context(session: Option<&Session>) -> Value {
+    match session {
+        Some(session) => Value::from_iter([(SESSION, Value::from_object(TemplateSession(session.clone())))]),
+        None => Value::from_iter(Vec::<(String, Value)>::new()),
+    }
+}
+
+/// The context entry that makes old input available to `old(..)`.
+#[must_use]
+pub fn old_input_context(input: Option<&serde_json::Map<String, serde_json::Value>>) -> Value {
+    match input {
+        Some(input) => Value::from_iter([(OLD_INPUT, Value::from_object(TemplateOldInput(input.clone())))]),
+        None => Value::from_iter(Vec::<(String, Value)>::new()),
+    }
+}
+
 #[derive(Debug)]
 struct TemplateSession(Session);
 

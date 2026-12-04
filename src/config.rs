@@ -92,6 +92,15 @@ impl Default for LivewireConfig {
 }
 
 impl LivewireConfig {
+    /// The `livewire` section of a framework configuration, or the defaults when the application
+    /// never set one.
+    #[must_use]
+    pub fn of(config: &laravel::config::Config) -> &Self {
+        static DEFAULTS: std::sync::LazyLock<LivewireConfig> = std::sync::LazyLock::new(LivewireConfig::default);
+
+        config.get::<LivewireConfig>().unwrap_or(&DEFAULTS)
+    }
+
     /// The first configured component directory, which `make:livewire` writes new components to.
     #[must_use]
     pub fn first_component_location(&self) -> Option<&str> {

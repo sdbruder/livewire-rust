@@ -147,6 +147,12 @@ pub enum LivewireError {
         /// The component that rendered several elements.
         name: String,
     },
+    /// The component's policy denied the action.
+    #[error("This action is unauthorized.")]
+    Unauthorized {
+        /// The action that was denied.
+        method: String,
+    },
     /// The upload endpoint's URL signature is invalid or expired.
     #[error("The upload endpoint's signature is invalid or expired")]
     InvalidUploadSignature,
@@ -184,6 +190,7 @@ impl LivewireError {
             | Self::HydrationFailed { .. } => StatusCode::from_u16(419).expect("419 is a status code"),
 
             Self::TooManyChecksumFailures { .. } => StatusCode::TOO_MANY_REQUESTS,
+            Self::Unauthorized { .. } => StatusCode::FORBIDDEN,
             Self::InvalidUploadSignature => StatusCode::UNAUTHORIZED,
             Self::InvalidSignedReference => StatusCode::FORBIDDEN,
             Self::UploadValidation(_) => StatusCode::UNPROCESSABLE_ENTITY,

@@ -1,0 +1,848 @@
+//! Mounting, rendering, and updating a component.
+//!
+//! The order is upstream's, and it is what the browser depends on: a component boots, initializes,
+//! mounts, boots again, renders, dehydrates, and is destroyed; an update verifies the snapshot,
+//! rebuilds the component, applies the properties, runs the calls, then renders again unless an
+//! action or a redirect said not to.
+
+use std::sync::Arc;
+
+use laravel::http::Request;
+use serde_json::{Map, Value};
+
+use crate::checksum;
+use crate::component::{
+    Call, Component, ComponentContext, ComponentView, LivewireState, Params, WireField,
+};
+use crate::context::{Child, ComponentState, Download, LivewireRequest};
+use crate::error::LivewireError;
+use crate::html;
+use crate::registry::ComponentRegistry;
+use crate::snapshot::Snapshot;
+
+/// What a mount or an update produced.
+#[derive(Debug, Clone)]
+pub struct Rendered {
+    /// The component's instance ID.
+    pub id: String,
+    /// The component's registered name.
+    pub name: String,
+    /// The component's markup, with its wire attributes injected.
+    pub html: String,
+    /// The signed snapshot the browser sends back next time.
+    pub snapshot: Snapshot,
+    /// What the browser should do besides replacing the markup.
+    pub effects: Map<String, Value>,
+}
+
+/// What one component's update produced.
+#[derive(Debug, Clone)]
+pub struct Updated {
+    /// The new signed snapshot, or `None` when the component asked to skip its render.
+    pub snapshot: Option<Snapshot>,
+    /// What the browser should do with the response.
+    pub effects: Map<String, Value>,
+    /// Whether the browser should leave the component alone, as an unchanged reactive child asks.
+    pub skip: bool,
+}
+
+/// The request's Livewire state, created here when the caller has none, as a unit test does.
+fn state() -> Arc<LivewireRequest> {
+    LivewireRequest::current().unwrap_or_default()
+}
+
+/// The request being handled, for an action that reads the signed-in user or a service.
+fn current_request(request: &Arc<LivewireRequest>) -> Option<Arc<Request>> {
+    request.http_request()
+}
+
+/// Mounts the component `name`, and renders it to the markup the page embeds.
+///
+/// # Errors
+///
+/// Fails when the component is not registered, when a hook fails, or when the view renders no
+/// single root element.
+pub fn mount(
+    registry: &Arc<ComponentRegistry>,
+    name: &str,
+    params: Params,
+    key: Option<String>,
+    attributes: Map<String, Value>,
+) -> Result<Rendered, LivewireError> {
+    let request = state();
+    let http = current_request(&request);
+
+    mount_with(registry, name, params, key, attributes, &request, http)
+}
+
+/// Mounts a component within the caller's request state, which a nested render shares.
+fn mount_with(
+    registry: &Arc<ComponentRegistry>,
+    name: &str,
+    params: Params,
+    key: Option<String>,
+    attributes: Map<String, Value>,
+    request: &Arc<LivewireRequest>,
+    http_request: Option<Arc<Request>>,
+) -> Result<Rendered, LivewireError> {
+    let fields = registry
+        .wire_fields(name)
+        .ok_or_else(|| LivewireError::ComponentNotFound {
+            name: name.to_owned(),
+        })?;
+
+    let mut component = registry
+        .instantiate(name)
+        .ok_or_else(|| LivewireError::ComponentNotFound {
+            name: name.to_owned(),
+        })?;
+
+    let id = laravel::str::random(20);
+    let (component_params, forwarded) = separate(params, fields, attributes);
+
+    request.register(
+        &id,
+        ComponentState {
+            name: name.to_owned(),
+            ..ComponentState::default()
+        },
+    );
+
+    let mut context = ComponentContext::mounting(id.clone(), name.to_owned(), http_request);
+    context.request_metadata = forwarded.clone();
+
+    let html = {
+        let _mounting = request.push_mounting(&id);
+
+        component.boot()?;
+        component.initialize(&mut context)?;
+        component.mount(component_params, &mut context)?;
+        component.booted()?;
+
+        let listeners: Vec<Value> = component
+            .listeners()
+            .iter()
+            .map(|listener| Value::from(listener.event))
+            .collect();
+        if !listeners.is_empty() {
+            context.add_effect("listeners", Value::Array(listeners));
+        }
+
+        let dispatches: Vec<Value> = component
+            .dispatches()
+            .iter()
+            .map(|listener| Value::from(listener.event))
+            .collect();
+        if !dispatches.is_empty() {
+            context.add_effect("dispatches", Value::Array(dispatches));
+        }
+
+        render_component(registry, &*component, &context.id, name, request)?
+    };
+
+    component.dehydrate(&mut context)?;
+
+    let snapshot = snapshot_for(
+        registry,
+        &*component,
+        &id,
+        name,
+        request,
+        &context,
+        &forwarded,
+    )?;
+
+    component.destroy();
+
+    let mut attributes = vec![
+        ("wire:id".to_owned(), id.clone()),
+        ("wire:name".to_owned(), name.to_owned()),
+    ];
+    if let Some(key) = &key {
+        attributes.push(("wire:key".to_owned(), key.clone()));
+    }
+    attributes.push(("wire:snapshot".to_owned(), snapshot.encode()));
+    attributes.push(("wire:effects".to_owned(), encode_effects(&context.effects)?));
+
+    let html = html::insert_attributes(&html, &attributes)?;
+
+    Ok(Rendered {
+        id,
+        name: name.to_owned(),
+        html,
+        snapshot,
+        effects: context.effects,
+    })
+}
+
+/// Mounts a component that another component's template renders, and records it on its parent.
+///
+/// # Errors
+///
+/// Fails as [`mount`] does.
+pub fn mount_child(
+    registry: &Arc<ComponentRegistry>,
+    name: &str,
+    params: Params,
+    key: Option<String>,
+    attributes: Map<String, Value>,
+) -> Result<String, LivewireError> {
+    let request = state();
+    let parent = request.rendering();
+
+    let key = match (parent.as_deref(), key) {
+        (Some(parent), None) => Some(next_child_key(&request, parent, name)),
+        (_, key) => key,
+    };
+
+    // A parent that renders the same child twice in one request embeds the first render's element
+    // again instead of mounting the child a second time.
+    if let (Some(parent), Some(key)) = (parent.as_deref(), key.as_deref())
+        && let Some(existing) = request
+            .children(parent)
+            .into_iter()
+            .find(|child| child.key == key)
+    {
+        return Ok(format!(
+            "<{tag} wire:id=\"{id}\" wire:name=\"{name}\"{key}></{tag}>",
+            tag = existing.tag,
+            id = existing.id,
+            key = if key.is_empty() {
+                String::new()
+            } else {
+                format!(" wire:key=\"{}\"", html::escape_attribute(key))
+            },
+        ));
+    }
+
+    let http = current_request(&request);
+    let rendered = mount_with(registry, name, params, key.clone(), attributes, &request, http)?;
+
+    if let Some(parent) = parent {
+        let tag = first_tag_name(&rendered.html).unwrap_or_else(|| "div".to_owned());
+        request.add_child(
+            &parent,
+            Child {
+                key: key.clone().unwrap_or_default(),
+                tag,
+                id: rendered.id.clone(),
+            },
+        );
+    }
+
+    Ok(rendered.html)
+}
+
+/// A key for a child the template did not give one, stable for the child's position.
+fn next_child_key(request: &LivewireRequest, parent: &str, name: &str) -> String {
+    let children = request.children(parent);
+    let count = children.iter().filter(|child| child.id != "" && child.tag != "").count();
+    let existing = children.iter().filter(|child| child.key.starts_with(name)).count();
+    let _ = count;
+
+    format!("{name}-{existing}")
+}
+
+/// Renders one component's view to markup.
+fn render_component(
+    registry: &Arc<ComponentRegistry>,
+    component: &dyn Component,
+    id: &str,
+    name: &str,
+    request: &Arc<LivewireRequest>,
+) -> Result<String, LivewireError> {
+    let view = component.render()?;
+
+    let mut data = Map::new();
+    component.dehydrate_fields(&mut data);
+    data.remove("__meta__");
+
+    let _rendering = request.push_rendering(id);
+
+    let html = render_view(registry, &view, data)?;
+
+    let roots = html::count_root_elements(&html);
+    if roots == 0 {
+        return Err(LivewireError::RootTagMissing);
+    }
+    if roots > 1 {
+        return Err(LivewireError::MultipleRootElements {
+            name: name.to_owned(),
+        });
+    }
+
+    Ok(html)
+}
+
+/// Renders a component's view, whether it names a template or carries its own source.
+///
+/// # Errors
+///
+/// Fails when the view cannot be found or rendered.
+pub fn render_view(
+    registry: &Arc<ComponentRegistry>,
+    view: &ComponentView,
+    data: Map<String, Value>,
+) -> Result<String, LivewireError> {
+    match view {
+        ComponentView::Named(name) => laravel::view::view(name.clone(), Value::Object(data))
+            .render()
+            .map(|html| html.into_string())
+            .map_err(|error| LivewireError::ViewNotFound {
+                view: format!("{name}: {error}"),
+            }),
+        ComponentView::Inline { source, data: extra } => {
+            let mut data = data;
+            data.extend(extra.clone());
+            crate::engine::render_inline(registry, source, data)
+        }
+    }
+}
+
+/// Builds the snapshot the browser round-trips.
+fn snapshot_for(
+    registry: &Arc<ComponentRegistry>,
+    component: &dyn Component,
+    id: &str,
+    name: &str,
+    request: &Arc<LivewireRequest>,
+    context: &ComponentContext,
+    _attributes: &Map<String, Value>,
+) -> Result<Snapshot, LivewireError> {
+    let mut data = Map::new();
+    component.dehydrate_fields(&mut data);
+
+    let mut memo = Map::new();
+    memo.insert("id".to_owned(), Value::from(id));
+    memo.insert("name".to_owned(), Value::from(name));
+
+    let children = request.children(id);
+    let mut child_map = Map::new();
+    for child in children {
+        child_map.insert(
+            child.key.clone(),
+            Value::Array(vec![Value::from(child.tag), Value::from(child.id)]),
+        );
+    }
+    memo.insert("children".to_owned(), Value::Object(child_map));
+
+    memo.insert(
+        "release".to_owned(),
+        Value::from(release_token(registry, component)),
+    );
+
+    for (key, value) in &context.memo {
+        memo.insert(key.clone(), value.clone());
+    }
+
+    let mut snapshot = Snapshot {
+        data,
+        memo,
+        checksum: String::new(),
+    };
+
+    let key = app_key()?;
+    snapshot.checksum = checksum::sign(&snapshot, &key);
+
+    Ok(snapshot)
+}
+
+/// The token a redeployment changes: the protocol version, the application's token, and the
+/// component's own.
+fn release_token(registry: &ComponentRegistry, component: &dyn Component) -> String {
+    format!(
+        "a-{}-{}",
+        registry.config().release_token,
+        component.release_token()
+    )
+}
+
+/// The application's encryption key, which signs snapshots.
+fn app_key() -> Result<Vec<u8>, LivewireError> {
+    let context = laravel_core::context::Context::current().ok_or_else(|| {
+        LivewireError::MalformedPayload("Livewire needs the application to sign a snapshot".to_owned())
+    })?;
+
+    use laravel_core::context::Internals as _;
+
+    let encrypter = context.encrypter().map_err(|error| {
+        LivewireError::MalformedPayload(format!(
+            "the application's encryption key is missing or invalid: {error}"
+        ))
+    })?;
+
+    Ok(encrypter.key().to_vec())
+}
+
+/// Serializes the effects the browser reads off the element.
+fn encode_effects(effects: &Map<String, Value>) -> Result<String, LivewireError> {
+    serde_json::to_string(effects).map_err(|error| {
+        LivewireError::MalformedPayload(format!("the effects can't be serialized: {error}"))
+    })
+}
+
+/// Splits a mount's parameters into the component's props and the HTML attributes it forwards.
+fn separate(
+    params: Params,
+    fields: &[WireField],
+    mut attributes: Map<String, Value>,
+) -> (Params, Map<String, Value>) {
+    let Params::Named(named) = params else {
+        return (params, attributes);
+    };
+
+    let mut props = Map::new();
+    for (key, value) in named {
+        let camel = crate::component::camel_case(&key);
+
+        if is_reserved(&key) || fields.iter().any(|field| field.name == camel) {
+            props.insert(camel, value);
+        } else {
+            attributes.insert(key, value);
+        }
+    }
+
+    (Params::Named(props), attributes)
+}
+
+/// Whether a mount parameter is reserved by the protocol rather than forwarded as an attribute.
+fn is_reserved(key: &str) -> bool {
+    matches!(key, "lazy" | "defer" | "lazy.bundle" | "defer.bundle" | "wire:ref") || key.starts_with('@')
+}
+
+/// The first element's tag name, which a child's parent records.
+fn first_tag_name(html: &str) -> Option<String> {
+    let start = html.find('<')?;
+    let rest = &html[start + 1..];
+    let name: String = rest
+        .chars()
+        .take_while(|character| character.is_ascii_alphanumeric() || *character == '-')
+        .collect();
+
+    (!name.is_empty()).then_some(name)
+}
+
+/// Applies one property update, walking a dot path and rejecting one that is too deep.
+///
+/// # Errors
+///
+/// Fails when the path names no wire-public field, is deeper than the configured limit, or cannot
+/// be assigned.
+pub fn apply_update(
+    component: &mut dyn Component,
+    fields: &[WireField],
+    max_depth: Option<usize>,
+    path: &str,
+    value: Value,
+) -> Result<String, LivewireError> {
+    let segments: Vec<&str> = path.split('.').collect();
+    let root = segments[0];
+
+    let field = fields
+        .iter()
+        .find(|field| field.name == root)
+        .ok_or_else(|| LivewireError::UnknownProperty {
+            property: root.to_owned(),
+            component: String::new(),
+        })?;
+
+    if field.locked {
+        return Err(LivewireError::LockedProperty {
+            property: root.to_owned(),
+            component: String::new(),
+        });
+    }
+
+    if let Some(max) = max_depth
+        && segments.len() > max
+    {
+        return Err(LivewireError::NestingDepthExceeded {
+            path: path.to_owned(),
+            max,
+        });
+    }
+
+    if segments.len() == 1 {
+        component.set_field(root, value)?;
+        return Ok(root.to_owned());
+    }
+
+    // A nested update reads the field, changes the path inside it, and writes the field back: the
+    // component's fields are typed, so the change goes through the same setter a root update uses.
+    let mut current = Map::new();
+    component.dehydrate_fields(&mut current);
+    let mut document = current.remove(root).unwrap_or(Value::Null);
+
+    set_in_place(&mut document, &segments[1..], value)?;
+    component.set_field(root, document)?;
+
+    Ok(root.to_owned())
+}
+
+/// Sets `path` inside a JSON document the browser sent, treating `__rm__` as a removal.
+fn set_in_place(document: &mut Value, path: &[&str], value: Value) -> Result<(), LivewireError> {
+    let Some((first, rest)) = path.split_first() else {
+        *document = value;
+        return Ok(());
+    };
+
+    if rest.is_empty() {
+        return assign(document, first, value);
+    }
+
+    match document {
+        Value::Object(map) => {
+            let entry = map
+                .entry((*first).to_owned())
+                .or_insert_with(|| Value::Object(Map::new()));
+            set_in_place(entry, rest, value)
+        }
+        Value::Array(values) => {
+            let index = array_index(first).ok_or_else(|| {
+                LivewireError::MalformedPayload(format!("[{first}] is not an array index"))
+            })?;
+            let entry = values
+                .get_mut(index)
+                .ok_or_else(|| LivewireError::MalformedPayload(format!("the array has no index {index}")))?;
+            set_in_place(entry, rest, value)
+        }
+        _ => {
+            *document = Value::Object(Map::new());
+            set_in_place(document, path, value)
+        }
+    }
+}
+
+/// Assigns or removes one level of a JSON document.
+fn assign(document: &mut Value, key: &str, value: Value) -> Result<(), LivewireError> {
+    let removal = value.as_str() == Some("__rm__");
+
+    match document {
+        Value::Object(map) => {
+            if removal {
+                map.remove(key);
+            } else {
+                map.insert(key.to_owned(), value);
+            }
+            Ok(())
+        }
+        Value::Array(values) => {
+            let index = array_index(key).ok_or_else(|| {
+                LivewireError::MalformedPayload(format!("[{key}] is not an array index"))
+            })?;
+            if removal {
+                if index < values.len() {
+                    values.remove(index);
+                }
+            } else if index < values.len() {
+                values[index] = value;
+            } else {
+                values.push(value);
+            }
+            Ok(())
+        }
+        _ => {
+            *document = Value::Object(Map::new());
+            assign(document, key, value)
+        }
+    }
+}
+
+fn array_index(key: &str) -> Option<usize> {
+    key.parse::<usize>().ok()
+}
+
+/// Reads the download an action asked for, which the response sends instead of markup.
+#[must_use]
+pub fn download_of(request: &LivewireRequest, id: &str) -> Option<Download> {
+    request.read(id, |state| state.download.clone()).flatten()
+}
+
+/// Updates a component from its verified snapshot: properties first, then the calls, then a render
+/// unless an action or a redirect said to skip it.
+///
+/// The caller verifies the checksum, because the batch checks the client's failure allowance once
+/// however many components it updates.
+///
+/// # Errors
+///
+/// Fails on a release-token mismatch, a property the component does not publish or has locked, an
+/// unknown action, a denied action, or a failed render.
+pub async fn update(
+    registry: &Arc<ComponentRegistry>,
+    snapshot: &Snapshot,
+    updates: Map<String, Value>,
+    calls: Vec<Call>,
+    http: Option<Arc<Request>>,
+) -> Result<Updated, LivewireError> {
+    let request = state();
+    if let Some(http) = &http {
+        request.set_http_request(Arc::clone(http));
+    }
+
+    let name = snapshot.name()?.to_owned();
+    let id = snapshot.id()?.to_owned();
+
+    let fields = registry
+        .wire_fields(&name)
+        .ok_or_else(|| LivewireError::ComponentNotFound { name: name.clone() })?;
+
+    let mut component = registry
+        .instantiate(&name)
+        .ok_or_else(|| LivewireError::ComponentNotFound { name: name.clone() })?;
+
+    let expected = release_token(registry, &*component);
+    match snapshot.memo_value("release").and_then(Value::as_str) {
+        Some(release) if release == expected => {}
+        _ => return Err(LivewireError::ReleaseTokenMismatch),
+    }
+
+    let parent = snapshot
+        .memo_value("parent")
+        .and_then(|parent| parent.get(0))
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+
+    request.register(
+        &id,
+        ComponentState {
+            name: name.clone(),
+            parent,
+            ..ComponentState::default()
+        },
+    );
+
+    let mut context = ComponentContext::updating(id.clone(), name.clone(), http);
+
+    component.hydrate_fields(&snapshot.data)?;
+    {
+        let _guard = request.push_mounting(&id);
+        component.boot()?;
+        component.initialize(&mut context)?;
+        component.hydrate(&mut context)?;
+    }
+
+    let max_depth = registry.config().payload.max_nesting_depth;
+    let mut touched: Vec<String> = Vec::new();
+
+    for (path, value) in &updates {
+        let root = path.split('.').next().unwrap_or(path).to_owned();
+        component.updating(&root, value, &mut context)?;
+        apply_update(&mut *component, fields, max_depth, path, value.clone())?;
+        if !touched.contains(&root) {
+            touched.push(root);
+        }
+    }
+
+    for property in &touched {
+        component.updated(property, &mut context)?;
+    }
+
+    for call in calls {
+        if !component.authorize(&call.method, &context).await? {
+            return Err(LivewireError::Unauthorized {
+                method: call.method,
+            });
+        }
+
+        match component.call(call, &mut context).await {
+            Ok(value) => {
+                if let Some(value) = value {
+                    context.returning(value);
+                }
+            }
+            Err(error) => {
+                component.exception(&error, &mut context);
+                return Err(error);
+            }
+        }
+    }
+
+    if !context.returns.is_empty() {
+        context.add_effect("returns", Value::Array(context.returns.clone()));
+    }
+
+    let config = registry.config();
+    let redirecting = context.effects.contains_key("redirect") || context.effects.contains_key("redirectUsingNavigate");
+    let skipping = context
+        .effects
+        .get("skipRender")
+        .is_some_and(|value| value.as_bool().unwrap_or(false));
+
+    if skipping || (redirecting && !config.render_on_redirect) {
+        let effects = std::mem::take(&mut context.effects);
+        component.destroy();
+
+        return Ok(Updated {
+            snapshot: None,
+            effects,
+            skip: false,
+        });
+    }
+
+    let html = {
+        let _rendering = request.push_rendering(&id);
+        render_component(registry, &*component, &id, &name, &request)?
+    };
+
+    component.dehydrate(&mut context)?;
+    context.add_effect("html", Value::from(html));
+
+    let snapshot = snapshot_for(
+        registry,
+        &*component,
+        &id,
+        &name,
+        &request,
+        &context,
+        &Map::new(),
+    )?;
+
+    let effects = std::mem::take(&mut context.effects);
+    component.destroy();
+
+    Ok(Updated {
+        snapshot: Some(snapshot),
+        effects,
+        skip: false,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{LivewireComponent, component};
+
+    #[derive(Default, LivewireComponent)]
+    #[livewire(inline = "<div></div>")]
+    struct Nested {
+        list: Vec<i32>,
+        config: Map<String, Value>,
+        title: String,
+        #[livewire(locked)]
+        id: String,
+    }
+
+    #[component]
+    impl Nested {}
+
+    fn fields() -> &'static [WireField] {
+        Nested::wire_fields()
+    }
+
+    #[test]
+    fn a_root_update_reaches_its_field() {
+        let mut component = Nested::default();
+
+        apply_update(&mut component, fields(), None, "title", Value::from("hi")).expect("updates");
+
+        assert_eq!(component.title, "hi");
+    }
+
+    #[test]
+    fn a_dotted_update_reaches_inside_an_array() {
+        let mut component = Nested {
+            list: vec![1, 2],
+            ..Nested::default()
+        };
+
+        apply_update(&mut component, fields(), None, "list.0", Value::from(9)).expect("updates");
+
+        assert_eq!(component.list, [9, 2]);
+    }
+
+    #[test]
+    fn a_removal_deletes_the_entry() {
+        let mut component = Nested {
+            list: vec![1, 2, 3],
+            ..Nested::default()
+        };
+
+        apply_update(&mut component, fields(), None, "list.1", Value::from("__rm__")).expect("updates");
+
+        assert_eq!(component.list, [1, 3]);
+    }
+
+    #[test]
+    fn a_dotted_update_creates_missing_objects() {
+        let mut component = Nested::default();
+
+        apply_update(&mut component, fields(), None, "config.theme.color", Value::from("dark")).expect("updates");
+
+        assert_eq!(component.config["theme"]["color"], serde_json::json!("dark"));
+    }
+
+    #[test]
+    fn an_unknown_root_is_reported() {
+        let mut component = Nested::default();
+
+        let error = apply_update(&mut component, fields(), None, "nope.deeper", Value::from(1)).expect_err("unknown");
+
+        assert!(matches!(error, LivewireError::UnknownProperty { .. }));
+    }
+
+    #[test]
+    fn a_locked_root_is_rejected_even_through_a_path() {
+        let mut component = Nested::default();
+
+        let error = apply_update(&mut component, fields(), None, "id.inner", Value::from(1)).expect_err("locked");
+
+        assert!(matches!(error, LivewireError::LockedProperty { .. }));
+    }
+
+    #[test]
+    fn a_path_deeper_than_the_limit_is_rejected() {
+        let mut component = Nested::default();
+
+        let error = apply_update(&mut component, fields(), Some(2), "config.a.b.c", Value::from(1)).expect_err("too deep");
+
+        assert!(matches!(error, LivewireError::NestingDepthExceeded { max: 2, .. }));
+    }
+
+    #[test]
+    fn the_depth_limit_counts_the_root() {
+        let mut component = Nested::default();
+
+        apply_update(&mut component, fields(), Some(2), "config.a", Value::from(1)).expect("within the limit");
+    }
+
+    #[test]
+    fn a_mount_separates_props_from_forwarded_attributes() {
+        let attributes = Map::from_iter([("class".to_owned(), Value::from("p-4"))]);
+        let params = Params::Named(Map::from_iter([
+            ("title".to_owned(), Value::from("hello")),
+            ("name".to_owned(), Value::from("sergio")),
+            ("lazy".to_owned(), Value::from(true)),
+            ("@click".to_owned(), Value::from("open()")),
+        ]));
+
+        let (props, forwarded) = separate(params, fields(), attributes);
+
+        let Params::Named(props) = props else {
+            panic!("named props")
+        };
+        assert_eq!(props["title"], serde_json::json!("hello"));
+        assert_eq!(props["lazy"], serde_json::json!(true));
+        assert!(!props.contains_key("name"));
+        assert_eq!(forwarded["class"], serde_json::json!("p-4"));
+        assert_eq!(forwarded["name"], serde_json::json!("sergio"));
+        // A reserved param stays with the component instead of becoming an attribute, as upstream's
+        // `isReservedParam` does.
+        assert!(!forwarded.contains_key("@click"));
+    }
+
+    #[test]
+    fn a_positional_mount_keeps_its_parameters() {
+        let (props, forwarded) = separate(Params::List(vec![Value::from(1)]), fields(), Map::new());
+
+        assert!(matches!(props, Params::List(_)));
+        assert!(forwarded.is_empty());
+    }
+
+    #[test]
+    fn the_first_tag_name_is_read_from_the_markup() {
+        assert_eq!(first_tag_name("<div class=\"a\">").as_deref(), Some("div"));
+        assert_eq!(first_tag_name("  <my-widget>").as_deref(), Some("my-widget"));
+        assert_eq!(first_tag_name("no markup"), None);
+    }
+}

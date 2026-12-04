@@ -1,0 +1,371 @@
+//! The `.livewire` template engine: MiniJinja over the component's compiled source.
+//!
+//! A component's view is `resources/views/livewire/{name}.livewire`, or a namespace's directory. The
+//! engine compiles the component directives into Jinja first, injects the morph markers and derived
+//! wire keys, then renders with the framework's helpers and Livewire's own functions, so a component
+//! template behaves like an ordinary `.html` view that can also render child components.
+
+use std::sync::{Arc, PoisonError, RwLock, Weak};
+
+use laravel::view::minijinja::value::merge_maps;
+use laravel::view::minijinja::{AutoEscape, Environment, Error, ErrorKind, UndefinedBehavior, Value};
+use laravel::view::{DataLayers, Engine, Html, Template, TemplateError, ViewFinder};
+use serde_json::Map;
+
+use crate::assets::FrontendAssets;
+use crate::compile::{CompileOptions, TemplateIdentity, compile};
+use crate::component::Params;
+use crate::config::LivewireConfig;
+use crate::context::LivewireRequest;
+use crate::frontend::Endpoints;
+use crate::registry::ComponentRegistry;
+
+/// Renders `.livewire` component views.
+pub struct LivewireEngine {
+    registry: Arc<ComponentRegistry>,
+    environments: RwLock<Vec<Cached>>,
+}
+
+struct Cached {
+    finder: Weak<ViewFinder>,
+    environment: Arc<Environment<'static>>,
+}
+
+impl LivewireEngine {
+    /// Creates the engine for the application's registered components.
+    #[must_use]
+    pub fn new(registry: Arc<ComponentRegistry>) -> Self {
+        Self {
+            registry,
+            environments: RwLock::default(),
+        }
+    }
+
+    /// The registry the engine renders components from.
+    #[must_use]
+    pub fn registry(&self) -> &Arc<ComponentRegistry> {
+        &self.registry
+    }
+
+    /// The environment for a finder, built once per finder unless the application debugs its views.
+    fn environment(&self, finder: &Arc<ViewFinder>, debug: bool) -> Arc<Environment<'static>> {
+        if !debug {
+            let cached = self
+                .environments
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .iter()
+                .find(|cached| std::ptr::eq(cached.finder.as_ptr(), Arc::as_ptr(finder)))
+                .map(|cached| Arc::clone(&cached.environment));
+
+            if let Some(environment) = cached {
+                return environment;
+            }
+        }
+
+        // Build outside the lock: a template configurator may render a view of its own.
+        let environment = Arc::new(build_environment(
+            Arc::clone(&self.registry),
+            Some(Arc::downgrade(finder)),
+            debug,
+        ));
+
+        if !debug {
+            let mut environments = self.environments.write().unwrap_or_else(PoisonError::into_inner);
+            environments.retain(|cached| cached.finder.strong_count() > 0);
+            environments.push(Cached {
+                finder: Arc::downgrade(finder),
+                environment: Arc::clone(&environment),
+            });
+        }
+
+        environment
+    }
+}
+
+impl Engine for LivewireEngine {
+    fn render(&self, template: &Template<'_>) -> Result<Html, laravel::Error> {
+        let source = template.source()?;
+        let identity = TemplateIdentity {
+            name: template.name().to_owned(),
+            source: template.extension().to_owned(),
+        };
+
+        let compiled = compile(&source, &identity, compile_options(LivewireConfig::of(template.config())));
+        let prepared = preprocess_blocks(&compiled);
+
+        let environment = self.environment(template.finder(), template.debug());
+        let layers = template.data_layers();
+
+        let context = merge_maps([
+            crate::jinja_helpers::session_context(template.session()),
+            crate::jinja_helpers::old_input_context(template.old_input()),
+            json_map(layers.shared),
+            json_map(layers.request),
+            json_map(layers.view),
+            markup(layers),
+        ]);
+
+        let compiled_template = environment
+            .template_from_str(&prepared)
+            .map_err(|error| template_error(error, template))?;
+
+        let html = compiled_template
+            .render(&context)
+            .map_err(|error| template_error(error, template))?;
+
+        Ok(Html::raw(html))
+    }
+}
+
+/// Renders a component view written in the component module, which has no finder.
+///
+/// # Errors
+///
+/// Fails when the source does not compile, or fails to render.
+pub fn render_inline(
+    registry: &Arc<ComponentRegistry>,
+    source: &'static str,
+    data: Map<String, serde_json::Value>,
+) -> Result<String, crate::error::LivewireError> {
+    let identity = TemplateIdentity {
+        name: "inline".to_owned(),
+        source: "inline".to_owned(),
+    };
+
+    let compiled = compile(source, &identity, compile_options(registry.config()));
+    let prepared = preprocess_blocks(&compiled);
+    let environment = build_environment(Arc::clone(registry), None, false);
+
+    let template = environment.template_from_str(&prepared).map_err(|error| {
+        crate::error::LivewireError::ViewNotFound {
+            view: format!("inline: {error}"),
+        }
+    })?;
+
+    let context = merge_maps([
+        crate::jinja_helpers::session_context(crate::session::current().as_ref()),
+        crate::jinja_helpers::old_input_context(None),
+        json_map(&data),
+    ]);
+
+    template
+        .render(&context)
+        .map_err(|error| crate::error::LivewireError::ViewNotFound {
+            view: format!("inline: {error}"),
+        })
+}
+
+/// The engine's compile options, from the application's configuration.
+fn compile_options(config: &LivewireConfig) -> CompileOptions {
+    CompileOptions {
+        inject_morph_markers: config.inject_morph_markers,
+        smart_wire_keys: config.smart_wire_keys,
+    }
+}
+
+/// Builds the environment a `.livewire` template renders in.
+fn build_environment(
+    registry: Arc<ComponentRegistry>,
+    finder: Option<Weak<ViewFinder>>,
+    debug: bool,
+) -> Environment<'static> {
+    let mut environment = Environment::new();
+    environment.set_debug(debug);
+    environment.set_auto_escape_callback(|_| AutoEscape::Html);
+    environment.set_formatter(crate::jinja_helpers::format);
+    environment.set_undefined_behavior(UndefinedBehavior::SemiStrict);
+
+    if let Some(finder) = finder {
+        environment.set_loader(move |name| load(&finder, name));
+    }
+
+    crate::jinja_helpers::register(&mut environment);
+
+    for configure in registry.template_configurators() {
+        configure(&mut environment);
+    }
+
+    let components = Arc::clone(&registry);
+    environment.add_function("livewire", move |name: &str, params: Value, key: Option<Value>| {
+        let params = match params.kind() {
+            laravel::view::minijinja::value::ValueKind::Undefined | laravel::view::minijinja::value::ValueKind::None => {
+                Params::List(Vec::new())
+            }
+            _ => {
+                let json = serde_json::to_value(&params)
+                    .map_err(|error| Error::new(ErrorKind::InvalidOperation, error.to_string()))?;
+                Params::from_json(json)
+                    .map_err(|error| Error::new(ErrorKind::InvalidOperation, error.to_string()))?
+            }
+        };
+
+        let key = key.and_then(|key| key.as_str().map(str::to_owned));
+
+        crate::render::mount_child(&components, name, params, key, Map::new())
+            .map(Value::from_safe_string)
+            .map_err(|error| Error::new(ErrorKind::InvalidOperation, error.to_string()))
+    });
+
+    environment.add_function("livewire_begin_asset", |token: &str| -> bool {
+        LivewireRequest::current().is_none_or(|request| request.first_asset_render(token))
+    });
+
+    let styles = registry.config().clone();
+    environment.add_function("livewire_styles", move || {
+        Value::from_safe_string(
+            FrontendAssets::new(&styles, endpoints(&styles))
+                .styles()
+                .into_string(),
+        )
+    });
+
+    let scripts = registry.config().clone();
+    environment.add_function("livewire_scripts", move || {
+        let csrf = crate::session::csrf_token().unwrap_or_default();
+        let nonce = laravel::view::csp_nonce();
+
+        Value::from_safe_string(
+            FrontendAssets::new(&scripts, endpoints(&scripts))
+                .scripts(&csrf, nonce.as_deref(), &[])
+                .into_string(),
+        )
+    });
+
+    let config = registry.config().clone();
+    environment.add_function("livewire_script_config", move || {
+        let csrf = crate::session::csrf_token().unwrap_or_default();
+        let nonce = laravel::view::csp_nonce();
+
+        Value::from_safe_string(
+            FrontendAssets::new(&config, endpoints(&config)).script_config(&csrf, nonce.as_deref()),
+        )
+    });
+
+    environment
+}
+
+/// The endpoint paths of the application being rendered.
+fn endpoints(config: &LivewireConfig) -> Endpoints {
+    let _ = config;
+
+    match app_key() {
+        Some(key) => Endpoints::new(&key),
+        None => Endpoints::new("livewire"),
+    }
+}
+
+/// The application's encryption key, as the endpoint prefix hashes it.
+fn app_key() -> Option<String> {
+    use laravel_core::context::Internals as _;
+
+    let context = laravel_core::context::Context::current()?;
+    let key = context.encrypter().ok()?;
+
+    Some(String::from_utf8_lossy(key.key()).into_owned())
+}
+
+/// Loads a view a component template extends or includes, from the application's views.
+fn load(finder: &Weak<ViewFinder>, name: &str) -> Result<Option<String>, Error> {
+    let finder = finder
+        .upgrade()
+        .ok_or_else(|| Error::new(ErrorKind::InvalidOperation, "the application's views are gone"))?;
+
+    let file = finder
+        .find_with(name, &["livewire", "html"])
+        .map_err(|error| Error::new(ErrorKind::TemplateNotFound, error.to_string()))?;
+
+    file.contents()
+        .map(|source| Some(source.into_owned()))
+        .map_err(|error| {
+            Error::new(
+                ErrorKind::InvalidOperation,
+                format!("the view `{name}` can't be read from {}", file.path.display()),
+            )
+            .with_source(error)
+        })
+}
+
+/// Rewrites the asset and script blocks into conditionals that render once per request, which
+/// MiniJinja can express without a compiler extension.
+fn preprocess_blocks(source: &str) -> String {
+    let mut out = String::with_capacity(source.len());
+    let mut rest = source;
+    let mut assets = 0usize;
+    let mut scripts = 0usize;
+
+    while let Some(start) = rest.find("{%") {
+        out.push_str(&rest[..start]);
+        let tail = &rest[start..];
+
+        if let Some(length) = directive(tail, "livewire_assets") {
+            out.push_str(&format!("{{% if livewire_begin_asset(\"assets:{assets}\") %}}"));
+            assets += 1;
+            rest = &tail[length..];
+        } else if let Some(length) = directive(tail, "endlivewire_assets") {
+            out.push_str("{% endif %}");
+            rest = &tail[length..];
+        } else if let Some(length) = directive(tail, "livewire_script") {
+            out.push_str(&format!("{{% if livewire_begin_asset(\"script:{scripts}\") %}}"));
+            scripts += 1;
+            rest = &tail[length..];
+        } else if let Some(length) = directive(tail, "endlivewire_script") {
+            out.push_str("{% endif %}");
+            rest = &tail[length..];
+        } else {
+            out.push_str("{%");
+            rest = &tail[2..];
+        }
+    }
+
+    out.push_str(rest);
+    out
+}
+
+/// The length of `{% name %}` when `tail` starts with it.
+fn directive(tail: &str, name: &str) -> Option<usize> {
+    let rest = tail.strip_prefix("{%")?;
+    let rest = rest.trim_start().strip_prefix(name)?;
+    let rest = rest.trim_start().strip_prefix("%}")?;
+
+    Some(tail.len() - rest.len())
+}
+
+/// The markup a view was given, which renders unescaped.
+fn markup(layers: DataLayers<'_>) -> Value {
+    layers
+        .markup
+        .iter()
+        .map(|(name, markup)| (name.as_str(), Value::from_safe_string(markup.as_str().to_owned())))
+        .collect()
+}
+
+/// A JSON map as a template value.
+fn json_map(map: &Map<String, serde_json::Value>) -> Value {
+    map.iter()
+        .map(|(name, value)| (name.clone(), laravel_http::view::json_value(value)))
+        .collect()
+}
+
+/// A template error at its file and line, as the framework reports it.
+fn template_error(error: Error, template: &Template<'_>) -> laravel::Error {
+    let mut located = TemplateError::new(error.kind().to_string(), template.path());
+
+    if let Some(line) = error.line() {
+        located = located.line(line);
+    }
+    if let Some(contents) = template.source().ok() {
+        located = located.contents(contents);
+    }
+
+    located.into()
+}
+
+impl std::fmt::Debug for LivewireEngine {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("LivewireEngine")
+            .field("components", &self.registry.names().len())
+            .finish_non_exhaustive()
+    }
+}

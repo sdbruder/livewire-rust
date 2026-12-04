@@ -954,7 +954,7 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
                         }
                     }
                 }
-                self.hydrate_fields(&known)?;
+                <Self as ::livewire::component::LivewireState>::hydrate_fields(self, &known)?;
             }
 
             #mount_call
@@ -1167,7 +1167,7 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
                     "$set" => {
                         let property: ::std::string::String = call.params.arg("property", 0)?;
                         let value: ::livewire::__private::serde_json::Value = call.params.arg("value", 1)?;
-                        self.set_field(&property, value)?;
+                        <Self as ::livewire::component::LivewireState>::set_field(self, &property, value)?;
                         ::core::result::Result::Ok(::core::option::Option::None)
                     }
                     other => ::core::result::Result::Err(::livewire::error::LivewireError::MethodNotFound {
