@@ -1186,11 +1186,15 @@ pub async fn update(
             .is_some_and(|value| value.as_bool().unwrap_or(false));
 
     if skipping || (redirecting && !config.render_on_redirect) {
+        // The state changed even when the markup does not, so the browser still receives a signed
+        // snapshot to keep. Only the render is skipped; a missing snapshot would leave the client
+        // parsing `undefined`.
+        let snapshot = snapshot_for(registry, &*component, &id, &name, &request, &context, &Map::new())?;
         let effects = std::mem::take(&mut context.effects);
         component.destroy();
 
         return Ok(Updated {
-            snapshot: None,
+            snapshot: Some(snapshot),
             effects,
             skip: false,
             frames: context.streamed,

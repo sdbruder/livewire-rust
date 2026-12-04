@@ -305,6 +305,17 @@ impl ComponentContext {
         self.effects.insert(name.to_owned(), value);
     }
 
+    /// Queues a JavaScript expression the browser evaluates once the answer morphed.
+    ///
+    /// The client reads `effects.xjs` as a list of `{expression, params}` entries, so a second
+    /// call appends instead of replacing what the first one asked for.
+    pub fn xjs(&mut self, expression: impl Into<String>) {
+        self.push_effect(
+            "xjs",
+            serde_json::json!({"expression": expression.into(), "params": {}}),
+        );
+    }
+
     /// Adds `value` to the list under `name`, keeping a list that is already there.
     pub fn push_effect(&mut self, name: &str, value: Value) {
         match self.effects.get_mut(name) {
