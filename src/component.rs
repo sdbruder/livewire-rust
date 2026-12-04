@@ -905,7 +905,7 @@ mod derive_tests {
             }
         }
 
-        let totals = Totals { count: 4, ..Totals::default() };
+        let totals = Totals { count: 4 };
 
         assert_eq!(Component::computed_values(&totals, "id")["doubled"], serde_json::json!(8));
 
