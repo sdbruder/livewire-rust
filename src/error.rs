@@ -6,6 +6,7 @@
 //! snapshots, and a `500` is a bug in the component or the application.
 
 use laravel::http::{Response, StatusCode};
+use serde_json::{Map, Value};
 
 /// Something a Livewire request can go wrong with.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -25,6 +26,13 @@ pub enum LivewireError {
     /// A component's snapshot is not the structure the protocol defines.
     #[error("Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].")]
     InvalidSnapshot,
+    /// A validation rule rejected the component's state. The browser reads the messages from the
+    /// snapshot, so this error is not an HTTP failure of its own: the response still renders.
+    #[error("The given data was invalid.")]
+    ValidationFailed {
+        /// The messages, keyed by field.
+        errors: Map<String, Value>,
+    },
     /// An action's policy failed, which is a server fault rather than a refusal: a policy that
     /// refuses returns `Ok(false)`.
     #[error("The policy guarding [{method}] failed: {message}")]
@@ -214,7 +222,7 @@ impl LivewireError {
             Self::Unauthorized { .. } => StatusCode::FORBIDDEN,
             Self::InvalidUploadSignature => StatusCode::UNAUTHORIZED,
             Self::InvalidSignedReference => StatusCode::FORBIDDEN,
-            Self::UploadValidation(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::UploadValidation(_) | Self::ValidationFailed { .. } => StatusCode::UNPROCESSABLE_ENTITY,
 
             Self::PolicyFailed { .. }
             | Self::ComponentNotFound { .. }

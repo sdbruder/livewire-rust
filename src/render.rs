@@ -1061,8 +1061,17 @@ pub async fn update(
     let mut returns_meta = Map::new();
     let mut all_calls_are_json = call_count > 0;
 
+    let mut vetoed = false;
+
     for (index, call) in calls.into_iter().enumerate() {
         let call = resolve_event_call(&*component, call)?;
+
+        // A rejected field stops the rest of the batch for this component, but the response still
+        // carries every call's slot and renders the component, so the browser can show the error.
+        if vetoed {
+            returns.push(Value::Null);
+            continue;
+        }
         let method = call.method.clone();
         let json = component.action_result_kind(&method) == ActionResultKind::Json;
         all_calls_are_json &= json;
@@ -1093,6 +1102,11 @@ pub async fn update(
 
         match outcome {
             Ok(value) => returns.push(value.unwrap_or(Value::Null)),
+            Err(LivewireError::ValidationFailed { .. }) => {
+                // The messages are already in the snapshot's memo; nothing else to answer.
+                returns.push(Value::Null);
+                vetoed = true;
+            }
             Err(error) => {
                 if !json {
                     component.exception(&error, &mut context);

@@ -72,6 +72,8 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | An update keeps the children its snapshot recorded, so a parent's render stubs them instead of remounting | done | `tests/livewire.rs` |
 | A slot renders as safe markup, out of the snapshot's `data`, and survives the child's later renders | done | `tests/livewire.rs`, `cargo test --lib render` |
 | A slot is a fragment of its child, and a parent that stubs the child sends `effects.slotFragments` | done | `tests/livewire.rs`, `cargo test --lib render` |
+| `#[livewire(validate(..))]` rules run against the component, and a failure renders with `memo.errors` | done | `tests/validation.rs`, `tests/livewire.rs` |
+| An `async fn` action is awaited, so its body runs rather than being dropped | done | `tests/async_actions.rs` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet
@@ -85,10 +87,11 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
    but an update does not replay it: nothing carries `memo.path`/`method`/`origin` or a registered
    persistent-middleware table, so a route guard runs on the page request only. The client's
    `wire:navigate` works as a plain GET; the server-side navigate bookkeeping is absent.
-3. **Validation rules.** `ComponentContext::add_error` writes to `memo.errors`, which the browser's
-   `$errors` bag reads, but no step runs the rules the derive records in `WireField.rules`: the
-   framework's validator works on HTTP requests, and rendering a failure also needs the `@error`
-   and old-input path. `#[livewire(validate(..))]` is recorded, not enforced.
+3. **Validation, the rest of it.** Four rules are generated — `required`, `string`,
+   `min_length(n)`, `max_length(n)` — because this port maps the declared strings to the
+   framework's rule constructors itself; any other rule is a compile error. A failure lives in
+   `memo.errors` and renders, but there is no `@error` directive, no old input, and a JSON action's
+   errors do not go to `returnsMeta`.
 4. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`) and a
    denied action is tested (a `403`, or a `returnsMeta` status for a JSON one); there is no separate
    gate or policy object to register once.

@@ -91,6 +91,8 @@ pub use livewire_rust_macros::{LivewireComponent, component};
 pub mod __private {
     pub use async_trait::async_trait;
     pub use serde_json;
+    // The generated `validation_rules` builds these, in the consuming crate's name space.
+    pub use laravel::validation::{Rule, Rules};
 }
 pub use self::component::Result;
 pub use self::error::LivewireError;

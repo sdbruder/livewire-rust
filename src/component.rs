@@ -194,6 +194,52 @@ impl ComponentContext {
         }
     }
 
+    /// Runs the component's declared rules against its current state.
+    ///
+    /// Every failing field's first message is recorded in the snapshot's `memo.errors`, which the
+    /// browser's `$errors` reads, and the whole set comes back in [`LivewireError::ValidationFailed`]
+    /// so the caller can answer without an HTTP failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LivewireError::ValidationFailed`] when a rule rejects a field, and the framework's
+    /// own error when a rule could not run at all, such as a check that needs the database.
+    pub async fn validate(&mut self, component: &dyn Component) -> Result<()> {
+        let mut data = Map::new();
+        component.dehydrate_fields(&mut data);
+
+        let rules = component.validation_rules();
+
+        eprintln!("VALIDATE data={data:?}");
+        match rules.validate(&data).await {
+            Ok(()) => {
+                eprintln!("VALIDATE ok");
+                Ok(())
+            }
+            Err(laravel::validation::ValidationError::Invalid(invalid)) => {
+                let errors = serde_json::to_value(&invalid)
+                    .ok()
+                    .and_then(|value| value.as_object().cloned())
+                    .unwrap_or_default();
+
+                for (field, messages) in &errors {
+                    let message = messages
+                        .as_array()
+                        .and_then(|messages| messages.first())
+                        .and_then(Value::as_str)
+                        .unwrap_or_default();
+
+                    self.add_error(field.clone(), message);
+                }
+
+                Err(LivewireError::ValidationFailed { errors })
+            }
+            Err(laravel::validation::ValidationError::Failed(error)) => Err(LivewireError::MalformedPayload(format!(
+                "a validation rule could not run: {error}"
+            ))),
+        }
+    }
+
     /// Records a validation error for `field`, which the browser reads from the snapshot's
     /// `memo.errors` and shows through `$errors`.
     pub fn add_error(&mut self, field: impl Into<String>, message: impl Into<String>) {
@@ -358,6 +404,14 @@ pub trait LivewireState: Send + Sync + 'static {
 
     /// The view the component renders by default.
     fn default_view(&self) -> ComponentView;
+
+    /// The rules the component's fields declare, ready to run against its own state.
+    ///
+    /// The derive generates this from `#[livewire(validate(..))]`; a component without those
+    /// returns an empty set.
+    fn validation_rules(&self) -> laravel::validation::Rules {
+        laravel::validation::Rules::new()
+    }
 }
 
 /// The options a class-level `#[component(..)]` attribute declares.

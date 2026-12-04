@@ -307,6 +307,46 @@ fn string(token: &proc_macro2::TokenTree) -> syn::Result<String> {
 }
 
 /// Parses validation rules such as `required, max_length(255)` into the framework's rule syntax.
+/// One declared rule as the constructor call the generated `validation_rules` builds.
+fn rule_constructor(rule: &str) -> syn::Result<TokenStream2> {
+    let (name, argument) = match rule.split_once('(') {
+        Some((name, rest)) => (name, Some(rest.trim_end_matches(')'))),
+        None => (rule, None),
+    };
+
+    let path = match (name, argument) {
+        ("required", None) => quote!(::livewire::__private::Rule::required()),
+        ("string", None) => quote!(::livewire::__private::Rule::string()),
+        ("min_length", Some(length)) => {
+            let length: usize = length.parse().map_err(|_| {
+                syn::Error::new(
+                    proc_macro2::Span::call_site(),
+                    "`min_length` takes a number: write `validate(min_length(3))`",
+                )
+            })?;
+            quote!(::livewire::__private::Rule::min_length(#length))
+        }
+        ("max_length", Some(length)) => {
+            let length: usize = length.parse().map_err(|_| {
+                syn::Error::new(
+                    proc_macro2::Span::call_site(),
+                    "`max_length` takes a number: write `validate(max_length(255))`",
+                )
+            })?;
+            quote!(::livewire::__private::Rule::max_length(#length))
+        }
+        _ => {
+            return Err(syn::Error::new(
+                proc_macro2::Span::call_site(),
+                "unsupported validation rule: this port generates `required`, `string`, \
+                 `min_length(n)`, and `max_length(n)`",
+            ));
+        }
+    };
+
+    Ok(path)
+}
+
 fn parse_rules(content: ParseStream<'_>) -> syn::Result<Vec<String>> {
     let mut rules = Vec::new();
 
@@ -681,6 +721,23 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
             }
         });
 
+    let validation_rules = fields
+        .iter()
+        .filter(|(_, _, options)| !options.rules.is_empty())
+        .map(|(ident, _, options)| {
+            let name = ident.to_string();
+            let constructors = options
+                .rules
+                .iter()
+                .map(|rule| rule_constructor(rule))
+                .collect::<syn::Result<Vec<_>>>()?;
+
+            Ok(quote! {
+                rules = rules.field(#name, [#(#constructors),*]);
+            })
+        })
+        .collect::<syn::Result<Vec<_>>>()?;
+
     let default_view = match (view.as_deref(), inline.as_deref()) {
         (Some(view), _) => quote!(::livewire::component::ComponentView::Named(::std::string::String::from(#view))),
         (_, Some(inline)) => quote! {
@@ -757,6 +814,12 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
 
             fn default_view(&self) -> ::livewire::component::ComponentView {
                 #default_view
+            }
+
+            fn validation_rules(&self) -> ::livewire::__private::Rules {
+                let mut rules = ::livewire::__private::Rules::new();
+                #(#validation_rules)*
+                rules
             }
         }
     })
@@ -1414,7 +1477,13 @@ fn action_arm(method: &Method) -> TokenStream2 {
     let name = method.name.to_string();
     let identifier = &method.name;
     let arguments = argument_reads(method, quote!(call.params)).collect::<Vec<_>>();
-    let invocation = quote!(self.#identifier(#(#arguments),*));
+    // An `async fn` action is awaited here: a dropped future would answer the browser while the
+    // action's body never ran.
+    let invocation = if method.item.sig.asyncness.is_some() {
+        quote!(self.#identifier(#(#arguments),*).await)
+    } else {
+        quote!(self.#identifier(#(#arguments),*))
+    };
 
     let mut flags = Vec::new();
     if method.renderless {
