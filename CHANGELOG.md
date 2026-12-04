@@ -5,34 +5,32 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] 2026-12-05
+
+A patch release: the defects the feature lab exposed, and the helper they needed.
+
 ### Added
 
-- The example's home page is the feature lab; the three framework pages it replaced are gone.
-
-- The feature lab: `laravel-rust`'s `/livewire/lab`, fifteen sections over every capability, deployed
-  at <https://livewire-rust-example.bruder.com.br/livewire/lab> with its own browser suite.
+- `ComponentContext::xjs(expression)` queues a JavaScript evaluation as an `{expression, params}`
+  entry, the shape the client's `supportJsEvaluation` iterates.
 
 ### Fixed
 
-- A child's later updates keep the parent's slot: the update context carries `memo.slots` into the
-  snapshot it signs, so `{{ slot }}` no longer renders as `undefined` on the second action.
-
 - A renderless, JSON, or redirecting answer carries the signed snapshot; it used to omit it, and the
   client failed parsing `undefined`.
-- `ComponentContext::xjs` emits the `{expression, params}` list the client iterates; a bare string
-  crashed `supportJsEvaluation`.
+- `xjs` is a list, not a bare string: the effect no longer crashes the client's evaluation pass.
+- A child's later updates keep the parent's slot. The update context carries `memo.slots` into the
+  signed snapshot, so `{{ slot }}` no longer renders as `undefined` on the second action — the bug
+  that covered the page with the client's error dialog.
 - The derive allows the lints its generated bodies trigger, so a component whose fields are all
   skipped no longer warns `unreachable expression` in every consumer crate.
 
 ### Changed
 
-- Every page links the stylesheet with a content hash (`style.css?v=…`), so a change to the CSS
-  reaches a returning browser immediately instead of waiting out GitHub Pages' ten-minute cache.
-- The site's primary colour is violet (`#7c3aed`, `#6d28d9` in light mode) instead of Livewire's pink, and
-  the primary button carries white text.
-- The overview page now carries the release's four tables as first-class sections: the features, the
-  known shortcomings with their consequences, the ordered path to parity, and the differences that
-  are inherent to the platform. The reference matrix links each of them.
+- The site's front page carries the release's four lists as first-class sections, the palette is
+  violet, and the stylesheet is content-hashed so a change reaches a returning browser at once.
+- The example's home page is the feature lab: fifteen sections over every capability, deployed at
+  <https://livewire-rust-example.bruder.com.br/>.
 
 ## [0.1.0] 2026-12-04
 
