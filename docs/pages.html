@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pages and guards — livewire·rust</title>
+<meta name="description" content="Page components in livewire-rust: mounting a component from an ordinary route, route parameters as mount props, the recorded route context, persistent guards, and client-owned navigation.">
+<link rel="canonical" href="https://localdev.it/livewire-rust/pages.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Pages and guards — livewire·rust">
+<meta property="og:description" content="Page components in livewire-rust: mounting a component from an ordinary route, route parameters as mount props, the recorded route context, persistent guards, and client-owned navigation.">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%23fb70a9' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#fb70a9"/></svg>livewire<span class="brand-dim">·rust</span></a>
+  <nav class="site">
+    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
+  </nav>
+</div></header>
+<div class="wrap docs-layout">
+  <aside class="toc">
+    <p class="toc-title">Guide</p>
+    <a href="docs.html">Getting started</a>
+    <a href="components.html">Components</a>
+    <a href="actions.html">Actions &amp; validation</a>
+    <a href="composition.html">Composition</a>
+    <a href="uploads.html">File uploads</a>
+    <a href="streaming.html">Streaming</a>
+    <a href="pages.html" aria-current="page">Pages &amp; guards</a>
+    <a href="persistence.html">Models &amp; persistence</a>
+    <a href="internals.html">Protocol internals</a>
+    <a href="reference.html">Reference</a>
+  </aside>
+  <article class="prose">
+    <h1>Page components and guards</h1>
+    <p class="lede">A page component renders the whole document. An ordinary route mounts it, and the browser then drives it through the same update endpoint as any embedded component.</p>
+
+    <h2>One component, one document</h2>
+    <p>An embedded component lives inside a page template. A page component is the page: its <code>.livewire</code> view extends the application layout, and the route answers with the component's rendered markup.</p>
+    <pre><code>{# resources/views/livewire/page-demo.livewire #}
+{% extends "layouts.app" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+  &lt;h1&gt;{{ title }}&lt;/h1&gt;
+  &lt;button type="button" wire:click="click"&gt;Click&lt;/button&gt;
+{% endblock %}</code></pre>
+    <p>The component is written like any other. It is registered under a name, derives <code>LivewireComponent</code>, and publishes its actions with <code>#[component]</code>:</p>
+    <pre><code>use livewire::LivewireComponent;
+use livewire::component;
+
+#[derive(Default, LivewireComponent)]
+#[livewire(view = "livewire.page-demo")]
+pub struct PageDemo {
+    pub title: String,
+    pub clicks: i64,
+}
+
+#[component]
+impl PageDemo {
+    pub fn mount(&mut self, title: Option&lt;String&gt;) {
+        self.title = title.unwrap_or_else(|| "A page component".to_owned());
+    }
+
+    pub fn click(&mut self) {
+        self.clicks += 1;
+    }
+}</code></pre>
+    <p>Nothing about the update endpoint changes. The document carries <code>wire:id</code>, <code>wire:name</code>, <code>wire:snapshot</code>, and <code>wire:effects</code> like any component. The attributes land on the document's first root element, which is the layout's <code>&lt;html&gt;</code>.</p>
+
+    <h2>Mounting the page</h2>
+    <p>There is no router extension in this port. The route handler calls <code>livewire::page::render_page</code> and answers with the markup it returns:</p>
+    <pre><code>use std::sync::Arc;
+
+use laravel::container::Inject;
+use laravel::http::Response;
+use laravel::view::Html;
+use livewire::ComponentRegistry;
+use livewire::component::Params;
+use serde_json::{Map, json};
+
+pub async fn page_demo(registry: Inject&lt;Arc&lt;ComponentRegistry&gt;&gt;) -&gt; Response {
+    let params = Params::Named(Map::from_iter([
+        ("title".to_owned(), json!("A page component")),
+    ]));
+
+    let html = livewire::page::render_page(&registry, "page-demo", params)
+        .expect("the page component renders");
+
+    Response::new(Html::raw(html))
+}</code></pre>
+    <p>The handler is async so it can fetch data first. The mount itself is synchronous: <code>render_page</code> runs the mount lifecycle and MiniJinja rendering, and returns the finished document. A failure comes back as an error the handler decides how to answer: an unregistered name, a failed mount, or a view with no single root element.</p>
+    <p>Wrap the string in <code>Html::raw</code>, as above. A plain string answers with <code>text/plain</code>, so the browser shows the markup as text; <code>Html</code> sends it as <code>text/html</code>.</p>
+
+    <h2>Route parameters as mount props</h2>
+    <p>Params reach the component through <code>Params::Named</code>. The derive matches each key to a wire-public field, through <code>camel_case</code>, and hydrates the field before <code>mount</code> runs. The declared <code>mount</code> arguments are read from the same params, by name or by position, and a parameter declared <code>Option&lt;T&gt;</code> may be absent.</p>
+    <pre><code>use laravel::container::Inject;
+use laravel::http::Response;
+use laravel::routing::Params as RouteParams;
+use serde_json::{Map, json};
+
+async fn edit(
+    registry: Inject&lt;Arc&lt;ComponentRegistry&gt;&gt;,
+    RouteParams(id): RouteParams&lt;i64&gt;,
+) -&gt; Response {
+    let params = Params::Named(Map::from_iter([(
+        "post-id".to_owned(),
+        json!(id),
+    )]));
+
+    let html = livewire::page::render_page(&amp;registry, "post-editor", params)
+        .expect("the page component renders");
+
+    Response::new(Html::raw(html))
+}</code></pre>
+    <p>Route parameters, layout choices, and data loading belong to the application's routing layer. The component receives the results as props, and does not read the router itself.</p>
+
+    <h2>The route context a page records</h2>
+    <p>A snapshot belongs to the page that rendered it. At mount, the context records the request's path, method, and origin in the snapshot's memo:</p>
+    <pre><code>"memo": {
+  "id": "Q2xvdWQ4d2F0Y2g5",
+  "name": "page-demo",
+  "children": {},
+  "release": "a-a-a",
+  "path": "/livewire/page-demo",
+  "method": "GET",
+  "origin": "http://127.0.0.1:8000"
+}</code></pre>
+    <p>The <code>RememberPage</code> middleware, which the provider appends, records every request that renders a page, whatever its method. A form submission that re-renders the same page therefore keeps its route context, and a component mounted by that render records the POST it came from.</p>
+    <p>The Livewire endpoints are excluded: the browser sends <code>X-Livewire</code> only to the update and upload endpoints, and those render no page. A request without that header is recorded, provided the request-local Livewire store exists.</p>
+    <div class="callout">
+      <p><strong>An update with no page context runs no guard.</strong> The context is read from all three memo keys; if any is missing from the snapshot, the update proceeds without one.</p>
+    </div>
+
+    <h2>A foreign origin is refused</h2>
+    <p>An update whose <code>Origin</code> header names another site is refused with <code>404</code>, even when its checksum is valid. The comparison uses the request's <code>Origin</code> header when there is one, and the host the request was addressed to otherwise, so an older browser that sends no header is not locked out.</p>
+    <p>This is the only route-context comparison the update makes. <code>path</code> and <code>method</code> are recorded for the guards below; they are not compared against the update request, which has its own path.</p>
+
+    <h2>Guards that outlive the page</h2>
+    <p>A route's middleware runs when the page is requested, and never again. The browser then drives the component through the update endpoint, which is not that route. A <code>PersistentMiddleware</code> runs on every update, with the update's request and the page the component was mounted from:</p>
+    <pre><code>use laravel::http::{Request, Response, StatusCode};
+use livewire::context::PageContext;
+use livewire::persistent::PersistentMiddleware;
+
+pub struct SignedIn;
+
+#[livewire::__private::async_trait]
+impl PersistentMiddleware for SignedIn {
+    async fn handle(&amp;self, request: &amp;Request, page: &amp;PageContext) -&gt; Option&lt;Response&gt; {
+        let signed_in = livewire::persistent::session("user_id").is_some();
+
+        if page.path.starts_with("/dashboard")
+            &amp;&amp; (!signed_in || request.header("x-tenant").is_none())
+        {
+            return Some(Response::new("").with_status(StatusCode::UNAUTHORIZED));
+        }
+
+        None
+    }
+}</code></pre>
+    <p><code>livewire::persistent::session</code> reads the current request's session synchronously, which suits a guard that runs inside an async handler. <code>None</code> lets the update run; <code>Some(response)</code> is the answer the browser receives.</p>
+    <p>Register guards in the provider, beside the components:</p>
+    <pre><code>components
+    .register::&lt;crate::livewire::counter::Counter&gt;("counter")
+    .expect("the counter component is registered once");
+
+components.persistent(SignedIn);</code></pre>
+    <p>Guards run in registration order, before the component hydrates or renders. The first guard that answers ends the update with its response, so put the cheapest check first. A refusal is the whole answer: no other component in the batch runs, and no snapshot comes back.</p>
+    <p>The guard sees the page context recorded at mount, so it can switch on the route the component belongs to and leave other pages alone. The demo application does exactly that: <code>PausedUpdates</code> answers <code>503</code> for <code>/livewire/streamer</code> when the request carries <code>x-paused</code>, and every other page's update passes.</p>
+
+    <h2>What a page does not get</h2>
+    <p>Some upstream page features have no server counterpart here. They are absent, not stubbed:</p>
+    <ul>
+      <li><strong>No full-page lazy or defer.</strong> <code>lazy</code> and <code>defer</code> are class options handled at mount, and the first render is the placeholder element. On a page component that placeholder would be the whole response, so a page renders its document on its first request. Use <code>lazy</code> on embedded components.</li>
+      <li><strong>No layout wrapping by attribute.</strong> <code>#[component(layout = "...", title = "...")]</code> is parsed and recorded, but the render pipeline does not apply it. The <code>.livewire</code> view extends the layout itself, as shown above.</li>
+      <li><strong>No navigation endpoint.</strong> <code>wire:navigate</code> belongs to the client: it fetches a plain <code>GET</code>, swaps the body, and restores history. The server answers an ordinary page, and keeps no navigate bookkeeping.</li>
+    </ul>
+  </article>
+</div>
+<footer class="site"><div class="wrap">
+  <p>livewire-rust — the Livewire 4 protocol, implemented in Rust for Laravel Rust.</p>
+  <p class="muted">Content follows the upstream documentation; behaviour follows the pinned Livewire 4.x source.</p>
+</div></footer>
+</body>
+</html>

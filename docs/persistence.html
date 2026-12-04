@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Models and persistence — livewire·rust</title>
+<meta name="description" content="Model references, pagination, and computed properties in livewire-rust: what crosses the wire, when a row is fetched, how a component pages, and what is absent.">
+<link rel="canonical" href="https://localdev.it/livewire-rust/persistence.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Models and persistence — livewire·rust">
+<meta property="og:description" content="Model references, pagination, and computed properties in livewire-rust: what crosses the wire, when a row is fetched, how a component pages, and what is absent.">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%23fb70a9' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#fb70a9"/></svg>livewire<span class="brand-dim">·rust</span></a>
+  <nav class="site">
+    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
+  </nav>
+</div></header>
+<div class="wrap docs-layout">
+  <aside class="toc">
+    <p class="toc-title">Guide</p>
+    <a href="docs.html">Getting started</a>
+    <a href="components.html">Components</a>
+    <a href="actions.html">Actions &amp; validation</a>
+    <a href="composition.html">Composition</a>
+    <a href="uploads.html">File uploads</a>
+    <a href="streaming.html">Streaming</a>
+    <a href="pages.html">Pages &amp; guards</a>
+    <a href="persistence.html" aria-current="page">Models &amp; persistence</a>
+    <a href="internals.html">Protocol internals</a>
+    <a href="reference.html">Reference</a>
+  </aside>
+  <article class="prose">
+    <h1>Models, pagination, and computed properties</h1>
+    <p class="lede">A row never crosses the wire: the snapshot carries a key, and the server fetches the row before it renders. Pagination and computed values follow the same rule: the browser holds a reference, the server recomputes.</p>
+
+    <h2>What crosses the wire</h2>
+    <p>Most fields are plain JSON. A field whose JSON form cannot be read back without a type tag goes through a synthesizer: its value sits in <code>data</code> under the field's name, and its metadata sits in <code>data.__meta__</code> under the same name. The metadata's <code>s</code> key names the synthesizer.</p>
+    <p>The runtime synthesizer table always holds five keys: <code>arr</code>, <code>std</code>, <code>str</code>, <code>int</code>, and <code>float</code>. An application adds its own with <code>registry.register_synth::&lt;S&gt;()</code> or <code>register_synth_key</code>. The registry rejects a second registration under the same key.</p>
+    <div class="callout">
+      <p><strong>Metadata comes from the verified snapshot, never from the update.</strong> The key is read from the checksum-protected previous snapshot, and the synthesizer is the one the derive named for the field's Rust type. A browser cannot choose which synthesizer reads a field, and no type is ever instantiated from a name in the input.</p>
+    </div>
+
+    <h2>Model references</h2>
+    <p>The <code>models</code> module sits behind the crate's <code>database</code> feature, together with the framework's database dependency. Enable one driver beside it, for example <code>database-sqlite</code>.</p>
+    <pre><code>use livewire::LivewireComponent;
+use livewire::component;
+use livewire::models::ModelRef;
+
+use crate::models::Post;
+
+#[derive(Default, LivewireComponent)]
+#[livewire(view = "livewire.post-card")]
+pub struct PostCard {
+    #[livewire(model)]
+    pub post: ModelRef&lt;Post&gt;,
+}
+
+#[component]
+impl PostCard {
+    pub fn load(&mut self, id: i64) {
+        self.post = ModelRef::referencing(id);
+    }
+}</code></pre>
+    <p><code>#[livewire(model)]</code> requires a <code>ModelRef&lt;T&gt;</code> field; the derive rejects any other type, and rejects combining it with <code>synth</code>, <code>session</code>, or <code>skip</code>. The model type comes from the field, so the class name in a snapshot is always the field's own type, never a name the input chose.</p>
+    <p><code>ModelRef&lt;T&gt;</code> keeps a key and an optional row:</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Method</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>ModelRef::referencing(key)</code></td><td>A reference whose row is fetched on the next update</td></tr>
+        <tr><td><code>ModelRef::of(row)</code></td><td>A reference to a row the caller already holds</td></tr>
+        <tr><td><code>get()</code></td><td>The row, when it has been fetched</td></tr>
+        <tr><td><code>unresolved()</code></td><td>The key still to fetch, or <code>None</code> when the row is held</td></tr>
+        <tr><td><code>key()</code></td><td>The key, fetched or not</td></tr>
+        <tr><td><code>ModelRef::&lt;T&gt;::class()</code></td><td>The model's morph name, which the wire metadata carries</td></tr>
+        <tr><td><code>found(Option&lt;T&gt;)</code></td><td>Takes the fetched row, or fails with <code>ModelNotFound</code></td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>The wire form of a reference</h2>
+    <p>The key is the field's value, and the metadata rides beside it in <code>data.__meta__</code>. The row is not sent.</p>
+    <pre><code>"data": {
+  "post": 12,
+  "__meta__": {
+    "post": { "s": "mdl", "class": "post" }
+  }
+}</code></pre>
+    <p>An empty reference crosses as <code>null</code>. Hydration checks the class against the field's type; a reference to another class is a hydration failure (<code>419</code>).</p>
+
+    <h2>When the row is fetched</h2>
+    <p>Fetching is part of the update pipeline, not of hydration. <code>ModelRef</code> only writes and reads the reference; the derive generates one async fetch per model field, and the pipeline calls it twice.</p>
+    <ol>
+      <li>After the snapshot hydrates the fields and the <code>hydrate</code> lifecycle runs, before <code>updating</code>, <code>updated</code>, and any action.</li>
+      <li>After the actions run, before the render, for references still unresolved. An action or a <code>$set</code>-style update that writes a new key is fetched before that same response renders.</li>
+    </ol>
+    <p>Mount does not fetch. <code>mount</code> is synchronous, and the row is resolved in the next update. A reference passed to the mount is therefore resolved on the first update, not on the first render.</p>
+    <p>A key that names no row is a <code>404</code>: <code>Unable to find the [post] model for the reference [9999999].</code> The reference keeps the key it asked for, so the message can name it.</p>
+
+    <h2>What is not there</h2>
+    <ul>
+      <li><strong>No bare model field.</strong> A component cannot hold a <code>Post</code> directly. The field must be <code>ModelRef&lt;Post&gt;</code>; an <code>Option&lt;ModelRef&lt;T&gt;&gt;</code> or <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code> is refused at compile time. Write an empty reference as <code>ModelRef::default()</code>.</li>
+      <li><strong>No collection or lazy-proxy synthesizer.</strong> There is no <code>Collection</code> type, no lazy proxy, and no deferred model resolution: the two pipeline passes above are the whole story.</li>
+      <li><strong>No <code>mdl</code> entry in the runtime table.</strong> The derive names <code>ModelRef&lt;T&gt;</code> itself, so nothing resolves a model type from input. <code>registry.has_synth("mdl")</code> is false.</li>
+    </ul>
+
+    <h2>Pagination</h2>
+    <p>Paging uses the framework's paginator. A component keeps the page number, the last page, and the rows it needs; the paginator itself lives for one request:</p>
+    <pre><code>#[derive(Default, LivewireComponent)]
+#[livewire(view = "livewire.post-list")]
+pub struct PostList {
+    #[livewire(url(as = "page", use = "push", always_show = true))]
+    pub page: i64,
+    pub posts: Vec&lt;Row&gt;,
+    pub last_page: i64,
+}
+
+#[component]
+impl PostList {
+    pub async fn go(&amp;mut self, page: i64) {
+        self.page = page.clamp(1, self.last_page.max(1));
+        self.load().await.ok();
+    }
+
+    pub async fn next(&amp;mut self) {
+        self.go(self.page + 1).await;
+    }
+
+    pub async fn previous(&amp;mut self) {
+        self.go(self.page - 1).await;
+    }
+
+    async fn load(&amp;mut self) -&gt; laravel::Result&lt;()&gt; {
+        let paginator = Post::query()
+            .order_by(Post::id.desc())
+            .paginate(PER_PAGE)
+            .page(self.page as u64)
+            .await?;
+
+        self.posts = paginator
+            .items()
+            .iter()
+            .map(|post| Row { id: post.id, title: post.title.clone() })
+            .collect();
+        self.last_page = paginator.last_page() as i64;
+
+        Ok(())
+    }
+}</code></pre>
+    <p>The page number is a query-string field, so its URL descriptor is sent at mount and the browser keeps <code>?page=</code> in the address as it changes. The initial page comes from the page that mounts the component: the route handler awaits the first paginator and passes <code>posts</code>, <code>last_page</code>, and <code>page</code> as props.</p>
+    <p>A page past the end is clamped, not empty. <code>go(99)</code> on a two-page list answers with page <code>2</code>.</p>
+    <div class="callout warn">
+      <p><strong>There is no <code>WithPagination</code> trait.</strong> Actions are inherent methods that <code>#[component]</code> publishes, so a trait cannot add <code>nextPage</code>, <code>previousPage</code>, <code>gotoPage</code>, or <code>resetPage</code> to the browser's reach. Declare each action yourself, as above. The <code>pagination_theme</code> setting exists but the port ships no paginator views; write the controls in the component's template.</p>
+    </div>
+
+    <h2>Computed properties</h2>
+    <p>Mark a method with <code>#[livewire(computed)]</code>. The template reads it like a field, and it is never stored on the wire:</p>
+    <pre><code>/// Twice the count, computed for the template rather than stored on the wire.
+#[livewire(computed)]
+pub fn doubled(&amp;self) -&gt; i32 {
+    self.count * 2
+}</code></pre>
+    <pre><code>&lt;p&gt;Doubled: &lt;strong&gt;{{ doubled }}&lt;/strong&gt;&lt;/p&gt;</code></pre>
+    <p>The value is memoized for the rest of the request, keyed by component ID and property name, so a template that prints it twice computes it once. It is added to the render data only; <code>data</code> in the snapshot carries fields, not computed values, and the next request computes it again.</p>
+    <p>A computed method takes <code>&amp;self</code>, no arguments, and is not an action. A call naming it is an unknown method (<code>419</code>).</p>
+    <div class="callout">
+      <p><strong>Caching and persistence are refused at compile time.</strong> <code>#[livewire(computed(cache = true))]</code>, <code>persist</code>, <code>seconds</code>, <code>key</code>, and <code>tags</code> produce: <code>computed(..) options are not implemented: write #[livewire(computed)]</code>. There are no cache keys, no persisted per-component values, and no expiry to configure.</p>
+    </div>
+
+    <h2>Nothing is deferred automatically</h2>
+    <p>The port has no lazy phase for models, paginators, or computed values. Deferral is one class option: <code>#[component(lazy)]</code> or <code>#[component(defer)]</code> renders a placeholder with <code>wire:init="__lazyLoad"</code>, and the update that follows renders the real view. Async work belongs in an action, where the pipeline can await it; the mount and the render stay synchronous.</p>
+  </article>
+</div>
+<footer class="site"><div class="wrap">
+  <p>livewire-rust — the Livewire 4 protocol, implemented in Rust for Laravel Rust.</p>
+  <p class="muted">Content follows the upstream documentation; behaviour follows the pinned Livewire 4.x source.</p>
+</div></footer>
+</body>
+</html>

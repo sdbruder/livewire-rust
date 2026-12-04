@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protocol internals — livewire·rust</title>
+<meta name="description" content="The update endpoint contract in livewire-rust: headers, payload, per-component pipeline, snapshot envelope and checksum, release tokens, the failure allowance, limits, and the error table.">
+<link rel="canonical" href="https://localdev.it/livewire-rust/internals.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Protocol internals — livewire·rust">
+<meta property="og:description" content="The update endpoint contract in livewire-rust: headers, payload, per-component pipeline, snapshot envelope and checksum, release tokens, the failure allowance, limits, and the error table.">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%23fb70a9' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#fb70a9"/></svg>livewire<span class="brand-dim">·rust</span></a>
+  <nav class="site">
+    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
+  </nav>
+</div></header>
+<div class="wrap docs-layout">
+  <aside class="toc">
+    <p class="toc-title">Guide</p>
+    <a href="docs.html">Getting started</a>
+    <a href="components.html">Components</a>
+    <a href="actions.html">Actions &amp; validation</a>
+    <a href="composition.html">Composition</a>
+    <a href="uploads.html">File uploads</a>
+    <a href="streaming.html">Streaming</a>
+    <a href="pages.html">Pages &amp; guards</a>
+    <a href="persistence.html">Models &amp; persistence</a>
+    <a href="internals.html" aria-current="page">Protocol internals</a>
+    <a href="reference.html">Reference</a>
+  </aside>
+  <article class="prose">
+    <h1>The update endpoint</h1>
+    <p class="lede">The browser posts one signed batch and reads back new markup. This page states the contract exactly: what the request must carry, what the server checks and in what order, and what each failure answers.</p>
+
+    <h2>Where it lives</h2>
+    <p>Every endpoint sits under a prefix derived from the application key: the first eight hexadecimal characters of SHA-256 over the key string followed by <code>livewire-endpoint</code>.</p>
+    <pre><code>/livewire-{hash}/update
+/livewire-{hash}/upload-file
+/livewire-{hash}/preview-file/{filename}
+/livewire-{hash}/js/{file}
+/livewire-{hash}/css/{file}</code></pre>
+    <p>The update endpoint accepts <code>POST</code> and is registered in the <code>web</code> group, so the session and the framework's CSRF check run before the handler. The handler itself owns every other check.</p>
+    <p>The page publishes the address it used as <code>data-update-uri</code> on the script tag and as <code>uri</code> in <code>window.livewireScriptConfig</code>. Setting <code>update_uri</code> in configuration changes that published address; the package still registers the default path only, so an application that changes it must serve the new URI itself.</p>
+
+    <h2>What the request must carry</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Requirement</th><th>Failure</th></tr></thead>
+      <tbody>
+        <tr><td>An <code>X-Livewire</code> header, any value</td><td><code>404</code>, empty body</td></tr>
+        <tr><td>A content type starting with <code>application/json</code></td><td><code>404</code>, empty body</td></tr>
+        <tr><td>A valid session CSRF token: <code>_token</code> in the JSON body, or a token header</td><td><code>419</code> from the framework's CSRF middleware</td></tr>
+        <tr><td>A JSON body no larger than <code>payload.max_size</code></td><td><code>500</code>, with the configured limit named</td></tr>
+        <tr><td>At least one component, each with a string <code>snapshot</code>, an object <code>updates</code>, and an array <code>calls</code></td><td><code>404</code>, empty body</td></tr>
+      </tbody>
+    </table></div>
+    <p>The body is read before it is parsed, so a chunked request without a content length still meets the size guard. The request is then rebuilt around a cheap clone of the bytes, so the session, the signed-in user, and an action's services still work.</p>
+    <pre><code>{
+  "_token": "the session token",
+  "components": [
+    {
+      "snapshot": "{\"data\":{...},\"memo\":{...},\"checksum\":\"...\"}",
+      "updates": { "count": 1 },
+      "calls": [
+        { "method": "increment", "params": [], "metadata": {} }
+      ]
+    }
+  ]
+}</code></pre>
+    <p><code>snapshot</code> is one minified JSON string per component. A call's <code>params</code> is a list or an object; any other JSON type is malformed. Every component envelope is checked before any count limit applies, so a malformed batch is a <code>404</code> rather than a limit violation.</p>
+
+    <h2>The per-component pipeline</h2>
+    <p>Components run in the order the request listed them. One request holds the whole batch's state: the render stack, the children, the response assets, and the computed values.</p>
+    <ol>
+      <li>Parse the snapshot into <code>data</code>, <code>memo</code>, and <code>checksum</code>. A structure the protocol does not define is a <code>404</code>.</li>
+      <li>Verify the checksum. The client's failure allowance is checked once for the batch, before the first snapshot, and each failure is counted.</li>
+      <li>Decide whether the component can skip its render: no updates, only <code>$commit</code> calls, declared reactive props, no bindings, and props identical to what the parent passed. A skip answers <code>{"skip":true,"id":...}</code>.</li>
+      <li>Run the registered persistent guards. The first guard that answers a response ends the whole batch with it.</li>
+      <li>Check the release token. A mismatch is a <code>419</code>.</li>
+      <li>Check the origin the snapshot recorded against the update's <code>Origin</code> header, or the host it was addressed to. A mismatch is a <code>404</code>.</li>
+      <li>Restore the children the memo recorded, then hydrate the fields from <code>data</code>. A field the component does not publish, or one it locked, cannot be updated.</li>
+      <li>Run <code>boot</code>, <code>initialize</code>, and <code>hydrate</code>; then fetch unresolved model references.</li>
+      <li>Apply a parent's reactive props, then each update in order: <code>updating</code> for the root field, the dotted-path assignment, and one <code>updated</code> per touched root after all assignments.</li>
+      <li>Run the calls in order: an event is resolved to a listener, an upload call is handled by the runtime, a policy may refuse, and a JSON action records its return metadata.</li>
+      <li>Fetch model references an action wrote, then render unless the response skips it: JSON-only calls, an explicit <code>skipRender</code>, or a redirect without <code>render_on_redirect</code>.</li>
+      <li>Run <code>dehydrate</code>, build and sign the new snapshot, inject <code>wire:id</code>, <code>wire:name</code>, <code>wire:snapshot</code>, and <code>wire:effects</code> into the first root tag, and add the result as <code>effects.html</code>. An island action answers with its fragment instead.</li>
+    </ol>
+    <p>The answer carries one entry per component, in request order, plus the response-level assets:</p>
+    <pre><code>{ "components": [ { "snapshot": "...", "effects": { "html": "..." } } ], "assets": [] }</code></pre>
+    <p>A streamed action sends its frames before that payload. The response is then <code>text/event-stream</code> with <code>cache-control: no-cache</code> and <code>x-livewire-stream: true</code>; each frame is <code>{"stream":true,"body":{...},"endStream":true}</code>, and the ordinary JSON payload follows the last frame. Assets are not injected into a streamed answer.</p>
+
+    <h2>The snapshot envelope</h2>
+    <p>Three keys, always in this order, serialized minified so the same snapshot always encodes to the same bytes:</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Key</th><th>Holds</th></tr></thead>
+      <tbody>
+        <tr><td><code>data</code></td><td>The wire-public fields, in declaration order, plus <code>__meta__</code> for synthesized fields</td></tr>
+        <tr><td><code>memo</code></td><td><code>id</code>, <code>name</code>, <code>children</code>, <code>release</code>, then the feature entries: <code>json</code>, <code>async</code>, <code>isolate</code>, <code>props</code>, <code>errors</code>, <code>scripts</code>, <code>assets</code>, <code>slots</code>, and the page's <code>path</code>, <code>method</code>, <code>origin</code></td></tr>
+        <tr><td><code>checksum</code></td><td>HMAC-SHA256, lowercase hex</td></tr>
+      </tbody>
+    </table></div>
+    <p><code>memo.children</code> is always an object, and an empty child list is <code>{}</code>, never <code>null</code> or an omission.</p>
+    <p>The checksum signs <code>{"data":...,"memo":...}</code> with <code>memo.children</code> removed, under the application's encryption key. The child list is the one part the browser may rewrite while it morphs the DOM, so it is outside the signature; every other entry is covered. Verification removes the same parts and compares in constant time, so a tampered <code>data.count</code> is a <code>419</code> while a rewritten child list is accepted.</p>
+    <p>The release token is <code>a-{release_token}-{component release token}</code>, with both defaults <code>a</code>, so an unchanged installation sends <code>a-a-a</code>. A redeployment that changes the configured token invalidates every browser session still holding an old snapshot. The check runs after the checksum.</p>
+
+    <h2>The failure allowance</h2>
+    <p>A client that keeps sending corrupt snapshots is stopped by the framework's rate limiter:</p>
+    <ul>
+      <li>Ten failures per ten minutes, keyed <code>livewire-checksum-failures:{ip}</code> in the default cache store.</li>
+      <li>The allowance is checked once per batch, before the first snapshot is verified; each failed snapshot is counted once.</li>
+      <li>Once the allowance is used, the batch answers <code>429</code> with <code>Too many invalid Livewire requests. Please try again later.</code> and a <code>Retry-After</code> header in seconds.</li>
+      <li>A cache that cannot be read does not block the request: the limiter fails open rather than turning a cache outage into a broken endpoint.</li>
+    </ul>
+
+    <h2>Limits</h2>
+    <p>All four live under <code>payload</code> in the configuration. <code>None</code> disables one. Each configured limit answers <code>500</code> with the message below, which names the setting.</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Setting</th><th>Default</th><th>Counts</th></tr></thead>
+      <tbody>
+        <tr><td><code>max_size</code></td><td>1048576 bytes</td><td>The request body, compared after it is read</td></tr>
+        <tr><td><code>max_nesting_depth</code></td><td>10</td><td>One dotted update path, such as <code>a.b.c</code></td></tr>
+        <tr><td><code>max_calls</code></td><td>50</td><td>Every call in the batch, summed</td></tr>
+        <tr><td><code>max_components</code></td><td>200</td><td>Every component in the batch</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>The error table</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Status</th><th>Cause</th><th>Message</th></tr></thead>
+      <tbody>
+        <tr><td><code>404</code></td><td>Missing header or JSON content type, empty or invalid body, malformed envelope, foreign origin</td><td>Empty body</td></tr>
+        <tr><td><code>404</code></td><td>A model reference names no row</td><td><code>Unable to find the [post] model for the reference [12].</code></td></tr>
+        <tr><td><code>404</code></td><td>Snapshot structure</td><td><code>Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].</code></td></tr>
+        <tr><td><code>419</code></td><td>Checksum</td><td><code>Livewire encountered corrupt data when trying to hydrate a component.</code></td></tr>
+        <tr><td><code>419</code></td><td>Release token</td><td><code>Livewire detected a release token mismatch.</code></td></tr>
+        <tr><td><code>419</code></td><td>Unknown action</td><td><code>Unable to call component method. Public method [save] not found on component</code></td></tr>
+        <tr><td><code>419</code></td><td>Locked field</td><td><code>Unable to update locked property [id] of component [counter]</code></td></tr>
+        <tr><td><code>419</code></td><td>Typed hydration</td><td><code>Unable to hydrate [count] into component [counter]: ...</code></td></tr>
+        <tr><td><code>429</code></td><td>Failure allowance used</td><td><code>Too many invalid Livewire requests. Please try again later.</code></td></tr>
+        <tr><td><code>500</code></td><td>Unknown component</td><td><code>Unable to find component: [posts]</code></td></tr>
+        <tr><td><code>500</code></td><td>Field not public</td><td><code>Unable to set component data. Public property [$title] not found on component: [post-editor]</code></td></tr>
+        <tr><td><code>500</code></td><td>Payload too large</td><td><code>Livewire request payload is too large (2048KB). Maximum allowed size is 1024KB.</code> followed by the setting's path</td></tr>
+        <tr><td><code>500</code></td><td>Too many components</td><td><code>Too many components in a single request (201). Maximum allowed is 200.</code> followed by the setting's path</td></tr>
+        <tr><td><code>500</code></td><td>Too many calls</td><td><code>Too many method calls in a single request (51). Maximum allowed is 50.</code> followed by the setting's path</td></tr>
+        <tr><td><code>500</code></td><td>Path too deep</td><td><code>Property path [a.b.c] exceeds the maximum nesting depth of 10 levels.</code> followed by the setting's path</td></tr>
+        <tr><td><code>500</code></td><td>Rendering</td><td>No root tag, more than one root element, or a view that does not exist</td></tr>
+        <tr><td><code>500</code></td><td>Undeclared event</td><td><code>Handler for event [post-saved] does not exist</code></td></tr>
+        <tr><td><code>401</code></td><td>Upload URL</td><td>The upload endpoint's signature is invalid or expired</td></tr>
+        <tr><td><code>403</code></td><td>A policy refused an action</td><td><code>This action is unauthorized.</code></td></tr>
+        <tr><td><code>403</code></td><td>Temporary file reference</td><td><code>The temporary file reference is invalid or expired</code></td></tr>
+        <tr><td><code>422</code></td><td>An upload failed validation</td><td><code>the uploaded file is invalid: ...</code></td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout">
+      <p><strong>Production sends the status, not the reason.</strong> Every response above is an empty body with its status. In debug mode the framework's error page renders for a corrupt payload, a release mismatch, an unknown method, and an undeclared event; other errors gain an <code>x-livewire-error</code> header carrying the message. A framework error page answers <code>500</code> even for a debugged <code>419</code>.</p>
+    </div>
+    <p>Validation is not in this table on purpose. A rule failure during an update is an HTTP <code>200</code>: the messages travel in <code>memo.errors</code>, the component renders with them, and the browser reads them from the snapshot.</p>
+  </article>
+</div>
+<footer class="site"><div class="wrap">
+  <p>livewire-rust — the Livewire 4 protocol, implemented in Rust for Laravel Rust.</p>
+  <p class="muted">Content follows the upstream documentation; behaviour follows the pinned Livewire 4.x source.</p>
+</div></footer>
+</body>
+</html>
