@@ -11,7 +11,7 @@
 //! # use livewire::ComponentRegistry;
 //! # use livewire::component::Params;
 //! # use livewire::testing::Testable;
-//! # fn run(registry: Arc<ComponentRegistry>) -> livewire::Result<()> {
+//! # fn run(registry: Arc<ComponentRegistry>) -> livewire::component::Result<()> {
 //! let mut test = Testable::mount(registry, "counter", Params::Named(Map::new()))?;
 //! test.assert_set("count", json!(0));
 //! # Ok(())
