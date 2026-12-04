@@ -74,7 +74,15 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | A slot is a fragment of its child, and a parent that stubs the child sends `effects.slotFragments` | done | `tests/livewire.rs`, `cargo test --lib render` |
 | `#[livewire(validate(..))]` rules run against the component, and a failure renders with `memo.errors` | done | `tests/validation.rs`, `tests/livewire.rs` |
 | An `async fn` action is awaited, so its body runs rather than being dropped | done | `tests/async_actions.rs` |
+| Pagination: a component pages with the framework's `paginate`, and a page past the end clamps | done | `tests/livewire.rs` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
+
+## Deviations from upstream
+
+- **`WithPagination` is not a trait here.** Actions are inherent methods that the `#[component]`
+  macro publishes, so a trait cannot add `nextPage`/`previousPage` to the browser's reach. A
+  component declares `next`, `previous`, and `go` itself, each one line over the framework's
+  paginator.
 
 ## Not implemented yet
 
