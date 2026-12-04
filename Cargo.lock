@@ -2988,6 +2988,7 @@ dependencies = [
  "laravel-rust-http",
  "livewire-rust-macros",
  "lol_html",
+ "regex",
  "serde",
  "serde_json",
  "sha2",
