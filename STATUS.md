@@ -128,12 +128,21 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
     generate a PHP attribute class and a form object; this port has neither an attribute engine
     nor form objects, so the commands would generate something that does nothing.
     `livewire:configure-s3-upload-cleanup` needs uploads, which are also absent.
-11. **PHP protocol fixtures.** The plan's oracle capture was not produced; the protocol is pinned
-    instead by literal request/response tests in `tests/livewire.rs` and the JS payload spec.
-12. **Playwright suite.** No browser test runs. The server side is verified by HTTP tests, and the
-    runtime by upstream's Vitest suite; the DOM behaviour of the vendored client is unverified here.
-13. **Integration application.** Only `Counter` exists. `PostBrowser`, `PostRow`, and
-    `ContactForm` are not written, and the app has no paginated or uploaded demonstration.
+11. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
+    no PHP application was executed.
+12. **A browser test.** No Playwright config or spec exists in either repository, so no real click
+    has ever run the vendored client against this server. The server is verified by HTTP tests and
+    the client by upstream's Vitest suite (jsdom); the two are never joined in a browser. The
+    plan's item "HTTP tests and Playwright suite" is therefore **half done**: the HTTP half exists,
+    the browser half does not.
+13. **Uploads, and the commands that need them.** The client's upload contract is four calls
+    (`_startUpload` answering with a signed URL, a multipart `POST` to it, `_finishUpload`,
+    `_uploadErrored`) plus a preview route and temporary storage. None of it exists, so
+    `livewire:configure-s3-upload-cleanup` has nothing to schedule.
+14. **Persistent route middleware and navigate bookkeeping.** An update does not replay the guard a
+    page's route ran: the browser sends no `memo.path`, `memo.method`, or `memo.origin`, and the
+    registry has no persistent-middleware table. `wire:navigate` works because the client swaps the
+    body of a plain GET response; the server adds nothing.
 
 ## Running it
 
