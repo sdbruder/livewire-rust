@@ -112,14 +112,10 @@ fn mount_with(
         },
     );
 
-    let query_originals = hydrate_query(&mut *component, fields, &id, request);
+    hydrate_query(&mut *component, fields);
 
     let mut context = ComponentContext::mounting(id.clone(), name.to_owned(), http_request);
     context.request_metadata = forwarded.clone();
-
-    if !query_originals.is_empty() {
-        context.add_memo("queryString", Value::Object(query_originals));
-    }
 
     let html = {
         let _mounting = request.push_mounting(&id);
@@ -152,7 +148,7 @@ fn mount_with(
 
     component.dehydrate(&mut context)?;
 
-    if let Some(url) = query_effect(&*component, fields, &id, request) {
+    if let Some(url) = query_effect(fields) {
         context.add_effect("url", Value::Object(url));
     }
 
@@ -322,17 +318,10 @@ pub fn render_view(
 ///
 /// Upstream's `SupportQueryString` binds these fields on mount, so `?q=abc` is the component's
 /// starting value rather than something the browser has to send.
-fn hydrate_query(
-    component: &mut dyn Component,
-    fields: &[WireField],
-    id: &str,
-    request: &Arc<LivewireRequest>,
-) -> Map<String, Value> {
+fn hydrate_query(component: &mut dyn Component, fields: &[WireField]) {
     let Some(query) = page_query() else {
-        return Map::new();
+        return;
     };
-
-    let mut originals = Map::new();
 
     for field in fields {
         let Some(binding) = field.url else {
@@ -344,82 +333,54 @@ fn hydrate_query(
             continue;
         };
 
-        originals.insert(key.to_owned(), Value::from(raw.clone()));
-
         // A bare query value is a string, but the field may be a number or a boolean, so the value
         // is read as JSON first and kept as a string only when it is not JSON.
         let value = serde_json::from_str::<Value>(&raw).unwrap_or(Value::from(raw));
         let _ = component.set_field(field.name, value);
     }
-
-    request.change(id, |state| state.query_originals = originals.clone());
-
-    originals
 }
 
 /// The page's query string, decoded, or `None` outside a request.
+///
+/// An update request has no query of its own, so the page's query comes from the `Referer` header
+/// the browser sent with it, which is what upstream reads.
 fn page_query() -> Option<Vec<(String, String)>> {
     use laravel_core::context::Internals as _;
 
-    let query = laravel_core::context::Context::current()?.request()?.query().to_owned();
+    let context = laravel_core::context::Context::current()?;
+    let request = context.request()?;
+
+    let query = match request.referer().and_then(|referer| referer.split_once('?')) {
+        Some((_, query)) => query.to_owned(),
+        None => request.query().to_owned(),
+    };
 
     serde_urlencoded::from_str(&query).ok()
 }
 
-/// The `url` effect: the query keys whose value changed, plus the keys that always show.
-fn query_effect(
-    component: &dyn Component,
-    fields: &[WireField],
-    id: &str,
-    request: &Arc<LivewireRequest>,
-) -> Option<Map<String, Value>> {
-    let bound: Vec<WireField> = fields
-        .iter()
-        .copied()
-        .filter(|field| field.url.is_some())
-        .collect();
-
-    if bound.is_empty() {
-        return None;
-    }
-
-    let mut data = Map::new();
-    component.dehydrate_fields(&mut data);
-
-    let originals = request
-        .read(id, |state| state.query_originals.clone())
-        .unwrap_or_default();
-
+/// The `url` effect: one descriptor per field that follows the query string.
+///
+/// The browser owns the URL. It reads each property's value from the component and writes the query
+/// string itself, so the server sends only the descriptor: the key to write, whether a change
+/// pushes a history entry or replaces it, whether the key stays in the URL at its default, and
+/// which keys to leave out. Upstream sends it once, when the component mounts.
+fn query_effect(fields: &[WireField]) -> Option<Map<String, Value>> {
     let mut effect = Map::new();
 
-    for field in bound {
+    for field in fields.iter().filter(|field| field.url.is_some()) {
         let Some(binding) = field.url else {
             continue;
         };
-        let key = binding.as_name.unwrap_or(field.name);
 
-        if !binding.except.is_empty() && binding.except.split(',').any(|name| name.trim() == key) {
-            continue;
-        }
-
-        let current = data.get(field.name).cloned().unwrap_or(Value::Null);
-        let current = match &current {
-            Value::Null => String::new(),
-            Value::String(text) => text.clone(),
-            other => other.to_string(),
-        };
-
-        let original = originals
-            .get(key)
-            .map(|value| match value {
-                Value::String(text) => text.clone(),
-                other => other.to_string(),
-            })
-            .unwrap_or_default();
-
-        if current != original || binding.always_show {
-            effect.insert(key.to_owned(), Value::from(current));
-        }
+        effect.insert(
+            field.name.to_owned(),
+            serde_json::json!({
+                "as": binding.as_name,
+                "use": if binding.push { "push" } else { "replace" },
+                "alwaysShow": binding.always_show,
+                "except": if binding.except.is_empty() { Value::Null } else { Value::from(binding.except) },
+            }),
+        );
     }
 
     (!effect.is_empty()).then_some(effect)
@@ -743,20 +704,11 @@ pub async fn update(
         .and_then(Value::as_str)
         .map(str::to_owned);
 
-    // The page's query values are part of the signed snapshot, so an update knows what the browser
-    // last saw without calling back to the page.
-    let query_originals = snapshot
-        .memo_value("queryString")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
-
     request.register(
         &id,
         ComponentState {
             name: name.clone(),
             parent,
-            query_originals,
             ..ComponentState::default()
         },
     );
@@ -837,9 +789,6 @@ pub async fn update(
     component.dehydrate(&mut context)?;
     context.add_effect("html", Value::from(html));
 
-    if let Some(url) = query_effect(&*component, fields, &id, &request) {
-        context.add_effect("url", Value::Object(url));
-    }
 
     let snapshot = snapshot_for(
         registry,

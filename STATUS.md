@@ -44,7 +44,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `url(as, use, always_show, except)` accepts Rust keywords | done | `tests/ui/pass_component.rs` |
 | Auto-injection that never doubles an explicit helper | done | `tests/livewire.rs` (runtime appears once) |
 | Session-backed properties: render, persist, stay out of the snapshot | done | `tests/livewire.rs` |
-| Query-string properties: read on mount, report changed keys | done | `tests/livewire.rs` |
+| Query-string properties: read on mount, described to the client | done | `tests/livewire.rs` (`as`, `use`, `alwaysShow`, `except`) |
 | Downloads: `download` effect with base64 content and no render | done | `tests/livewire.rs` |
 | Computed properties: template-visible, memoized per request, not dispatchable | done | `cargo test --lib component`, `tests/livewire.rs` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
