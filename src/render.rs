@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 
 use crate::checksum;
 use crate::component::{
-    Call, Component, ComponentContext, ComponentView, LivewireState, Params, WireField,
+    Call, Component, ComponentContext, ComponentView, Params, WireField,
 };
 use crate::context::{Child, ComponentState, Download, LivewireRequest};
 use crate::error::LivewireError;
@@ -711,6 +711,7 @@ pub async fn update(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::component::LivewireState as _;
     use crate::{LivewireComponent, component};
 
     #[derive(Default, LivewireComponent)]

@@ -108,8 +108,6 @@ pub struct LivewireRequest {
     mounting: Mutex<Vec<String>>,
     /// Whether this batch already checked the client's checksum-failure allowance.
     checksum_checked: AtomicBool,
-    /// Whether this batch already ran the persistent middleware of each route.
-    route_checked: AtomicBool,
     /// Assets already rendered in this request, so `@assets` renders once.
     rendered_assets: Mutex<BTreeSet<String>>,
     /// Scripts already rendered in this request, so `@script` renders once.
@@ -199,6 +197,13 @@ impl LivewireRequest {
     pub fn change(&self, id: &str, change: impl FnOnce(&mut ComponentState)) {
         let mut components = Self::lock(&self.components);
         change(components.entry(id.to_owned()).or_default());
+    }
+
+    /// Whether any component rendered in this request, which decides whether the page needs the
+    /// runtime at all.
+    #[must_use]
+    pub fn has_rendered(&self) -> bool {
+        !Self::lock(&self.components).is_empty()
     }
 
     /// Forgets a component's state, after its last render.
