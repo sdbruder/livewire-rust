@@ -50,6 +50,8 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Server events: `__dispatch` resolves a declared listener, then the action allowlist | done | `tests/livewire.rs` |
 | JSON actions: `memo.json`, aligned `returns`, `returnsMeta` with a status | done | `tests/livewire.rs` |
 | `memo.async`, `memo.isolate`, and the `transition` effect | done | `tests/livewire.rs` |
+| `make:livewire` (and `livewire:make`): module, inline view, optional js/css/test, `--force` | done | `cargo test --lib commands`, `tests/commands.rs` |
+| `livewire:config` prints the resolved section | done | `tests/commands.rs` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet
@@ -79,7 +81,9 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
    answers with one JSON body.
 9. **Page components and persistent middleware.** No `RouterLivewireExt::livewire`, no
    `memo.path`/`origin`/`route`, no replay of the route's middleware on update.
-10. **Console commands.** No `make:livewire`, `livewire:config`, `livewire:publish`, and so on.
+10. **The remaining console commands.** `make:livewire`, `livewire:make`, and `livewire:config`
+    exist; `livewire:attribute`, `livewire:form`, `livewire:layout`, `livewire:convert`,
+    `livewire:publish`, `livewire:stubs`, and `livewire:configure-s3-upload-cleanup` do not.
 11. **PHP protocol fixtures.** The plan's oracle capture was not produced; the protocol is pinned
     instead by literal request/response tests in `tests/livewire.rs` and the JS payload spec.
 12. **Playwright suite.** No browser test runs. The server side is verified by HTTP tests, and the

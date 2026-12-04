@@ -59,11 +59,41 @@ pub struct MakeLivewire {
 }
 
 /// Creates a component, called by the `livewire:make` alias.
+///
+/// It takes the same options as [`MakeLivewire`], which it forwards to.
 #[derive(Debug, clap::Parser)]
 #[command(name = "livewire:make", about = "Create a Livewire component and its view")]
 pub struct LivewireMake {
     /// The component's name, such as `counter`, `pages.counter`, or `pages::counter`.
     pub name: String,
+
+    /// Write a module whose view it declares itself, as `--class` does.
+    #[arg(long, conflicts_with_all = ["sfc", "inline"])]
+    pub class: bool,
+
+    /// Write one module that carries its markup, the default.
+    #[arg(long, conflicts_with_all = ["mfc", "class", "inline"])]
+    pub sfc: bool,
+
+    /// Write a module beside a `.livewire` view.
+    #[arg(long, conflicts_with_all = ["sfc", "class", "inline"])]
+    pub mfc: bool,
+
+    /// Write a module whose view is inline, as `--sfc` does.
+    #[arg(long, conflicts_with_all = ["mfc", "class", "sfc"])]
+    pub inline: bool,
+
+    /// Also write an empty `.js` module for the component.
+    #[arg(long)]
+    pub js: bool,
+
+    /// Also write an empty `.css` module for the component.
+    #[arg(long)]
+    pub css: bool,
+
+    /// Also write a test file for the component.
+    #[arg(long)]
+    pub test: bool,
 
     /// Replace files that already exist.
     #[arg(long)]
@@ -106,7 +136,7 @@ impl MakeLivewire {
         let written = write(&plan, self.force)?;
 
         for path in &written {
-            console.info(format!("created {}", path.display()));
+            console.line(format!("created {}", path.display()));
         }
 
         Ok(())
@@ -118,13 +148,13 @@ impl LivewireMake {
     async fn handle(self, console: &mut Console, config: Section<LivewireConfig>) -> laravel::Result<()> {
         let command = MakeLivewire {
             name: self.name,
-            class: false,
-            sfc: false,
-            mfc: false,
-            inline: false,
-            js: false,
-            css: false,
-            test: false,
+            class: self.class,
+            sfc: self.sfc,
+            mfc: self.mfc,
+            inline: self.inline,
+            js: self.js,
+            css: self.css,
+            test: self.test,
             force: self.force,
             path: self.path,
         };
@@ -437,6 +467,20 @@ mod tests {
         assert!(error.to_string().contains("--force"));
 
         write(&plan, true).expect("force replaces it");
+    }
+
+    #[test]
+    fn every_generated_module_parses_as_rust() {
+        let config = LivewireConfig::default();
+
+        for kind in [ComponentKind::Sfc, ComponentKind::Mfc, ComponentKind::Class] {
+            let plan = plan("pages.post-editor", &options(kind), &config).expect("a plan");
+            let module = &plan[0];
+
+            syn::parse_file(&module.contents).unwrap_or_else(|error| {
+                panic!("the {kind} module does not parse: {error}\n{}", module.contents)
+            });
+        }
     }
 
     #[test]

@@ -2993,6 +2993,7 @@ dependencies = [
  "serde_json",
  "serde_urlencoded",
  "sha2",
+ "syn 2.0.119",
  "tempfile",
  "thiserror",
  "tokio",
