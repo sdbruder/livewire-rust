@@ -195,7 +195,6 @@ impl ComponentRegistry {
     }
 
     /// The synthesizer keys the application registered.
-    #[must_use]
     pub fn synth_keys(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.synthesizers.iter().copied()
     }
@@ -215,7 +214,6 @@ impl ComponentRegistry {
     }
 
     /// The names of the registered components, in order.
-    #[must_use]
     pub fn names(&self) -> impl ExactSizeIterator<Item = &str> {
         self.components.keys().map(String::as_str)
     }
@@ -272,7 +270,7 @@ pub fn normalize_name(name: &str) -> Result<String, RegistryError> {
 
     if invalid {
         return Err(RegistryError::InvalidName {
-            name: name.to_owned(),
+            name,
         });
     }
 

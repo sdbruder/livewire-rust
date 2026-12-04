@@ -234,6 +234,7 @@ fn drain_whitespace(whitespace: &mut String, minified: &mut String) {
 }
 
 #[cfg(test)]
+#[allow(clippy::field_reassign_with_default)]
 mod tests {
     use super::{FrontendAssets, minify};
     use crate::config::LivewireConfig;

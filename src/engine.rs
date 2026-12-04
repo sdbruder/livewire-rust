@@ -5,6 +5,7 @@
 //! wire keys, then renders with the framework's helpers and Livewire's own functions, so a component
 //! template behaves like an ordinary `.html` view that can also render child components.
 
+use std::fmt::Write as _;
 use std::sync::{Arc, PoisonError, RwLock, Weak};
 
 use laravel::view::minijinja::value::merge_maps;
@@ -108,11 +109,11 @@ impl Engine for LivewireEngine {
 
         let compiled_template = environment
             .template_from_str(&prepared)
-            .map_err(|error| template_error(error, template))?;
+            .map_err(|error| template_error(&error, template))?;
 
         let html = compiled_template
             .render(&context)
-            .map_err(|error| template_error(error, template))?;
+            .map_err(|error| template_error(&error, template))?;
 
         Ok(Html::raw(html))
     }
@@ -126,7 +127,7 @@ impl Engine for LivewireEngine {
 pub fn render_inline(
     registry: &Arc<ComponentRegistry>,
     source: &'static str,
-    data: Map<String, serde_json::Value>,
+    data: &Map<String, serde_json::Value>,
 ) -> Result<String, crate::error::LivewireError> {
     let identity = TemplateIdentity {
         name: "inline".to_owned(),
@@ -146,7 +147,7 @@ pub fn render_inline(
     let context = merge_maps([
         crate::jinja_helpers::session_context(crate::session::current().as_ref()),
         crate::jinja_helpers::old_input_context(None),
-        json_map(&data),
+        json_map(data),
     ]);
 
     template
@@ -165,6 +166,10 @@ fn compile_options(config: &LivewireConfig) -> CompileOptions {
 }
 
 /// Builds the environment a `.livewire` template renders in.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the environment takes ownership of the registry's functions and of one clone of it"
+)]
 fn build_environment(
     registry: Arc<ComponentRegistry>,
     finder: Option<Weak<ViewFinder>>,
@@ -186,7 +191,7 @@ fn build_environment(
         configure(&mut environment);
     }
 
-    register_functions(&mut environment, registry);
+    register_functions(&mut environment, &registry);
 
     environment
 }
@@ -195,8 +200,8 @@ fn build_environment(
 ///
 /// A `.html` page renders components with `{{ livewire("counter", {"count": 1}) }}` and puts the
 /// runtime on the page with `{{ livewire_styles() }}` and `{{ livewire_scripts() }}`.
-pub fn register_functions(environment: &mut Environment<'static>, registry: Arc<ComponentRegistry>) {
-    let components = Arc::clone(&registry);
+pub fn register_functions(environment: &mut Environment<'static>, registry: &Arc<ComponentRegistry>) {
+    let components = Arc::clone(registry);
     environment.add_function("livewire", move |name: &str, params: Value, key: Option<Value>| {
         let params = match params.kind() {
             laravel::view::minijinja::value::ValueKind::Undefined | laravel::view::minijinja::value::ValueKind::None => {
@@ -272,14 +277,16 @@ fn endpoints(config: &LivewireConfig) -> Endpoints {
     }
 }
 
-/// The application's encryption key, as the endpoint prefix hashes it.
+/// The application's key as the configuration spells it, which the endpoint prefix hashes.
+///
+/// It must be the same string the provider hashed, so the page's update URI and the registered
+/// route agree.
 fn app_key() -> Option<String> {
     use laravel_core::context::Internals as _;
 
     let context = laravel_core::context::Context::current()?;
-    let key = context.encrypter().ok()?;
 
-    Some(String::from_utf8_lossy(key.key()).into_owned())
+    context.config().app.key.clone()
 }
 
 /// Loads a view a component template extends or includes, from the application's views.
@@ -316,14 +323,14 @@ fn preprocess_blocks(source: &str) -> String {
         let tail = &rest[start..];
 
         if let Some(length) = directive(tail, "livewire_assets") {
-            out.push_str(&format!("{{% if livewire_begin_asset(\"assets:{assets}\") %}}"));
+            let _ = write!(out, "{{% if livewire_begin_asset(\"assets:{assets}\") %}}");
             assets += 1;
             rest = &tail[length..];
         } else if let Some(length) = directive(tail, "endlivewire_assets") {
             out.push_str("{% endif %}");
             rest = &tail[length..];
         } else if let Some(length) = directive(tail, "livewire_script") {
-            out.push_str(&format!("{{% if livewire_begin_asset(\"script:{scripts}\") %}}"));
+            let _ = write!(out, "{{% if livewire_begin_asset(\"script:{scripts}\") %}}");
             scripts += 1;
             rest = &tail[length..];
         } else if let Some(length) = directive(tail, "endlivewire_script") {
@@ -365,13 +372,13 @@ fn json_map(map: &Map<String, serde_json::Value>) -> Value {
 }
 
 /// A template error at its file and line, as the framework reports it.
-fn template_error(error: Error, template: &Template<'_>) -> laravel::Error {
+fn template_error(error: &Error, template: &Template<'_>) -> laravel::Error {
     let mut located = TemplateError::new(error.kind().to_string(), template.path());
 
     if let Some(line) = error.line() {
         located = located.line(line);
     }
-    if let Some(contents) = template.source().ok() {
+    if let Ok(contents) = template.source() {
         located = located.contents(contents);
     }
 

@@ -10,6 +10,10 @@ use crate::assets::FrontendAssets;
 use crate::frontend::Endpoints;
 
 /// Registers every Livewire route on the application's routing definition.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the routes take the endpoints so the provider does not have to clone them"
+)]
 pub fn register(routing: &mut Routing, endpoints: Endpoints) {
     let prefix = endpoints.prefix().to_owned();
     let update = endpoints.update();

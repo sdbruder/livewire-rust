@@ -79,7 +79,10 @@ pub mod snapshot;
 pub mod synthesizers;
 pub mod testing;
 
+pub use self::component::{Call, Component, ComponentContext, ComponentView, LivewireState, Params};
 pub use self::config::LivewireConfig;
+pub use self::provider::LivewireServiceProvider;
+pub use self::registry::ComponentRegistry;
 pub use livewire_rust_macros::{LivewireComponent, component};
 
 /// The items generated code names, which an application never writes.

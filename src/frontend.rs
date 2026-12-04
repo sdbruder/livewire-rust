@@ -127,7 +127,11 @@ mod tests {
     #[test]
     fn the_prefix_is_the_hashed_key() {
         let digest = Sha256::digest(b"base64:test-keylivewire-endpoint");
-        let expected: String = digest[..4].iter().map(|byte| format!("{byte:02x}")).collect();
+        let expected: String = digest[..4].iter().fold(String::new(), |mut text, byte| {
+            use std::fmt::Write as _;
+            let _ = write!(text, "{byte:02x}");
+            text
+        });
 
         assert_eq!(Endpoints::new("base64:test-key").prefix(), format!("/livewire-{expected}"));
         assert_eq!(Endpoints::new("base64:test-key").prefix().len(), "/livewire-".len() + 8);

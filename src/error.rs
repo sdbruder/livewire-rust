@@ -172,7 +172,11 @@ pub enum LivewireError {
 
 impl LivewireError {
     /// The status the browser receives.
-    #[must_use]
+    ///
+    /// # Panics
+    ///
+    /// Panics when `419` stops being a status code, which a Rust update would only do by breaking
+    /// the protocol's own contract.
     pub fn status(&self) -> StatusCode {
         match self {
             Self::MissingHeader
@@ -228,7 +232,6 @@ impl LivewireError {
     /// The response for this error. In debug mode, errors upstream renders as a page answer with
     /// the framework's detailed error page; every other error answers with its status and, for a
     /// `429`, the retry information.
-    #[must_use]
     pub fn into_response(self, debug: bool) -> Response {
         if debug && self.renders_framework_error() {
             return framework_error_page(self);

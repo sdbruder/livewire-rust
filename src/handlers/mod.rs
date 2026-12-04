@@ -36,7 +36,7 @@ pub async fn update(registry: Inject<Arc<ComponentRegistry>>, request: Request) 
     // hits the size guard.
     let limit = config.payload.max_size.unwrap_or(usize::MAX);
     let body = match read_body(request, limit).await {
-        Ok(ReadBody::Bytes(bytes, request)) => (bytes, request),
+        Ok(ReadBody::Bytes(pair)) => *pair,
         Ok(ReadBody::TooLarge { size }) => {
             return LivewireError::PayloadTooLarge {
                 size,
@@ -179,7 +179,7 @@ fn config_is_debug(registry: &ComponentRegistry) -> bool {
 enum ReadBody {
     /// The body, and the request rebuilt around a cheap clone of it so the session and the
     /// action's services still work.
-    Bytes(bytes::Bytes, Request),
+    Bytes(Box<(bytes::Bytes, Request)>),
     /// How large the body was, when it passed the limit.
     TooLarge { size: usize },
     /// The status to answer with when the body could not be read.
@@ -204,7 +204,7 @@ async fn read_body(request: Request, limit: usize) -> Result<ReadBody, Response>
 
     let rebuilt = Request::from_http(http_request(parts, bytes.clone()));
 
-    Ok(ReadBody::Bytes(bytes, rebuilt))
+    Ok(ReadBody::Bytes(Box::new((bytes, rebuilt))))
 }
 
 /// Rebuilds the HTTP request around a clone of its body, without copying the bytes.
@@ -225,8 +225,10 @@ async fn update_one(
 ) -> Result<Value, LivewireError> {
     let id = snapshot.id()?.to_owned();
 
-    // An unchanged reactive child asks to be skipped before its snapshot is even verified.
+    // An unchanged reactive child asks to be skipped before its snapshot is verified. A batch with
+    // no calls at all is not that: it must still prove its snapshot.
     if updates.is_empty()
+        && !calls.is_empty()
         && calls
             .iter()
             .all(|call| call.method == "$commit")

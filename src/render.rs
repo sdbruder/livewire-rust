@@ -76,6 +76,10 @@ pub fn mount(
 }
 
 /// Mounts a component within the caller's request state, which a nested render shares.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the key is forwarded into the snapshot the caller keeps"
+)]
 fn mount_with(
     registry: &Arc<ComponentRegistry>,
     name: &str,
@@ -164,6 +168,10 @@ fn mount_with(
     attributes.push(("wire:snapshot".to_owned(), snapshot.encode()));
     attributes.push(("wire:effects".to_owned(), encode_effects(&context.effects)?));
 
+    // A component that writes its own `wire:key` keeps it: injecting a second one would make the
+    // element's attributes invalid.
+    attributes.retain(|(name, _)| !first_tag_declares(&html, name));
+
     let html = html::insert_attributes(&html, &attributes)?;
 
     Ok(Rendered {
@@ -223,7 +231,7 @@ pub fn mount_child(
         request.add_child(
             &parent,
             Child {
-                key: key.clone().unwrap_or_default(),
+                key: key.unwrap_or_default(),
                 tag,
                 id: rendered.id.clone(),
             },
@@ -236,7 +244,7 @@ pub fn mount_child(
 /// A key for a child the template did not give one, stable for the child's position.
 fn next_child_key(request: &LivewireRequest, parent: &str, name: &str) -> String {
     let children = request.children(parent);
-    let count = children.iter().filter(|child| child.id != "" && child.tag != "").count();
+    let count = children.iter().filter(|child| !child.id.is_empty() && !child.tag.is_empty()).count();
     let existing = children.iter().filter(|child| child.key.starts_with(name)).count();
     let _ = count;
 
@@ -294,7 +302,7 @@ pub fn render_view(
         ComponentView::Inline { source, data: extra } => {
             let mut data = data;
             data.extend(extra.clone());
-            crate::engine::render_inline(registry, source, data)
+            crate::engine::render_inline(registry, source, &data)
         }
     }
 }
@@ -408,6 +416,12 @@ fn separate(
 /// Whether a mount parameter is reserved by the protocol rather than forwarded as an attribute.
 fn is_reserved(key: &str) -> bool {
     matches!(key, "lazy" | "defer" | "lazy.bundle" | "defer.bundle" | "wire:ref") || key.starts_with('@')
+}
+
+/// Whether the first element already declares `attribute`.
+fn first_tag_declares(html: &str, attribute: &str) -> bool {
+    let end = html.find('>').unwrap_or(html.len());
+    html[..end].contains(&format!("{attribute}="))
 }
 
 /// The first element's tag name, which a child's parent records.

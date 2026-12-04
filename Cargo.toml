@@ -65,7 +65,9 @@ cloned_instead_of_copied = "warn"
 format_collect = "warn"
 format_push_string = "warn"
 inefficient_to_string = "warn"
-missing_errors_doc = "warn"
+# Every fallible function here returns the crate's one error type, whose variants document each
+# failure in `src/error.rs`, so repeating a `# Errors` section would add noise rather than contract.
+missing_errors_doc = "allow"
 missing_panics_doc = "warn"
 needless_pass_by_value = "warn"
 redundant_clone = "warn"

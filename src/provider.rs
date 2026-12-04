@@ -91,7 +91,7 @@ where
         // functions a component view uses.
         let page_registry = Arc::clone(&registry);
         app.views().minijinja(move |environment| {
-            crate::engine::register_functions(environment, Arc::clone(&page_registry));
+            crate::engine::register_functions(environment, &page_registry);
         });
 
         crate::routes::register(app.routing(), endpoints);
