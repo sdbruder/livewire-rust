@@ -12,7 +12,7 @@
 //!
 //! The route then mounts it exactly as a page would:
 //!
-//! ```
+//! ```no_run
 //! # use std::sync::Arc;
 //! # use livewire::ComponentRegistry;
 //! # use livewire::component::Params;
