@@ -1,5 +1,8 @@
 # Livewire for Rust
 
+[![CI](https://github.com/sdbruder/livewire-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/sdbruder/livewire-rust/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-localdev.it%2Flivewire--rust-fb70a9)](https://localdev.it/livewire-rust/)
+
 Server-rendered reactive components for [Laravel for Rust](https://laravel.com/rust). This crate is
 the server half of a port of [Livewire](https://livewire.laravel.com) 4.x, pinned to the upstream
 commit `e8ffabe`; the browser runtime under `js/` and `dist/` is Livewire's own and is reused
