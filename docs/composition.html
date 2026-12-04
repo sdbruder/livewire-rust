@@ -80,7 +80,7 @@
     </div>
 
     <h2 id="reactive">Reactive props and modelable children</h2>
-    <p>A field marked <code>#[livewire(reactive)]</code> belongs to the parent whenever the parent renders the child with a parameter of that name. The server stores the parameters the parent passed, lists the reactive field names in the child's <code>memo.props</code>, and applies the parent's value before the child renders.</p>
+    <p>A field marked <code>#[livewire(reactive)]</code> takes its value from the parent: whatever the parent renders the child with, under that name, is the child's value. The server stores the parameters the parent passed, lists the reactive field names in the child's <code>memo.props</code>, and applies the parent's value before the child renders.</p>
 <pre><code>#[derive(Default, LivewireComponent)]
 #[livewire(view = "livewire.nested-child")]
 pub struct NestedChild {
@@ -105,7 +105,7 @@ pub struct Deferred {
 impl Deferred {}</code></pre>
     <p>On mount the server writes <code>"lazyLoaded": false</code> into the snapshot and renders <code>&lt;div&gt;&lt;/div&gt;</code>. The browser fires <code>__lazyLoad</code>, which is a protocol signal rather than a method: the action allowlist accepts it and returns nothing. The update that follows renders the real view, and the snapshot it returns carries <code>"lazyLoaded": true</code>. <code>defer</code> takes the same path in this port: both options produce the same placeholder and the same <code>wire:init</code> signal.</p>
     <div class="callout">
-      <p><strong>The placeholder is the only lazy path.</strong> This port does not force it for state that needs an await. A model reference is fetched in the update pipeline, before the hooks and the render, and page handlers fetch route data before the component mounts. Pass already-fetched rows to a component as props, or hold a <code>ModelRef</code> and let the update resolve it.</p>
+      <p><strong>The placeholder is the only lazy path.</strong> This port does not force it for state that needs an await. A model reference is fetched in the update pipeline, before the update's actions and render, and a page route fetches its data before it mounts the component. Pass already-fetched rows to a component as props, or hold a <code>ModelRef</code> and let the update resolve it.</p>
     </div>
     <p>A lazy child that receives a slot renders its placeholder without that slot content, which appears with the real view. Upstream's placeholder slot is not implemented.</p>
 

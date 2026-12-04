@@ -73,7 +73,7 @@ impl Streamer {
         <tr><td><code>content</code></td><td></td><td>The HTML to write</td></tr>
       </tbody>
     </table></div>
-    <p>Upstream also puts <code>mode</code>, <code>el</code>, and <code>ref</code> in the body, for its element and ref targets. This port sends only the four keys above, which is the <code>directive</code> form the client needs for <code>wire:stream</code>.</p>
+    <p>Upstream also puts <code>mode</code>, <code>el</code>, and <code>ref</code> in the body, for its element and ref targets. This port sends only the four body keys above, which is the <code>directive</code> form the client needs for <code>wire:stream</code>.</p>
     <p>The client reads a stream because of a response header, not because of the content type. It pulls every object that matches <code>{"stream":true</code> through <code>"endStream":true}</code> out of the arriving text, hands each <code>body</code> to the stream handler, and keeps the rest as the payload. That means frames must be concatenated exactly this way: one object after another, nothing between them, and the payload last.</p>
 
     <h2 id="headers">The response headers</h2>
