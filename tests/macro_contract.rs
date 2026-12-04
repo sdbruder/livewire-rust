@@ -11,6 +11,7 @@ fn the_macros_accept_and_reject_the_documented_forms() {
     cases.compile_fail("tests/ui/fail_unknown_field_option.rs");
     cases.compile_fail("tests/ui/fail_generic.rs");
     cases.compile_fail("tests/ui/fail_tuple_struct.rs");
+    cases.compile_fail("tests/ui/fail_authorize_method.rs");
     cases.compile_fail("tests/ui/fail_unknown_method_option.rs");
     cases.compile_fail("tests/ui/fail_unknown_class_option.rs");
     cases.compile_fail("tests/ui/fail_computed_options.rs");

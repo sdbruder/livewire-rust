@@ -1,0 +1,5 @@
+error: `authorize` is generated from the actions' policies: declare a policy with `#[livewire(authorize(path::to::policy))]` on the action it guards
+  --> tests/ui/fail_authorize_method.rs:17:14
+   |
+17 |     async fn authorize(&mut self, method: &str, _context: &livewire::component::ComponentContext) -> livewire::component::Result<boo...
+   |              ^^^^^^^^^

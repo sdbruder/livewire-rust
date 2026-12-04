@@ -943,6 +943,17 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
         let ImplItem::Fn(method) = entry else {
             continue;
         };
+        // A hand-written `authorize` is never called: the generated impl defines the trait's, from
+        // the per-action policies. Refuse it here, where the mistake is, instead of at runtime —
+        // and before the visibility filter, so a private one is refused too.
+        if method.sig.ident == "authorize" {
+            return Err(syn::Error::new(
+                method.sig.ident.span(),
+                "`authorize` is generated from the actions' policies: declare a policy with \
+                 `#[livewire(authorize(path::to::policy))]` on the action it guards",
+            ));
+        }
+
         if !matches!(method.vis, syn::Visibility::Public(_)) {
             continue;
         }
