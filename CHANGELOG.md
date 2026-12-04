@@ -5,6 +5,20 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The feature lab: `laravel-rust`'s `/livewire/lab`, fifteen sections over every capability, deployed
+  at <https://livewire-rust-example.bruder.com.br/livewire/lab> with its own browser suite.
+
+### Fixed
+
+- A renderless, JSON, or redirecting answer carries the signed snapshot; it used to omit it, and the
+  client failed parsing `undefined`.
+- `ComponentContext::xjs` emits the `{expression, params}` list the client iterates; a bare string
+  crashed `supportJsEvaluation`.
+- The derive allows the lints its generated bodies trigger, so a component whose fields are all
+  skipped no longer warns `unreachable expression` in every consumer crate.
+
 ### Changed
 
 - Every page links the stylesheet with a content hash (`style.css?v=…`), so a change to the CSS
