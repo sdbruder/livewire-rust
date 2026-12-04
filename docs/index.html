@@ -38,6 +38,7 @@
     <span>MIT Licence</span>
     <span>no PHP, no Node at runtime</span>
     <span>vendored browser client</span>
+    <span>local hosting: <a href="https://localdev.it/laserstack/">laserstack</a></span>
     <span><a href="https://github.com/sdbruder/livewire-rust">Source on GitHub ↗</a></span>
   </p>
 </div></section>
@@ -138,7 +139,8 @@ route.get("/livewire/counter", livewire::counter);</code></pre>
       <tr><td>Uploads (local disk), previews, streaming, cleanup schedule</td><td>done</td></tr>
       <tr><td>Page components, persistent guards, route context and origin checks</td><td>done</td></tr>
       <tr><td>Model references, pagination, computed properties</td><td>done behind the <code>database</code> feature</td></tr>
-      <tr><td>Form objects, PHP attribute classes, S3 storage</td><td>absent; the reason is in <code>STATUS.md</code></td></tr>
+      <tr><td>Form objects: a nested struct with <code>#[livewire(form)]</code></td><td>done, updated by path</td></tr>
+      <tr><td><code>livewire:form</code> and <code>livewire:attribute</code> generators; S3 storage</td><td>absent; the reason is in <code>STATUS.md</code></td></tr>
     </tbody>
   </table></div>
 </div></section>

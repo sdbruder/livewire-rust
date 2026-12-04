@@ -8,7 +8,8 @@ the server half of a port of [Livewire](https://livewire.laravel.com) 4.x, pinne
 commit `e8ffabe`; the browser runtime under `js/` and `dist/` is Livewire's own and is reused
 unchanged.
 
-The documentation site is at <https://localdev.it/livewire-rust/>, and its source is `docs/`.
+The documentation site is at <https://localdev.it/livewire-rust/>, and its source is `docs/`. What is tested is in `STATUS.md`; the release notes — features, known
+shortcomings, the path to parity, and what differs from PHP by design — are in `CHANGELOG.md`.
 
 ```rust
 use livewire::{LivewireComponent, component};

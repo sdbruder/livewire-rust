@@ -154,9 +154,11 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
    `arr`/`std`/`str`/`int`/`float` are registered, so a component cannot hold a `Post` directly;
    fetched rows must be passed as props. Those adapters are newtypes: a field marked
    `#[livewire(synth(…))]` declares the adapter's type, not a bare `Vec`/`String`.
-7. **The console commands that need a missing feature.** `livewire:attribute` and `livewire:form`
-   generate a PHP attribute class and a form object; this port has neither an attribute engine
-   nor form objects, so the commands would generate something that does nothing.
+7. **Two generator commands.** Form objects themselves exist: a nested struct with
+   `#[livewire(form)]` crosses the wire as one object and the browser updates `field.subfield`
+   paths into it (`tests/forms.rs`). What is missing is the generator: `livewire:form` would write
+   that struct, and `livewire:attribute` has no analogue at all, because a Rust behaviour is a
+   macro, not a class an application registers.
    `livewire:configure-s3-upload-cleanup` exists and answers what upstream answers when the
    temporary disk is not S3: the exact error and a zero exit. Its S3 branch is reported as
    unsupported — the port has no S3 disk, so there is no bucket lifecycle to change — and the local
