@@ -54,26 +54,29 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
    `403`, but there is no policy API on `ComponentContext` to write one against.
 3. **Computed properties.** `computed(...)` is rejected by the macro; `LivewireRequest` already
    memoizes per request, so the storage exists.
-4. **Lazy, defer, islands, slots, SFC modules.** Compilation emits island fragment comments and
+4. **Reactive props and `wire:modelable`.** A parent's change does not reset a child, and a child
+   cannot bind its field to a parent's. The `reactive`/`modelable` field flags are recorded but
+   nothing reads them, and `{skip:true}` is only sent when a batch carries commit calls.
+5. **Lazy, defer, islands, slots, SFC modules.** Compilation emits island fragment comments and
    lazy attributes, but the server does not render placeholders, `__lazyLoad`, `__lazyLoadIsland`,
    `slotFragments`, `islandFragments`, or per-component JS/CSS module routes.
-5. **Model, collection, file, wireable, form, and paginator synthesizers.** Only
+6. **Model, collection, file, wireable, form, and paginator synthesizers.** Only
    `arr`/`std`/`str`/`int`/`float` are registered, so a component cannot hold a `Post` directly;
    fetched rows must be passed as props. Those adapters are newtypes: a field marked
    `#[livewire(synth(…))]` declares the adapter's type, not a bare `Vec`/`String`.
-6. **Uploads.** No `upload-file` or `preview-file` routes.
-7. **Streaming responses.** `LivewireRequest` collects `Stream` chunks, but the handler always
+7. **Uploads.** No `upload-file` or `preview-file` routes.
+8. **Streaming responses.** `LivewireRequest` collects `Stream` chunks, but the handler always
    answers with one JSON body.
-8. **Page components and persistent middleware.** No `RouterLivewireExt::livewire`, no
+9. **Page components and persistent middleware.** No `RouterLivewireExt::livewire`, no
    `memo.path`/`origin`/`route`, no replay of the route's middleware on update.
-9. **Query-string and session property binding end to end.** The derive writes session values and
+10. **Query-string and session property binding end to end.** The derive writes session values and
    the `effects.url` slot exists in the config, but neither path is wired or tested.
-10. **Console commands.** No `make:livewire`, `livewire:config`, `livewire:publish`, and so on.
-11. **PHP protocol fixtures.** The plan's oracle capture was not produced; the protocol is pinned
+11. **Console commands.** No `make:livewire`, `livewire:config`, `livewire:publish`, and so on.
+12. **PHP protocol fixtures.** The plan's oracle capture was not produced; the protocol is pinned
     instead by literal request/response tests in `tests/livewire.rs` and the JS payload spec.
-12. **Playwright suite.** No browser test runs. The server side is verified by HTTP tests, and the
+13. **Playwright suite.** No browser test runs. The server side is verified by HTTP tests, and the
     runtime by upstream's Vitest suite; the DOM behaviour of the vendored client is unverified here.
-13. **Integration application.** Only `Counter` exists. `PostBrowser`, `PostRow`, and
+14. **Integration application.** Only `Counter` exists. `PostBrowser`, `PostRow`, and
     `ContactForm` are not written, and the app has no paginated or uploaded demonstration.
 
 ## Running it
