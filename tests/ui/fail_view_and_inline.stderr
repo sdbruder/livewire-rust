@@ -1,0 +1,8 @@
+error: `view` and `inline` select different templates: use one of them
+ --> tests/ui/fail_view_and_inline.rs:4:1
+  |
+4 | / #[livewire(view = "livewire.bad", inline = "<div></div>")]
+5 | | pub struct Bad {
+6 | |     pub value: String,
+7 | | }
+  | |_^

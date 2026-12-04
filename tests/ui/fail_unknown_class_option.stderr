@@ -1,0 +1,12 @@
+error: a Livewire component needs named fields: its fields cross the wire by name
+ --> tests/ui/fail_unknown_class_option.rs:4:1
+  |
+4 | / #[livewire(inline = "<div></div>")]
+5 | | pub struct Bad;
+  | |_______________^
+
+error: unknown `#[component(..)]` option `sticky`: expected layout, title, transition, lazy, defer, or isolate
+ --> tests/ui/fail_unknown_class_option.rs:7:13
+  |
+7 | #[component(sticky)]
+  |             ^^^^^^

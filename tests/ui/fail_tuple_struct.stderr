@@ -1,0 +1,5 @@
+error: a Livewire component needs named fields: its fields cross the wire by name
+ --> tests/ui/fail_tuple_struct.rs:4:1
+  |
+4 | pub struct Bad(pub String);
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^

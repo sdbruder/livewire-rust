@@ -1,0 +1,5 @@
+error: unknown `#[livewire(..)]` field option: expected skip, locked, modelable, reactive, synth(..), url(..), session(..), or validate(..)
+ --> tests/ui/fail_unknown_field_option.rs:5:16
+  |
+5 |     #[livewire(shareable)]
+  |                ^^^^^^^^^

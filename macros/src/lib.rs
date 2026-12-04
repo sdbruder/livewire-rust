@@ -190,73 +190,104 @@ impl FieldOptions {
 }
 
 /// Parses `as = "q", use = "replace", always_show = true, except = "…"`.
+///
+/// `as` and `use` are Rust keywords, so the group is read as token trees instead of through syn's
+/// structured parsing, which refuses a keyword where it expects an identifier.
 fn parse_url_options(content: ParseStream<'_>) -> syn::Result<UrlOptions> {
     let mut options = UrlOptions::default();
+    let entries = entries(content)?;
+    let mut index = 0;
 
-    while !content.is_empty() {
-        let key: Ident = content.parse()?;
-        content.parse::<Token![=]>()?;
+    while index < entries.len() {
+        let key = entries[index].clone();
+        let Some(value) = entries.get(index + 2).cloned() else {
+            return Err(syn::Error::new(key.span(), "each `url(..)` option needs `key = value`"));
+        };
+        index += 3;
 
         match key.to_string().as_str() {
-            "as" => options.as_name = Some(content.parse::<LitStr>()?.value()),
-            "use" => {
-                let use_as: Ident = content.parse()?;
-                match use_as.to_string().as_str() {
-                    "push" => options.push = true,
-                    "replace" => options.push = false,
+            "as" => options.as_name = Some(string(&value)?),
+            "use" => match string(&value)?.as_str() {
+                "push" => options.push = true,
+                "replace" => options.push = false,
+                other => {
+                    return Err(syn::Error::new(
+                        value.span(),
+                        format!("`url(use = ..)` accepts `push` or `replace`, not `{other}`"),
+                    ));
+                }
+            },
+            "always_show" => {
+                let always = match value.to_string().as_str() {
+                    "true" => true,
+                    "false" => false,
                     other => {
-                        return Err(syn::Error::new_spanned(
-                            use_as,
-                            format!("`url(use = ..)` accepts `push` or `replace`, not `{other}`"),
+                        return Err(syn::Error::new(
+                            value.span(),
+                            format!("`url(always_show = ..)` accepts `true` or `false`, not `{other}`"),
                         ));
                     }
-                }
+                };
+                options.always_show = always;
             }
-            "always_show" => {
-                let value: syn::LitBool = content.parse()?;
-                options.always_show = value.value();
-            }
-            "except" => options.except = Some(content.parse::<LitStr>()?.value()),
+            "except" => options.except = Some(string(&value)?),
             other => {
-                return Err(syn::Error::new_spanned(
-                    key,
+                return Err(syn::Error::new(
+                    key.span(),
                     format!("unknown `url(..)` option `{other}`: expected as, use, always_show, or except"),
                 ));
             }
-        }
-
-        if content.peek(Token![,]) {
-            content.parse::<Token![,]>()?;
         }
     }
 
     Ok(options)
 }
 
-/// Parses `key = "component-key"`.
+/// Parses `key = "component-key"`, whose keys and values are ordinary identifiers.
 fn parse_session_options(content: ParseStream<'_>) -> syn::Result<SessionOptions> {
     let mut options = SessionOptions::default();
+    let entries = entries(content)?;
+    let mut index = 0;
 
-    while !content.is_empty() {
-        let key: Ident = content.parse()?;
-        content.parse::<Token![=]>()?;
+    while index < entries.len() {
+        let key = entries[index].clone();
+        let Some(value) = entries.get(index + 2).cloned() else {
+            return Err(syn::Error::new(key.span(), "each `session(..)` option needs `key = value`"));
+        };
+        index += 3;
 
         match key.to_string().as_str() {
-            "key" => options.key = Some(content.parse::<LitStr>()?.value()),
+            "key" => options.key = Some(string(&value)?),
             other => {
-                return Err(syn::Error::new_spanned(
-                    key,
+                return Err(syn::Error::new(
+                    key.span(),
                     format!("unknown `session(..)` option `{other}`: expected key"),
                 ));
             }
         }
-
-        if content.peek(Token![,]) {
-            content.parse::<Token![,]>()?;
-        }
     }
 
     Ok(options)
+}
+
+/// The `key`, `=` and `value` tokens of an options group, in order.
+fn entries(content: ParseStream<'_>) -> syn::Result<Vec<proc_macro2::TokenTree>> {
+    let tokens: proc_macro2::TokenStream = content.parse()?;
+
+    Ok(tokens
+        .into_iter()
+        .filter(|token| !matches!(token, proc_macro2::TokenTree::Punct(punct) if punct.as_char() == ','))
+        .collect())
+}
+
+/// A token that must be a string literal.
+fn string(token: &proc_macro2::TokenTree) -> syn::Result<String> {
+    match token {
+        proc_macro2::TokenTree::Literal(literal) => {
+            syn::parse_str::<LitStr>(&literal.to_string()).map(|literal| literal.value())
+        }
+        other => Err(syn::Error::new(other.span(), "expected a string literal")),
+    }
 }
 
 /// Parses validation rules such as `required, max_length(255)` into the framework's rule syntax.

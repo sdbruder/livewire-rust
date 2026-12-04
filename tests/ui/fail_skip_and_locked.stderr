@@ -1,0 +1,5 @@
+error: `skip` cannot be combined with `locked`, `modelable`, `reactive`, or `synth`: a skipped field never crosses the wire
+ --> tests/ui/fail_skip_and_locked.rs:5:5
+  |
+5 |     #[livewire(skip, locked)]
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^

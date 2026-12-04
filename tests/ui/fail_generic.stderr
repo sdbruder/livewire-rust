@@ -1,0 +1,5 @@
+error: a Livewire component cannot be generic: its fields cross the wire by name
+ --> tests/ui/fail_generic.rs:4:15
+  |
+4 | pub struct Bad<T> {
+  |               ^^^

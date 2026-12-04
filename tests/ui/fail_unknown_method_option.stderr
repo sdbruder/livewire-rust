@@ -1,0 +1,12 @@
+error: a Livewire component needs named fields: its fields cross the wire by name
+ --> tests/ui/fail_unknown_method_option.rs:4:1
+  |
+4 | / #[livewire(inline = "<div></div>")]
+5 | | pub struct Bad;
+  | |_______________^
+
+error: unknown `#[livewire(..)]` method option: expected on = "event", renderless, json, async, or authorize(..)
+ --> tests/ui/fail_unknown_method_option.rs:9:16
+  |
+9 |     #[livewire(cached)]
+  |                ^^^^^^

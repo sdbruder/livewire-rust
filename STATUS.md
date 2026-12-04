@@ -40,6 +40,8 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `wire:model` updates and typed action parameters | done | `tests/livewire.rs` |
 | Effects: `html`, `dispatches`, `xjs`, `redirect`, `skipRender` | done | `tests/livewire.rs` |
 | Nested components: mount, record on parent, stub on re-render | done | `src/render.rs` |
+| Macro compile contract: accepted and rejected forms | done | `tests/macro_contract.rs` with 8 `tests/ui` cases |
+| `url(as, use, always_show, except)` accepts Rust keywords | done | `tests/ui/pass_component.rs` |
 | Auto-injection that never doubles an explicit helper | done | `tests/livewire.rs` (runtime appears once) |
 
 ## Not implemented yet
@@ -57,7 +59,8 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
    `slotFragments`, `islandFragments`, or per-component JS/CSS module routes.
 5. **Model, collection, file, wireable, form, and paginator synthesizers.** Only
    `arr`/`std`/`str`/`int`/`float` are registered, so a component cannot hold a `Post` directly;
-   fetched rows must be passed as props.
+   fetched rows must be passed as props. Those adapters are newtypes: a field marked
+   `#[livewire(synth(…))]` declares the adapter's type, not a bare `Vec`/`String`.
 6. **Uploads.** No `upload-file` or `preview-file` routes.
 7. **Streaming responses.** `LivewireRequest` collects `Stream` chunks, but the handler always
    answers with one JSON body.
