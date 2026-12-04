@@ -106,6 +106,22 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
   component declares `next`, `previous`, and `go` itself, each one line over the framework's
   paginator.
 
+## Known divergences
+
+These are accepted gaps inside features the matrix calls done. Each is visible in the source rather
+than hidden:
+
+- `#[livewire(modelable)]` is parsed, and `memo.bindings` is read by the child-render path, but
+  nothing writes it: a modelable child behaves as an ordinary child.
+- `temporary_file_upload.disk` and `.cleanup` are not read. The local disk is the only one, and the
+  schedule from `docs/uploads.md` is the cleanup.
+- A component's JavaScript and CSS module endpoints exist, but neither `scriptModule` nor
+  `styleModule` is emitted in the effects, so a module is not loaded by a render.
+- `component_layout` and the `layout`/`title` class options are accepted and inert: a page
+  component extends its layout in its own view, as `page::render_page` documents.
+- `Option<ModelRef<T>>` and `Vec<ModelRef<T>>` are refused by the macro, with the message named in
+  `docs/model-synths.md`.
+
 ## Not implemented yet
 
 These are gaps, not placeholders: nothing below is faked or stubbed, it is simply absent.
@@ -174,6 +190,10 @@ npm ci && npm run test:run && npm run build
 cd ../laravel-rust
 cargo test --all-targets
 cargo run            # then open http://127.0.0.1:8000/livewire/counter
+
+# the documentation site (static, no build step)
+cd livewire-rust
+php -S 127.0.0.1:8117 -t docs
 ```
 
 ## Design decisions worth knowing

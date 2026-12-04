@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting started — livewire·rust</title>
+<meta name="description" content="Install livewire-rust in a Laravel Rust application, register the provider, write a component and its Jinja view, serve a page, and test the result.">
+<link rel="canonical" href="https://localdev.it/livewire-rust/docs.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Getting started — livewire·rust">
+<meta property="og:description" content="From an empty application to an interactive component in four files.">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%23fb70a9' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#fb70a9"/></svg><span>livewire<span class="brand-dim">·rust</span></span></a>
+  <nav class="site">
+    <a href="index.html">Overview</a><a href="docs.html" aria-current="page">Docs</a><a href="reference.html">Reference</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
+  </nav>
+</div></header>
+<div class="wrap docs-layout">
+  <aside class="toc">
+    <p class="toc-title">Guide</p>
+    <a href="docs.html" aria-current="page">Getting started</a>
+    <a href="components.html">Components</a>
+    <a href="actions.html">Actions &amp; validation</a>
+    <a href="composition.html">Composition</a>
+    <a href="uploads.html">File uploads</a>
+    <a href="streaming.html">Streaming</a>
+    <a href="pages.html">Pages &amp; guards</a>
+    <a href="persistence.html">Models &amp; persistence</a>
+    <a href="internals.html">Protocol internals</a>
+    <a href="reference.html">Reference</a>
+  </aside>
+  <article class="prose">
+    <h1>Getting started</h1>
+    <p class="lede">Four files: a dependency, a provider line, a component, and a page that mounts it.</p>
+
+    <h2>Requirements</h2>
+    <ul>
+      <li>Rust 1.99 or newer, edition 2024;</li>
+      <li>a <a href="https://github.com/laravel/rust-framework">Laravel Rust</a> application, on framework <code>0.1.4</code>;</li>
+      <li>nothing else. No PHP, no Node, no build step on the server: the browser client is embedded in the crate.</li>
+    </ul>
+
+    <h2 id="install">Install</h2>
+<pre><code># Cargo.toml
+[dependencies]
+livewire-rust = { path = "../livewire-rust" }
+# or, with model references and pagination:
+# livewire-rust = { path = "../livewire-rust", features = ["database"] }</code></pre>
+    <p>The library name is <code>livewire</code>, so the first line of a file that uses it is <code>use livewire::…</code>.</p>
+
+    <h2>Register the provider</h2>
+    <p>The application adds one provider. Its closure registers the components and any custom behaviour; it runs once, when the provider registers.</p>
+<pre><code>use livewire::LivewireServiceProvider;
+
+Application::configure().with_providers(|providers| {
+    providers.add(LivewireServiceProvider::new(
+        |components: &amp;mut livewire::ComponentRegistry| {
+            components
+                .register::&lt;crate::livewire::counter::Counter&gt;("counter")
+                .expect("the counter component is registered once");
+        },
+    ));
+})</code></pre>
+    <div class="callout">
+      <p><strong>Startup is strict.</strong> The provider boots only with a valid application encryption key, because that key signs every snapshot, and it reports a missing component directory instead of rendering an empty site later.</p>
+    </div>
+
+    <h2>Write a component</h2>
+    <p>A component is a struct plus an annotated impl. The derive maps fields to their wire roles; the impl declares the actions.</p>
+<pre><code>// src/livewire/counter.rs
+use livewire::{LivewireComponent, component};
+
+#[derive(Default, LivewireComponent)]
+#[livewire(view = "livewire.counter")]
+pub struct Counter {
+    pub count: i32,
+    pub step: i32,
+    #[livewire(validate(required, max_length(10)))]
+    pub label: String,
+    #[livewire(locked)]
+    pub id: String,
+}
+
+#[livewire::component]
+impl Counter {
+    pub fn increment(&amp;mut self) {
+        self.count += self.step;
+    }
+}</code></pre>
+    <p>The view is a Jinja file beside the other views, named after the component. Its markup must have one root element, which the runtime annotates with <code>wire:id</code>, <code>wire:name</code>, the snapshot, and the effects.</p>
+<pre><code>&lt;!-- resources/views/livewire/counter.livewire --&gt;
+&lt;div&gt;
+  &lt;h2 data-count&gt;{{ count }}&lt;/h2&gt;
+  &lt;input wire:model.live="step" type="number" min="1"&gt;
+  &lt;button wire:click="increment"&gt;Add&lt;/button&gt;
+&lt;/div&gt;</code></pre>
+
+    <h2>Mount it from a page</h2>
+    <p>An ordinary page template embeds the component with <code>livewire(name, props, key)</code>:</p>
+<pre><code>&lt;!-- resources/views/livewire/counter-page.html --&gt;
+{% extends "layouts.app" %}
+{% block content %}
+  {{ livewire("counter", {"count": 5}, "counter-main") }}
+{% endblock %}</code></pre>
+<pre><code>// src/routes/web.rs
+pub fn routes(route: &amp;mut Router) {
+    route.get("/livewire/counter", livewire::counter);
+}</code></pre>
+    <p>The handler for that route returns the page view. The styles and scripts inject themselves into HTML responses when <code>inject_assets</code> is on; the page may also call <code>{{ livewire_styles() }}</code> and <code>{{ livewire_scripts() }}</code> itself, and then injection leaves it alone.</p>
+
+    <h2>Or render the component as the page</h2>
+    <p>A page component has no surrounding template: its own view extends the layout, and the route answers with its markup.</p>
+<pre><code>// the page's view: resources/views/livewire/post-browser.livewire
+{% extends "layouts.app" %}
+{% block content %}&lt;h1&gt;Posts&lt;/h1&gt;{% endblock %}</code></pre>
+<pre><code>// the route
+pub async fn posts(registry: Inject&lt;Arc&lt;ComponentRegistry&gt;&gt;) -&gt; Response {
+    let html = livewire::page::render_page(&amp;registry, "post-browser", Params::default())
+        .expect("the page mounts");
+    Response::html(html)
+}</code></pre>
+    <p>Route parameters and route guards belong to the routing layer; pass what the component needs as props. See <a href="pages.html">Pages &amp; guards</a>.</p>
+
+    <h2>Commands</h2>
+<pre><code>laravel make:livewire counter            <span class="muted"># module and .livewire view</span>
+laravel make:livewire pages.posts --mfc  <span class="muted"># module beside a view file</span>
+laravel livewire:config                  <span class="muted"># print the resolved configuration</span>
+laravel livewire:publish --assets        <span class="muted"># serve the runtime from public/</span></code></pre>
+    <p><code>livewire:make</code> is an alias of <code>make:livewire</code>. The rest are in the <a href="reference.html#commands">reference</a>.</p>
+
+    <h2>Test it</h2>
+    <p>The crate ships the same path the browser takes: an application test renders the page, reads the snapshot out of the HTML, and posts an update to the real endpoint.</p>
+<pre><code>#[laravel::test]
+async fn a_click_increments_the_counter(app: Application) {
+    let page = parse(&amp;app.get("/livewire/counter").await.text());
+
+    let response = app
+        .post(&amp;page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&amp;page, &amp;page.snapshot,
+             json!({"step": 2}),
+             json!([{"method": "increment", "params": [], "metadata": {}}])))
+        .await;
+
+    response.assert_ok();
+}</code></pre>
+    <p>Single components can also be driven directly through the testing harness, which mounts, runs an action, and asserts on the result: <code>assert_set</code>, <code>assert_see</code>, <code>assert_dont_see</code>, <code>assert_dispatched</code>, <code>assert_redirected_to</code>.</p>
+
+    <h2>Configuration</h2>
+    <p>Every setting has the upstream default. An application overrides any of them with a <code>LivewireConfig</code> section in its own configuration; without one, <code>LivewireConfig::of</code> returns the defaults. The full table is in the <a href="reference.html#config">reference</a>.</p>
+
+    <div class="actions">
+      <a class="btn primary" href="components.html">Components</a>
+      <a class="btn" href="internals.html">Protocol internals</a>
+    </div>
+  </article>
+</div>
+<footer class="site"><div class="wrap">
+  <p>livewire-rust — the Livewire 4 protocol, implemented in Rust for Laravel Rust.</p>
+  <p class="muted">Content follows the upstream documentation; behaviour follows the pinned Livewire 4.x source.</p>
+</div></footer>
+</body>
+</html>

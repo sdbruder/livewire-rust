@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference — livewire·rust</title>
+<meta name="description" content="The livewire-rust reference: commands, configuration defaults, endpoints, error statuses, testing assertions, the client directives that ship, and the feature matrix.">
+<link rel="canonical" href="https://localdev.it/livewire-rust/reference.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Reference — livewire·rust">
+<meta property="og:description" content="Commands, configuration, endpoints, errors, testing and the feature matrix.">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%23fb70a9' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#fb70a9"/></svg><span>livewire<span class="brand-dim">·rust</span></span></a>
+  <nav class="site">
+    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html" aria-current="page">Reference</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
+  </nav>
+</div></header>
+<div class="wrap docs-layout">
+  <aside class="toc">
+    <p class="toc-title">Guide</p>
+    <a href="docs.html">Getting started</a>
+    <a href="components.html">Components</a>
+    <a href="actions.html">Actions &amp; validation</a>
+    <a href="composition.html">Composition</a>
+    <a href="uploads.html">File uploads</a>
+    <a href="streaming.html">Streaming</a>
+    <a href="pages.html">Pages &amp; guards</a>
+    <a href="persistence.html">Models &amp; persistence</a>
+    <a href="internals.html">Protocol internals</a>
+    <a href="reference.html" aria-current="page">Reference</a>
+  </aside>
+  <article class="prose">
+    <h1>Reference</h1>
+    <p class="lede">The tables that answer “what is it called, and what is the default”.</p>
+
+    <h2 id="commands">Commands</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>make:livewire &lt;name&gt;</code></td><td>Writes a component and its view. Options: <code>--class</code>, <code>--sfc</code> (default), <code>--mfc</code>, <code>--inline</code>, <code>--js</code>, <code>--css</code>, <code>--test</code>, <code>--force</code>, <code>--path</code>.</td></tr>
+        <tr><td><code>livewire:make &lt;name&gt;</code></td><td>Alias of <code>make:livewire</code>, same options.</td></tr>
+        <tr><td><code>livewire:config</code></td><td>Prints the resolved <code>LivewireConfig</code>.</td></tr>
+        <tr><td><code>livewire:layout &lt;name&gt;</code></td><td>Writes a layout a page component can extend.</td></tr>
+        <tr><td><code>livewire:convert &lt;name&gt;</code></td><td>Converts between the single-file and module-plus-view forms; <code>--remove-view</code> deletes the leftover view.</td></tr>
+        <tr><td><code>livewire:publish [--assets]</code></td><td>Copies the runtime and stubs into <code>public/vendor/livewire</code>; the server then serves the published build.</td></tr>
+        <tr><td><code>livewire:stubs</code></td><td>Writes the stubs <code>make:livewire</code> copies, so an application can change them.</td></tr>
+        <tr><td><code>livewire:configure-s3-upload-cleanup</code></td><td>Reports the upstream not-an-S3-disk error on the local disk; the bucket-lifecycle branch is unsupported here, and the local directory is pruned by the schedule instead.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="config">Configuration</h2>
+    <p>The section is a <code>LivewireConfig</code>. Without one, <code>LivewireConfig::of</code> returns these defaults.</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Field</th><th>Default</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>component_locations</code></td><td><code>resources/views/components</code>, <code>resources/views/livewire</code></td><td>directories searched for component views, in order</td></tr>
+        <tr><td><code>component_namespaces</code></td><td><code>layouts</code> → <code>resources/views/layouts</code>; <code>pages</code> → <code>resources/views/pages</code></td><td>namespaces that resolve against a directory</td></tr>
+        <tr><td><code>component_layout</code></td><td><code>layouts::app</code></td><td>the view that wraps a page component</td></tr>
+        <tr><td><code>component_placeholder</code></td><td><code>None</code></td><td>the view a lazy component shows; <code>None</code> uses the built-in placeholder</td></tr>
+        <tr><td><code>make_command</code></td><td><code>kind: Sfc</code>, <code>emoji: true</code>, others <code>false</code></td><td>the defaults of <code>make:livewire</code></td></tr>
+        <tr><td><code>component_path</code></td><td><code>src/livewire</code></td><td>where generated modules go</td></tr>
+        <tr><td><code>view_path</code></td><td><code>resources/views/livewire</code></td><td>where generated views go</td></tr>
+        <tr><td><code>temporary_file_upload</code></td><td>rules <code>required</code>, <code>file</code>, <code>max:12288</code>; 16 preview extensions; 5 minutes; cleanup on</td><td>how temporary uploads are stored, validated, previewed, and expired</td></tr>
+        <tr><td><code>render_on_redirect</code></td><td><code>false</code></td><td>whether a redirecting component renders before the redirect</td></tr>
+        <tr><td><code>legacy_model_binding</code></td><td><code>false</code></td><td>whether <code>wire:model</code> may bind a model directly</td></tr>
+        <tr><td><code>inject_assets</code></td><td><code>true</code></td><td>whether HTML responses get the runtime injected</td></tr>
+        <tr><td><code>navigate</code></td><td>progress bar on, <code>#2299dd</code></td><td>how <code>wire:navigate</code> presents a visit</td></tr>
+        <tr><td><code>inject_morph_markers</code></td><td><code>true</code></td><td>morph comments around conditionals and loops</td></tr>
+        <tr><td><code>smart_wire_keys</code></td><td><code>true</code></td><td>derived keys for components inside loops</td></tr>
+        <tr><td><code>pagination_theme</code></td><td><code>Tailwind</code></td><td>the CSS framework the pagination views target</td></tr>
+        <tr><td><code>release_token</code></td><td><code>"a"</code></td><td>the token a redeployment changes, which expires old snapshots</td></tr>
+        <tr><td><code>csp_safe</code></td><td><code>false</code></td><td>serve and run the CSP-safe build</td></tr>
+        <tr><td><code>asset_url</code></td><td><code>None</code></td><td>a base URL for the runtime, when it is not served by the application</td></tr>
+        <tr><td><code>update_uri</code></td><td><code>None</code></td><td>a path for the update endpoint other than the default</td></tr>
+        <tr><td><code>payload.max_size</code></td><td><code>1048576</code></td><td>bytes of request body; <code>None</code> disables the guard</td></tr>
+        <tr><td><code>payload.max_nesting_depth</code></td><td><code>10</code></td><td>property path depth</td></tr>
+        <tr><td><code>payload.max_calls</code></td><td><code>50</code></td><td>method calls per request</td></tr>
+        <tr><td><code>payload.max_components</code></td><td><code>200</code></td><td>components per request</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="endpoints">Endpoints</h2>
+    <p>Every path starts with a prefix derived from the application key: <code>/livewire-</code> and the first eight hex characters of <code>SHA-256(app key + "livewire-endpoint")</code>. The pages never hard-code it; the snapshot and the script configuration carry it.</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Path</th><th>Method</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>{prefix}/update</code></td><td>POST</td><td>the update endpoint</td></tr>
+        <tr><td><code>{prefix}/upload-file</code></td><td>POST</td><td>a temporary upload</td></tr>
+        <tr><td><code>{prefix}/preview-file/{filename}</code></td><td>GET</td><td>a temporary file whose kind may be previewed</td></tr>
+        <tr><td><code>{prefix}/livewire.js</code>, <code>livewire.min.js</code>, <code>livewire.csp.min.js</code>, and their <code>.map</code> files</td><td>GET</td><td>the browser runtime</td></tr>
+        <tr><td><code>{prefix}/js/{component}.js</code></td><td>GET</td><td>a component's JavaScript module</td></tr>
+        <tr><td><code>{prefix}/css/{component}.css</code></td><td>GET</td><td>a component's scoped style module</td></tr>
+        <tr><td><code>{prefix}/css/{component}.global.css</code></td><td>GET</td><td>a component's global style module</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="errors">Statuses</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Status</th><th>When</th></tr></thead>
+      <tbody>
+        <tr><td>404</td><td>no <code>X-Livewire</code> header, a body that is not JSON, a malformed component, call, or snapshot, an update from another origin, a retired release token on a custom endpoint</td></tr>
+        <tr><td>419</td><td>a failed checksum, a release-token mismatch, an unknown or forbidden action, an update to a locked property, a typed hydration failure</td></tr>
+        <tr><td>429</td><td>the checksum-failure allowance is spent: <em>Too many invalid Livewire requests. Please try again later.</em></td></tr>
+        <tr><td>500</td><td>an unknown component or synthesizer, an unknown property, or a payload, component-count, call-count, or nesting-depth guard</td></tr>
+        <tr><td>401</td><td>an upload endpoint with an invalid signature</td></tr>
+        <tr><td>403</td><td>a signed temporary-file reference that does not hold, or a denied action</td></tr>
+        <tr><td>422</td><td>an upload that breaks its rules</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="testing">Testing</h2>
+    <p>The harness mounts a component, runs it, and asserts on the result. The assertions that exist:</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Assertion</th><th>Checks</th></tr></thead>
+      <tbody>
+        <tr><td><code>assert_set(path, value)</code></td><td>a property after an update, at a dot path</td></tr>
+        <tr><td><code>assert_see(text)</code> / <code>assert_dont_see(text)</code></td><td>the rendered HTML</td></tr>
+        <tr><td><code>assert_dispatched(event)</code></td><td>a browser event in the effects</td></tr>
+        <tr><td><code>assert_redirected_to(url)</code></td><td>a redirect effect</td></tr>
+      </tbody>
+    </table></div>
+    <p>For anything else, animate the real endpoint: <code>GET</code> the page, read <code>wire:snapshot</code> out of the HTML, and <code>POST</code> an update with the <code>X-Livewire</code> header. That path never skips the checksum.</p>
+
+    <h2 id="directives">Directives in the browser</h2>
+    <p>The runtime is upstream's, unchanged, so its directives behave as upstream documents them. They are client features: the server never sees them.</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Directive</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td><code>wire:model</code>, <code>.live</code>, <code>.blur</code>, <code>.change</code>, <code>.debounce</code></td><td>two-way binding, with modifiers</td></tr>
+        <tr><td><code>wire:click</code>, <code>wire:submit</code></td><td>dispatch an action</td></tr>
+        <tr><td><code>wire:show</code>, <code>wire:text</code>, <code>wire:bind</code></td><td>reactive display without a request</td></tr>
+        <tr><td><code>wire:loading</code>, <code>wire:dirty</code>, <code>wire:offline</code></td><td>state of the pending or failing request</td></tr>
+        <tr><td><code>wire:poll</code>, <code>wire:init</code>, <code>wire:intersect</code>, <code>wire:sort</code></td><td>timed, immediate, viewport, and drag interactions</td></tr>
+        <tr><td><code>wire:transition</code>, <code>wire:cloak</code>, <code>wire:ignore</code>, <code>wire:replace</code></td><td>animation and DOM control</td></tr>
+        <tr><td><code>wire:navigate</code>, <code>wire:current</code>, <code>wire:confirm</code></td><td>navigation and confirmation</td></tr>
+        <tr><td><code>wire:ref</code>, <code>wire:stream</code>, <code>wire:key</code></td><td>references, streamed regions, stable identity</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="status">Feature matrix</h2>
+    <p>The authoritative list is <code>STATUS.md</code> in the repository. Its summary:</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Area</th><th>State</th></tr></thead>
+      <tbody>
+        <tr><td>Protocol: snapshots, checksum, release tokens, limits, error statuses</td><td>done</td></tr>
+        <tr><td>Components: derive, attributes, lifecycle, actions, validation, events, effects</td><td>done</td></tr>
+        <tr><td>Composition: nesting, slots, reactive props, modelable, lazy, islands, modules, SFC</td><td>done</td></tr>
+        <tr><td>Uploads, previews, streaming, cleanup schedule</td><td>done</td></tr>
+        <tr><td>Pages, route context, origin check, persistent guards</td><td>done</td></tr>
+        <tr><td>Model references, pagination, computed properties</td><td>done behind <code>database</code></td></tr>
+        <tr><td>Form objects, PHP attribute classes</td><td>absent; see <code>STATUS.md</code></td></tr>
+        <tr><td>S3 storage</td><td>absent; the cleanup command says so</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="actions">
+      <a class="btn primary" href="internals.html">Protocol internals</a>
+      <a class="btn" href="https://github.com/sdbruder/livewire-rust/blob/main/STATUS.md">STATUS.md ↗</a>
+    </div>
+  </article>
+</div>
+<footer class="site"><div class="wrap">
+  <p>livewire-rust — the Livewire 4 protocol, implemented in Rust for Laravel Rust.</p>
+  <p class="muted">Content follows the upstream documentation; behaviour follows the pinned Livewire 4.x source.</p>
+</div></footer>
+</body>
+</html>

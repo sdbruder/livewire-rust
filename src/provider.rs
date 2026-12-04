@@ -94,7 +94,7 @@ where
             crate::engine::register_functions(environment, &page_registry);
         });
 
-        crate::routes::register(app.routing(), endpoints);
+        crate::routes::register(app.routing(), endpoints, registry.config().upload_throttle());
 
         app.commands().add::<crate::commands::MakeLivewire>();
         app.commands().add::<crate::commands::LivewireMake>();

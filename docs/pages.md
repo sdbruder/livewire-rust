@@ -14,6 +14,7 @@ component through `/livewire/update`, which is not that route. Register a
 
 ```rust
 use laravel::http::{Request, Response, StatusCode};
+// `Request::user::<U>()` comes from the auth module; import it where you build the guard.
 use livewire::context::PageContext;
 use livewire::persistent::PersistentMiddleware;
 
@@ -22,7 +23,9 @@ pub struct SignedIn;
 #[livewire::__private::async_trait]
 impl PersistentMiddleware for SignedIn {
     async fn handle(&self, request: &Request, page: &PageContext) -> Option<Response> {
-        if page.path == "/dashboard" && !request.has_session_user() {
+        let user = request.user::<crate::models::User>().await.ok().flatten();
+
+        if page.path == "/dashboard" && user.is_none() {
             return Some(Response::new("").with_status(StatusCode::UNAUTHORIZED));
         }
 

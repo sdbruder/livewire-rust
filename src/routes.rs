@@ -14,7 +14,11 @@ use crate::frontend::Endpoints;
     clippy::needless_pass_by_value,
     reason = "the routes take the endpoints so the provider does not have to clone them"
 )]
-pub fn register(routing: &mut Routing, endpoints: Endpoints) {
+pub fn register(
+    routing: &mut Routing,
+    endpoints: Endpoints,
+    upload_throttle: Option<laravel::http::middleware::Throttle>,
+) {
     let prefix = endpoints.prefix().to_owned();
     let update = endpoints.update();
 
@@ -38,7 +42,11 @@ pub fn register(routing: &mut Routing, endpoints: Endpoints) {
 
     routing.web(move |route| {
         route.post(&update, crate::handlers::update);
-        route.post(&upload, crate::uploads::store);
+        let upload_route = route.post(&upload, crate::uploads::store);
+
+        if let Some(throttle) = upload_throttle {
+            upload_route.middleware(throttle);
+        }
         route.get(&preview, crate::uploads::preview);
     });
 }

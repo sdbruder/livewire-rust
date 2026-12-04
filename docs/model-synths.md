@@ -103,8 +103,9 @@ an unknown class cannot even name a type to instantiate.
 
 ### 5. Only `ModelRef<T>` in phase 1
 
-`Option<ModelRef<T>>` and `Vec<ModelRef<T>>` are refused by the macro with a message naming phase 2,
-rather than silently hydrating to the wrong thing. A nullable relation is written as an empty
+`Option<ModelRef<T>>` and `Vec<ModelRef<T>>` are refused by the macro with the message
+`a 'model' field is declared as ModelRef<Model>, as in pub post: ModelRef<Post>`, rather than
+silently hydrating to the wrong thing. A nullable relation is written as an empty
 reference (`Default`), which `unresolved()` reports as `None`.
 
 ### 6. The hook's name

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>livewire·rust — Livewire components for Laravel Rust</title>
+<meta name="description" content="The Livewire 4 protocol implemented in Rust for Laravel Rust: typed components, snapshots, uploads, streams, page components and guards, on the unchanged upstream JavaScript client.">
+<link rel="canonical" href="https://localdev.it/livewire-rust/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="livewire·rust">
+<meta property="og:title" content="livewire·rust — Livewire components for Laravel Rust">
+<meta property="og:description" content="Typed Rust components, the same wire protocol, the same browser client: the Livewire 4 server contract, ported.">
+<meta property="og:url" content="https://localdev.it/livewire-rust/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%23fb70a9' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#fb70a9"/></svg><span>livewire<span class="brand-dim">·rust</span></span></a>
+  <nav class="site">
+    <a href="index.html" aria-current="page">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
+  </nav>
+</div></header>
+
+<main>
+<section class="hero"><div class="wrap">
+  <p class="eyebrow">livewire 4 protocol · laravel rust</p>
+  <h1>Reactive components.<br>Written in Rust.</h1>
+  <p class="lede">Livewire shows its power in Laravel because the browser and the server agree on one contract: a snapshot in the HTML, an update endpoint, and a client that swaps what comes back. This crate implements that contract for <strong>Laravel Rust</strong> — typed components instead of PHP classes, Jinja templates instead of Blade, and the upstream JavaScript runtime exactly as it ships.</p>
+  <div class="actions">
+    <a class="btn primary" href="docs.html#install">Get started</a>
+    <a class="btn" href="docs.html">Read the guide</a>
+  </div>
+  <p class="hero-meta">
+    <span>MIT Licence</span>
+    <span>no PHP, no Node at runtime</span>
+    <span>vendored browser client</span>
+    <span><a href="https://github.com/sdbruder/livewire-rust">Source on GitHub ↗</a></span>
+  </p>
+</div></section>
+
+<section id="why"><div class="wrap">
+  <p class="kicker">01 · The shape of it</p>
+  <h2>One protocol. Two languages.</h2>
+  <p class="section-lede">The port keeps every wire detail the client depends on and changes only the server's authoring model. A page renders a snapshot; the browser posts updates; the server answers with HTML and effects.</p>
+  <div class="stats">
+    <div class="stat"><b>1</b><span>update endpoint, with the headers, ordering, and limits the client expects</span></div>
+    <div class="stat"><b>HMAC</b><span>checksum over every snapshot, plus release tokens and a failure rate limit</span></div>
+    <div class="stat"><b>0</b><span>Node processes on the server: the bundles are embedded and served from Rust</span></div>
+    <div class="stat"><b>100%</b><span>of upstream JavaScript reused, with its test suite in place</span></div>
+  </div>
+</div></section>
+
+<section id="features"><div class="wrap">
+  <p class="kicker">02 · What you write</p>
+  <h2>Components as Rust types, views as Jinja.</h2>
+  <div class="features grid">
+    <article class="card">
+      <h3>Typed components</h3>
+      <p>A struct with <code>#[derive(LivewireComponent)]</code> and an impl with <code>#[livewire::component]</code>. Fields carry their wire role: <code>skip</code>, <code>locked</code>, <code>modelable</code>, <code>reactive</code>, <code>session</code>, <code>url</code>, <code>validate</code>.</p>
+    </article>
+    <article class="card">
+      <h3>Snapshots with a checksum</h3>
+      <p>State travels as <code>{data, memo, checksum}</code>. The server signs it with the application key, refuses a tampered body with <code>419</code>, and rate-limits repeated failures.</p>
+    </article>
+    <article class="card">
+      <h3>Jinja templates</h3>
+      <p>Views are <code>.livewire</code> files on MiniJinja, with <code>&lt;livewire:name /&gt;</code>, <code>@if</code>, <code>@this</code>, <code>@entangle</code>, <code>@island</code> and the morph markers the client's DOM diff needs.</p>
+    </article>
+    <article class="card">
+      <h3>Uploads and streams</h3>
+      <p>Signed temporary uploads with previews and rules, and streamed answers that arrive as frames before the final payload — the client handles both without a change.</p>
+    </article>
+    <article class="card">
+      <h3>Pages and guards</h3>
+      <p>A page component mounts from a route, records its path, method, and origin in the snapshot, and replays registered guards on every update it drives.</p>
+    </article>
+    <article class="card">
+      <h3>Persistence</h3>
+      <p>Model references behind the <code>database</code> feature, paginators built from the page's own path and query, computed properties with request memo and cache.</p>
+    </article>
+  </div>
+</div></section>
+
+<section id="quickstart"><div class="wrap">
+  <p class="kicker">03 · Quickstart</p>
+  <h2>From a route to a counter in four files.</h2>
+  <p class="section-lede">This is the demo application in <code>laravel-rust</code>, reduced to the essentials.</p>
+<pre><code>// src/livewire/counter.rs
+#[derive(Default, livewire::LivewireComponent)]
+#[livewire(view = "livewire.counter")]
+pub struct Counter {
+    #[livewire(locked)]
+    pub id: String,
+    #[livewire(validate(required, max_length(255)))]
+    pub step: String,
+    pub count: u32,
+}
+
+#[livewire::component]
+impl Counter {
+    pub fn increment(&amp;mut self) {
+        self.count += 1;
+    }
+}</code></pre>
+<pre><code>&lt;!-- resources/views/livewire/counter.livewire --&gt;
+&lt;div&gt;
+  &lt;h1 wire:text="count"&gt;&lt;/h1&gt;
+  &lt;button wire:click="increment"&gt;+1&lt;/button&gt;
+&lt;/div&gt;</code></pre>
+<pre><code>// src/app.rs — register the component with the provider
+providers.add(LivewireServiceProvider::new(|components| {
+    components.register::&lt;Counter&gt;("counter").expect("registered once");
+}));
+
+// src/routes/web.rs — serve a page
+route.get("/livewire/counter", livewire::counter);</code></pre>
+  <p>Then load the page and press the button. No JavaScript is written for it: the vendored client sends the update and swaps the HTML.</p>
+  <div class="actions">
+    <a class="btn primary" href="docs.html#install">Install it</a>
+    <a class="btn" href="internals.html">See the protocol</a>
+  </div>
+</div></section>
+
+<section id="honest"><div class="wrap">
+  <p class="kicker">04 · Honest scope</p>
+  <h2>What is here, and what is not.</h2>
+  <p class="section-lede">A port that claims everything has stopped reading its own tests. <code>STATUS.md</code> in the repository is the source of truth; the summary below is current.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Area</th><th>State</th></tr></thead>
+    <tbody>
+      <tr><td>Components, snapshots, checksums, hydration, updates</td><td>done, with HTTP and browser tests</td></tr>
+      <tr><td>Views, direct injection, nesting, slots, lazy, islands, modules, single-file components</td><td>done</td></tr>
+      <tr><td>Actions, validation, events, effects, redirects, downloads, JS evaluation</td><td>done</td></tr>
+      <tr><td>Uploads (local disk), previews, streaming, cleanup schedule</td><td>done</td></tr>
+      <tr><td>Page components, persistent guards, route context and origin checks</td><td>done</td></tr>
+      <tr><td>Model references, pagination, computed properties</td><td>done behind the <code>database</code> feature</td></tr>
+      <tr><td>Form objects, PHP attribute classes, S3 storage</td><td>absent; the reason is in <code>STATUS.md</code></td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+</main>
+
+<footer class="site"><div class="wrap">
+  <p>livewire-rust — the Livewire 4 protocol, implemented in Rust for Laravel Rust.</p>
+  <p class="muted">Content follows the upstream documentation; behaviour follows the pinned Livewire 4.x source. JavaScript is upstream's, under the MIT Licence, © Caleb Porzio.</p>
+</div></footer>
+</body>
+</html>

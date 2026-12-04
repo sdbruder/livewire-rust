@@ -239,10 +239,8 @@ impl ComponentContext {
 
         let rules = component.validation_rules();
 
-        eprintln!("VALIDATE data={data:?}");
         match rules.validate(&data).await {
             Ok(()) => {
-                eprintln!("VALIDATE ok");
                 Ok(())
             }
             Err(laravel::validation::ValidationError::Invalid(invalid)) => {
@@ -275,10 +273,12 @@ impl ComponentContext {
         let request = crate::context::LivewireRequest::current().unwrap_or_default();
         let id = self.id.clone();
         let field = field.into();
-        let message = Value::from(message.into());
+        // The client's `$errors.first(field)` reads `messages[0]`, so each field maps to a list of
+        // messages, as upstream sends it.
+        let messages = Value::Array(vec![Value::from(message.into())]);
 
         request.change(&id, |state| {
-            state.errors.insert(field, message);
+            state.errors.insert(field, messages);
         });
     }
 
