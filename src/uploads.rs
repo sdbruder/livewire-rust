@@ -249,6 +249,43 @@ pub fn filename_is_safe(filename: &str) -> bool {
         && filename != "."
 }
 
+/// Deletes the temporary uploads older than `age`, and reports how many it deleted.
+///
+/// A scheduled task runs this: an upload the browser never finished has no owner after its signed
+/// URL expires, so the directory would otherwise keep it forever. A missing directory is not an
+/// error; neither is a file that vanished while it was being read.
+pub async fn prune(directory: &Path, age: std::time::Duration) -> std::io::Result<usize> {
+    let mut entries = match tokio::fs::read_dir(directory).await {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(error),
+    };
+
+    let mut deleted = 0;
+
+    while let Some(entry) = entries.next_entry().await? {
+        let Ok(metadata) = entry.metadata().await else {
+            continue;
+        };
+
+        if !metadata.is_file() {
+            continue;
+        }
+
+        let old_enough = metadata
+            .modified()
+            .ok()
+            .and_then(|modified| modified.elapsed().ok())
+            .is_some_and(|elapsed| elapsed >= age);
+
+        if old_enough && tokio::fs::remove_file(entry.path()).await.is_ok() {
+            deleted += 1;
+        }
+    }
+
+    Ok(deleted)
+}
+
 /// The largest file the configured rules allow, in bytes, when they declare `max:<kilobytes>`.
 ///
 /// The rules are the framework's rule strings; this endpoint reads the size rule out of them,
@@ -477,5 +514,44 @@ mod tests {
         assert!(!filename_is_safe("../x"));
         assert!(!filename_is_safe("a/b"));
         assert!(!filename_is_safe("a\\b"));
+    }
+}
+
+#[cfg(test)]
+mod prune_tests {
+    use std::time::Duration;
+
+    use super::prune;
+
+    async fn count_entries(directory: &std::path::Path) -> usize {
+        let mut entries = tokio::fs::read_dir(directory).await.expect("the directory");
+        let mut count = 0;
+
+        while entries.next_entry().await.expect("an entry").is_some() {
+            count += 1;
+        }
+
+        count
+    }
+
+    #[tokio::test]
+    async fn prune_deletes_what_is_old_enough_and_keeps_the_rest() {
+        let directory = std::env::temp_dir().join(format!("livewire-prune-{}", laravel::str::random(8)));
+        tokio::fs::create_dir_all(&directory).await.expect("a directory to prune");
+        tokio::fs::write(directory.join("one.txt"), b"one").await.expect("a file");
+        tokio::fs::write(directory.join("two.txt"), b"two").await.expect("another file");
+
+        assert_eq!(prune(&directory, Duration::from_secs(3_600)).await.expect("a prune"), 0, "fresh files stay");
+        assert_eq!(count_entries(&directory).await, 2);
+
+        assert_eq!(prune(&directory, Duration::ZERO).await.expect("a prune"), 2, "and old enough means old enough");
+        assert_eq!(count_entries(&directory).await, 0);
+
+        tokio::fs::remove_dir(&directory).await.expect("cleanup");
+
+        assert_eq!(
+            prune(&directory, Duration::ZERO).await.expect("a missing directory is not an error"),
+            0
+        );
     }
 }

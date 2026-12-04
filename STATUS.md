@@ -85,6 +85,8 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | A streamed answer sends its frames before the payload, with the stream headers | done | `tests/livewire.rs`, `tests/browser` |
 | An update's snapshot carries the page's path, method, and origin — whatever method rendered the page — and another origin is refused | done | `tests/livewire.rs` |
 | A `PersistentMiddleware` guard runs on every update of the page it names | done | `tests/livewire.rs` |
+| Expired temporary uploads are pruned, and a fresh one survives | done | `src/uploads.rs` (unit) |
+| `livewire:configure-s3-upload-cleanup` answers the upstream non-S3 error | done | demo app, `cargo run -- livewire:configure-s3-upload-cleanup` |
 | Lifecycle hooks run in registration order and report what each event knows | done | `cargo test --lib hooks` |
 | `page::render_page` names the component it could not find | done | `cargo test --lib page` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
@@ -139,9 +141,10 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
 7. **The console commands that need a missing feature.** `livewire:attribute` and `livewire:form`
    generate a PHP attribute class and a form object; this port has neither an attribute engine
    nor form objects, so the commands would generate something that does nothing.
-   `livewire:configure-s3-upload-cleanup` schedules a cleanup task: the framework ships no
-   scheduled-task API at all (`laravel_rust_console` has no `schedule` module), and the port has no
-   S3 disk, so there is nothing for the command to configure.
+   `livewire:configure-s3-upload-cleanup` exists and answers what upstream answers when the
+   temporary disk is not S3: the exact error and a zero exit. Its S3 branch is reported as
+   unsupported — the port has no S3 disk, so there is no bucket lifecycle to change — and the local
+   disk it does ship is pruned by a scheduled `livewire::uploads::prune`.
 8. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
     no PHP application was executed.
 9. **A browser test, outside CI.** `playwright.config.ts` starts the demo application on an
@@ -150,9 +153,11 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
     child. They pass, and they found four server bugs that no HTTP test could (see the table above).
     CI still runs only the server-side gates, because a browser image and the database step are the
     host's to provide.
-10. **Upload cleanup and S3.** Uploads work end to end, streaming included. What remains is the
-    scheduled cleanup of expired temporary files — blocked on the missing scheduler named in item 7 —
-    and S3 storage. Of the configured rules only `max:<kilobytes>` is read.
+10. **S3 storage.** Uploads work end to end, streaming included. The local temporary directory is
+    pruned daily by the schedule (`livewire::uploads::prune`, tested for both branches), and the
+    cleanup command reports the upstream error for a non-S3 disk. S3 itself is absent, so the
+    command's bucket-lifecycle branch answers that it is unsupported. Of the configured rules only
+    `max:<kilobytes>` is read.
 
 
 

@@ -108,6 +108,14 @@ pub struct LivewireMake {
 #[command(name = "livewire:config", about = "Show the resolved Livewire configuration")]
 pub struct LivewireConfigCommand;
 
+/// Reports whether the temporary upload disk needs a bucket lifecycle, which only an S3 disk has.
+#[derive(Debug, clap::Parser)]
+#[command(
+    name = "livewire:configure-s3-upload-cleanup",
+    about = "Configure temporary file upload s3 directory to automatically cleanup files older than 24hrs"
+)]
+pub struct ConfigureS3UploadCleanup;
+
 /// Writes a layout a page component can render inside.
 #[derive(Debug, clap::Parser)]
 #[command(name = "livewire:layout", about = "Create a layout view for page components")]
@@ -293,6 +301,28 @@ impl Stubs {
         for path in &written {
             console.line(format!("published {}", path.display()));
         }
+
+        Ok(())
+    }
+}
+
+#[laravel::console::command]
+impl ConfigureS3UploadCleanup {
+    async fn handle(self, console: &mut Console, config: Section<LivewireConfig>) -> laravel::Result<()> {
+        // Only an S3 disk has a bucket lifecycle to configure. The port ships the local disk, whose
+        // directory a scheduled `livewire::uploads::prune` empties, so a disk named `s3` is
+        // reported as unsupported instead of pretending the bucket was changed.
+        if config.temporary_file_upload.disk.as_deref() != Some("s3") {
+            console.error(
+                "Configuration ['livewire.temporary_file_upload.disk'] is not set to a disk with an S3 driver.",
+            );
+
+            return Ok(());
+        }
+
+        console.error(
+            "This port does not talk to S3: schedule livewire::uploads::prune for the local disk instead.",
+        );
 
         Ok(())
     }

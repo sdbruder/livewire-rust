@@ -99,6 +99,7 @@ where
         app.commands().add::<crate::commands::MakeLivewire>();
         app.commands().add::<crate::commands::LivewireMake>();
         app.commands().add::<crate::commands::LivewireConfigCommand>();
+        app.commands().add::<crate::commands::ConfigureS3UploadCleanup>();
         app.commands().add::<crate::commands::Layout>();
         app.commands().add::<crate::commands::Convert>();
         app.commands().add::<crate::commands::Publish>();

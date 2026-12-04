@@ -110,3 +110,27 @@ demo accumulates the lines in a field for that reason; upstream behaves the same
 | browser: `setInputFiles` on the demo | the name renders, `$errors` is empty, no console error |
 | browser: over-size file | the error appears and no file is stored |
 | stream: raw body | the four headers, ordered frames, and a final parseable payload |
+
+## Cleanup
+
+The temporary directory holds uploads nobody finished. Prune it from the schedule:
+
+```rust
+Application::configure().with_schedule(|schedule, _| {
+    schedule
+        .call(|| async {
+            let _ = livewire::uploads::prune(
+                std::path::Path::new("storage/app/private/livewire-tmp"),
+                std::time::Duration::from_secs(24 * 60 * 60),
+            )
+            .await;
+        })
+        .name("livewire:prune-uploads")
+        .daily();
+});
+```
+
+`prune` deletes the files older than the age it is given and reports how many it deleted; a missing
+directory is not an error. `livewire:configure-s3-upload-cleanup` exists for upstream parity: on the
+local disk it prints upstream's own not-an-S3-disk error, and it reports the S3 lifecycle branch as
+unsupported, since this port has no S3 disk.
