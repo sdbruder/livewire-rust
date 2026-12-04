@@ -83,7 +83,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Local uploads: a signed URL, a stored file, and the field holding it | done | `tests/livewire.rs`, `tests/browser` |
 | A preview is served only for an extension the configuration allows | done | `tests/livewire.rs` |
 | A streamed answer sends its frames before the payload, with the stream headers | done | `tests/livewire.rs`, `tests/browser` |
-| An update's snapshot carries the page's path, method, and origin, and another origin is refused | done | `tests/livewire.rs` |
+| An update's snapshot carries the page's path, method, and origin — whatever method rendered the page — and another origin is refused | done | `tests/livewire.rs` |
 | A `PersistentMiddleware` guard runs on every update of the page it names | done | `tests/livewire.rs` |
 | Lifecycle hooks run in registration order and report what each event knows | done | `cargo test --lib hooks` |
 | `page::render_page` names the component it could not find | done | `cargo test --lib page` |

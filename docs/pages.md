@@ -1,7 +1,10 @@
 # Pages, guards, and navigation
 
 A component's page is part of its snapshot. At mount, the `RememberPage` middleware records the
-request's path, method, and origin in `memo`; an update carries them back.
+request's path, method, and origin in `memo`; an update carries them back. Every request that
+renders a page is recorded, whatever its method, so a page that a form submission re-renders keeps
+its context. The Livewire endpoints are excluded: the browser marks them with `X-Livewire`, and
+they render no page.
 
 ## Guards that outlive the page
 

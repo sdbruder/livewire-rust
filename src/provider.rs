@@ -159,7 +159,10 @@ impl Middleware for RememberPage {
         let (parts, body) = http.into_parts();
         let request = Request::from_http(laravel::axum::http::Request::from_parts(parts, body));
 
-        if matches!(method.as_str(), "GET" | "HEAD")
+        // Every request that renders a page is remembered, whatever its method, so a page a form
+        // submission re-renders carries its route context too. The browser sends the Livewire
+        // header only to the update and upload endpoints, which render no page.
+        if request.header("x-livewire").is_none()
             && let Some(livewire) = crate::context::LivewireRequest::current()
         {
             livewire.remember_page(request.path(), &method, &request.origin());
