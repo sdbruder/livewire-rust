@@ -120,6 +120,16 @@ fn mount_with(
 
     registry.run_hooks(&HookEvent::BeforeMount { name });
 
+    // A lazy (or deferred) component renders its placeholder first: the browser fires
+    // `wire:init="__lazyLoad"` and the update that follows renders the real view.
+    let lazy = {
+        let options = component.class_options();
+        options.lazy || options.defer
+    };
+    if lazy {
+        context.memo.insert("lazyLoaded".to_owned(), Value::Bool(false));
+    }
+
     let html = {
         let _mounting = request.push_mounting(&id);
 
@@ -146,7 +156,13 @@ fn mount_with(
             context.add_effect("dispatches", Value::Array(dispatches));
         }
 
-        render_component(registry, &*component, &context.id, name, request)?
+        if lazy {
+            // The placeholder must be one root element, because the wire attributes are injected
+            // into it; the browser replaces its contents when the component loads.
+            String::from("<div></div>")
+        } else {
+            render_component(registry, &*component, &context.id, name, request)?
+        }
     };
 
     component.dehydrate(&mut context)?;
@@ -174,6 +190,9 @@ fn mount_with(
     ];
     if let Some(key) = &key {
         attributes.push(("wire:key".to_owned(), key.clone()));
+    }
+    if lazy {
+        attributes.push(("wire:init".to_owned(), "__lazyLoad".to_owned()));
     }
     attributes.push(("wire:snapshot".to_owned(), snapshot.encode()));
     attributes.push(("wire:effects".to_owned(), encode_effects(&context.effects)?));
@@ -912,6 +931,11 @@ pub async fn update(
     component.dehydrate(&mut context)?;
     context.add_effect("html", Value::from(html));
     class_effects(&*component, &mut context);
+
+    // The first update renders what the mount left out; from then on the component is loaded.
+    if snapshot.memo_value("lazyLoaded").is_some() {
+        context.memo.insert("lazyLoaded".to_owned(), Value::Bool(true));
+    }
 
 
     let snapshot = snapshot_for(

@@ -64,6 +64,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Lifecycle hooks: `registry.hook(..)` sees before/after mount, update, and call | done | `src/hooks.rs`, `tests/testing.rs` |
 | Authorization: a policy refuses an action, which answers `403` | done | `tests/livewire.rs` |
 | Validation errors reach the browser through `memo.errors` | done | `tests/testing.rs` |
+| Lazy and deferred components render a placeholder with `wire:init="__lazyLoad"`, then their view | done | `tests/livewire.rs` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet
