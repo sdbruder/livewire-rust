@@ -42,6 +42,7 @@ use syn::{
 /// | `modelable` | A parent may bind it with `wire:model` |
 /// | `reactive` | A parent's change resets the component |
 /// | `synth(path::to::Synth)` | A synthesizer reads and writes it |
+/// | `form` | A struct of wire-public fields crosses the wire as one object |
 /// | `url` / `url(as = "q", use = "replace", always_show = true, except = "a")` | Follows the query string |
 /// | `session` / `session(key = "component-key")` | Persists in the session |
 /// | `validate(required, max_length(255))` | Validation rules |
@@ -99,6 +100,7 @@ struct FieldOptions {
     modelable: bool,
     reactive: bool,
     synth: Option<Path>,
+    form: bool,
     url: Option<UrlOptions>,
     session: Option<SessionOptions>,
     rules: Vec<String>,
@@ -144,6 +146,10 @@ impl FieldOptions {
                 options.synth = Some(content.parse()?);
                 return Ok(());
             }
+            if meta.path.is_ident("form") {
+                options.form = true;
+                return Ok(());
+            }
             if meta.path.is_ident("url") {
                 options.url = Some(if meta.input.peek(syn::token::Paren) {
                     let content;
@@ -176,6 +182,14 @@ impl FieldOptions {
                  synth(..), url(..), session(..), or validate(..)",
             ))
         })?;
+
+        if options.form && (options.synth.is_some() || options.session.is_some() || options.locked || options.skip) {
+            return Err(syn::Error::new_spanned(
+                attribute,
+                "`form` cannot be combined with `synth`, `session`, `locked`, or `skip`: a form object \
+                 carries its own fields",
+            ));
+        }
 
         if options.skip && (options.locked || options.modelable || options.reactive || options.synth.is_some()) {
             return Err(syn::Error::new_spanned(
@@ -458,7 +472,7 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
     let dehydrate = fields
         .iter()
         .filter(|(_, _, options)| !options.skip)
-        .map(|(ident, _ty, options)| {
+        .map(|(ident, ty, options)| {
             let field_name = ident.to_string();
 
             if let Some(path) = &options.synth {
@@ -468,6 +482,22 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                     {
                         data.insert(::std::string::String::from(#field_name), value);
                         synth_meta.insert(::std::string::String::from(#field_name), ::livewire::__private::serde_json::Value::Object(meta));
+                    }
+                };
+            }
+
+            if options.form {
+                // A form object crosses the wire as a plain object of its own fields, as
+                // `FormObjectSynth` writes it; there is no `s:` envelope and no reference, because
+                // the form is a value the component owns.
+                return quote! {
+                    {
+                        let mut fields = ::livewire::__private::serde_json::Map::new();
+                        <#ty as ::livewire::component::LivewireState>::dehydrate_fields(&self.#ident, &mut fields);
+                        data.insert(
+                            ::std::string::String::from(#field_name),
+                            ::livewire::__private::serde_json::Value::Object(fields),
+                        );
                     }
                 };
             }
@@ -522,6 +552,18 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                             ),
                             message: error.to_string(),
                         })?;
+                    }
+                };
+            }
+
+            if options.form {
+                // Only the fields present are read, so a consolidated update that carries one path
+                // of the form leaves its siblings alone.
+                return quote! {
+                    if let ::core::option::Option::Some(::livewire::__private::serde_json::Value::Object(fields)) =
+                        data.get(#field_name)
+                    {
+                        <#ty as ::livewire::component::LivewireState>::hydrate_fields(&mut self.#ident, fields)?;
                     }
                 };
             }
@@ -585,6 +627,24 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                                 <Self as ::livewire::component::LivewireState>::component_name(),
                             ),
                         });
+                    }
+                };
+            }
+
+            if options.form {
+                return quote! {
+                    #field_name => {
+                        if let ::livewire::__private::serde_json::Value::Object(fields) = value {
+                            <#ty as ::livewire::component::LivewireState>::hydrate_fields(&mut self.#ident, &fields)?;
+                        } else {
+                            return ::core::result::Result::Err(::livewire::error::LivewireError::HydrationFailed {
+                                property: ::std::string::String::from(#field_name),
+                                component: ::std::string::String::from(
+                                    <Self as ::livewire::component::LivewireState>::component_name(),
+                                ),
+                                message: ::std::string::String::from("a form object is an object of its fields"),
+                            });
+                        }
                     }
                 };
             }
