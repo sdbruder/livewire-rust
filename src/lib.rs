@@ -78,6 +78,7 @@ pub mod session;
 pub mod snapshot;
 pub mod synthesizers;
 pub mod hooks;
+pub mod page;
 pub mod testing;
 
 pub use self::component::{Call, Component, ComponentContext, ComponentView, LivewireState, Params};
