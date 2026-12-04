@@ -225,18 +225,14 @@ async fn update_one(
 ) -> Result<Value, LivewireError> {
     let id = snapshot.id()?.to_owned();
 
-    // An unchanged reactive child asks to be skipped before its snapshot is verified. A batch with
-    // no calls at all is not that: it must still prove its snapshot.
-    if updates.is_empty()
-        && !calls.is_empty()
-        && calls
-            .iter()
-            .all(|call| call.method == "$commit")
-    {
+    // A batch with no calls at all must still prove its snapshot, so the checksum comes first.
+    verify_checksum(registry, state, snapshot).await?;
+
+    // An unchanged reactive child is answered without a render, but only after its snapshot is
+    // verified: a caller that cannot prove it owns the component learns nothing.
+    if crate::render::should_skip(registry, snapshot, &updates, &calls) {
         return Ok(serde_json::json!({"skip": true, "id": id}));
     }
-
-    verify_checksum(registry, state, snapshot).await?;
 
     let http = state.http_request();
     let updated = crate::render::update(registry, snapshot, updates, calls, http).await?;

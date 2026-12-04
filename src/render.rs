@@ -214,6 +214,55 @@ fn mount_with(
     })
 }
 
+/// Whether an update can be answered with `skip` instead of a render.
+///
+/// Upstream's rule: a child whose parent rendered it this request, whose props are all unchanged,
+/// whose calls are only `$commit`, and which holds no bindings needs no render at all.
+#[must_use]
+pub fn should_skip(
+    registry: &Arc<ComponentRegistry>,
+    snapshot: &Snapshot,
+    updates: &Map<String, Value>,
+    calls: &[Call],
+) -> bool {
+    if !updates.is_empty() || calls.is_empty() {
+        return false;
+    }
+
+    if !calls.iter().all(|call| call.method == "$commit") {
+        return false;
+    }
+
+    let Ok(id) = snapshot.id() else { return false };
+
+    let props: Vec<&str> = snapshot
+        .memo_value("props")
+        .and_then(Value::as_array)
+        .map(|names| names.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    if props.is_empty() {
+        return false;
+    }
+
+    if snapshot
+        .memo_value("bindings")
+        .and_then(Value::as_object)
+        .is_some_and(|bindings| !bindings.is_empty())
+    {
+        return false;
+    }
+
+    let _ = registry;
+    let request = state();
+    let Some(provided) = request.read(id, |state| state.provided_props.clone()).flatten() else {
+        return false;
+    };
+
+    props
+        .iter()
+        .all(|name| snapshot.data.get(*name) == provided.get(*name))
+}
+
 /// Mounts a component that another component's template renders, and records it on its parent.
 ///
 /// # Errors
@@ -242,6 +291,13 @@ pub fn mount_child(
             .into_iter()
             .find(|child| child.key == key)
     {
+        // The child re-renders only if these differ from what it already holds, so the params the
+        // parent passes now are kept for its own payload in this batch.
+        if let Params::Named(names) = &params {
+            let names = names.clone();
+            request.change(&existing.id, |state| state.provided_props = Some(names));
+        }
+
         return Ok(format!(
             "<{tag} wire:id=\"{id}\" wire:name=\"{name}\"{key}></{tag}>",
             tag = existing.tag,
@@ -510,6 +566,19 @@ fn snapshot_for(
 
     if component.class_options().isolate {
         memo.insert("isolate".to_owned(), Value::Bool(true));
+    }
+
+    // The parent drives these: an update compares them before it decides to render the child at all.
+    if let Some(fields) = registry.wire_fields(name) {
+        let reactive: Vec<Value> = fields
+            .iter()
+            .filter(|field| field.reactive)
+            .map(|field| Value::from(field.name))
+            .collect();
+
+        if !reactive.is_empty() {
+            memo.insert("props".to_owned(), Value::Array(reactive));
+        }
     }
 
     // The browser's `$errors` bag reads these, so a field the server rejected keeps its message
@@ -817,16 +886,42 @@ pub async fn update(
         .and_then(Value::as_str)
         .map(str::to_owned);
 
+    // The parent may already have handed this child the props it passed in this request; the
+    // component's own state is replaced below, so its params are carried across by hand.
+    let provided_props = request.read(&id, |state| state.provided_props.clone()).flatten();
+
     request.register(
         &id,
         ComponentState {
             name: name.clone(),
             parent,
+            provided_props,
             ..ComponentState::default()
         },
     );
 
     let mut context = ComponentContext::updating(id.clone(), name.clone(), http);
+
+    // The children this component rendered last time are the ones its view will meet again: each
+    // becomes a stub in the new markup, keeping its own ID rather than mounting afresh.
+    for (key, child) in snapshot.children() {
+        let Some(parts) = child.as_array() else { continue };
+        let (Some(tag), Some(child_id)) = (
+            parts.first().and_then(Value::as_str),
+            parts.get(1).and_then(Value::as_str),
+        ) else {
+            continue;
+        };
+
+        request.add_child(
+            &id,
+            Child {
+                key,
+                tag: tag.to_owned(),
+                id: child_id.to_owned(),
+            },
+        );
+    }
 
     component.hydrate_fields(&snapshot.data)?;
     {
@@ -834,6 +929,16 @@ pub async fn update(
         component.boot()?;
         component.initialize(&mut context)?;
         component.hydrate(&mut context)?;
+    }
+
+    // A reactive prop takes the value its parent passed in this request, so a changed parent
+    // resets the child before it renders.
+    if let Some(provided) = request.read(&id, |state| state.provided_props.clone()).flatten() {
+        for field in fields.iter().filter(|field| field.reactive) {
+            if let Some(value) = provided.get(field.name) {
+                component.set_field(field.name, value.clone())?;
+            }
+        }
     }
 
     registry.run_hooks(&HookEvent::BeforeUpdate { name: &name, id: &id });

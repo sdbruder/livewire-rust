@@ -68,6 +68,8 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Island actions answer with `effects.islandFragments` instead of `effects.html`, in the action's mode | done | `tests/livewire.rs`, `cargo test --lib render` |
 | Page components: `page::render_page` mounts a component whose view extends the layout, and it stays live | done | `tests/livewire.rs` |
 | `@script`/`@assets` block preprocessing: numbering, both counters apart, and ordinary Jinja untouched | done | `cargo test --lib engine` |
+| Reactive props: a child takes its parent's value, and an unchanged child answers `{skip:true}` | done | `tests/livewire.rs` |
+| An update keeps the children its snapshot recorded, so a parent's render stubs them instead of remounting | done | `tests/livewire.rs` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet
@@ -91,9 +93,9 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
 5. **Computed property options.** `#[livewire(computed)]` works and memoizes per request, but
    `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at compile time:
    caching needs the cache store and an async phase this port does not have.
-6. **Reactive props and `wire:modelable`.** A parent's change does not reset a child, and a child
-   cannot bind its field to a parent's. The `reactive`/`modelable` field flags are recorded but
-   nothing reads them, and `{skip:true}` is only sent when a batch carries commit calls.
+6. **`wire:modelable` bindings.** A reactive prop now resets its child and an unchanged child skips
+   its render, but a child still cannot *bind* its own field to a parent's: `memo.bindings` and
+   `bindingsDirectives` are absent, so `#[livewire(modelable)]` is recorded and not read.
 5. **Lazy, defer, islands, slots, SFC modules.** Compilation emits island fragment comments and
    lazy attributes, but the server does not render placeholders, `__lazyLoad`, `__lazyLoadIsland`,
    `slotFragments`, `islandFragments`, or per-component JS/CSS module routes.
