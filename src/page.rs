@@ -16,7 +16,7 @@
 //! # use std::sync::Arc;
 //! # use livewire::ComponentRegistry;
 //! # use livewire::component::Params;
-//! # fn run(registry: Arc<ComponentRegistry>) -> livewire::Result<()> {
+//! # fn run(registry: Arc<ComponentRegistry>) -> livewire::component::Result<()> {
 //! let html = livewire::page::render_page(&registry, "post-browser", Params::default())?;
 //! # let _ = html;
 //! # Ok(())
