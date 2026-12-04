@@ -54,6 +54,17 @@ pub struct Child {
     pub id: String,
 }
 
+/// The page a component was rendered from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageContext {
+    /// The path the page was requested at, such as `/livewire/counter`.
+    pub path: String,
+    /// The method it was requested with.
+    pub method: String,
+    /// The origin it was requested from.
+    pub origin: String,
+}
+
 /// The state one component has within one request: what it rendered, and what it asks the browser
 /// to do.
 #[derive(Debug, Clone, Default)]
@@ -134,6 +145,8 @@ pub struct LivewireRequest {
     persistent: Mutex<Map<String, Value>>,
     /// The HTTP request being handled, so an action can read the signed-in user or a service.
     http: Mutex<Option<Arc<laravel::http::Request>>>,
+    /// The page a component was rendered from, which an update replays.
+    page: Mutex<Option<PageContext>>,
 }
 
 impl LivewireRequest {
@@ -194,6 +207,21 @@ impl LivewireRequest {
     /// Registers a component's state, replacing any state under the same ID.
     pub fn register(&self, id: &str, state: ComponentState) {
         Self::lock(&self.components).insert(id.to_owned(), state);
+    }
+
+    /// Remembers the page this request rendered, which a mount records and an update replays.
+    pub fn remember_page(&self, path: &str, method: &str, origin: &str) {
+        *Self::lock(&self.page) = Some(PageContext {
+            path: path.to_owned(),
+            method: method.to_owned(),
+            origin: origin.to_owned(),
+        });
+    }
+
+    /// The page this request rendered, when one did.
+    #[must_use]
+    pub fn page(&self) -> Option<PageContext> {
+        Self::lock(&self.page).clone()
     }
 
     /// Reads a component's state.

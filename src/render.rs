@@ -115,6 +115,14 @@ fn mount_with(
     let mut context = ComponentContext::mounting(id.clone(), name.to_owned(), http_request);
     context.request_metadata = forwarded.clone();
 
+    // The page this component renders on is part of the snapshot, so an update can replay the
+    // route it was mounted from.
+    if let Some(page) = request.page() {
+        context.memo.insert("path".to_owned(), Value::from(page.path));
+        context.memo.insert("method".to_owned(), Value::from(page.method));
+        context.memo.insert("origin".to_owned(), Value::from(page.origin));
+    }
+
     // A slot is content the parent renders, not component state: it is kept out of `data` so the
     // snapshot does not carry it, and out of the mount params so no field can claim it.
     if !slots.is_empty() {
@@ -263,6 +271,12 @@ fn emit_slot_fragments(request: &Arc<LivewireRequest>, id: &str, context: &mut C
             Value::Array(fragments.into_iter().map(Value::from).collect()),
         );
     }
+}
+
+/// The origin an update came from: the page it was sent by, when it names one, or the host it was
+/// addressed to.
+fn origin_of(request: &Request) -> String {
+    request.header("origin").map_or_else(|| request.origin(), str::to_owned)
 }
 
 /// Whether an update can be answered with `skip` instead of a render.
@@ -985,6 +999,16 @@ pub async fn update(
             ..ComponentState::default()
         },
     );
+
+    // A snapshot rendered on one origin may not be driven from another, even with a valid
+    // checksum: the page it belongs to is where its route context is meaningful.
+    if let (Some(snapshot_origin), Some(http)) = (snapshot.memo_value("origin").and_then(Value::as_str), http.as_ref())
+        && snapshot_origin != origin_of(http)
+    {
+        return Err(LivewireError::InvalidRouteContext(format!(
+            "the component was mounted on [{snapshot_origin}]"
+        )));
+    }
 
     let mut context = ComponentContext::updating(id.clone(), name.clone(), http);
 

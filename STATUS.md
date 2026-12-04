@@ -83,6 +83,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Local uploads: a signed URL, a stored file, and the field holding it | done | `tests/livewire.rs`, `tests/browser` |
 | A preview is served only for an extension the configuration allows | done | `tests/livewire.rs` |
 | A streamed answer sends its frames before the payload, with the stream headers | done | `tests/livewire.rs`, `tests/browser` |
+| An update's snapshot carries the page's path, method, and origin, and another origin is refused | done | `tests/livewire.rs` |
 | Lifecycle hooks run in registration order and report what each event knows | done | `cargo test --lib hooks` |
 | `page::render_page` names the component it could not find | done | `cargo test --lib page` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
@@ -146,13 +147,13 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
 13. **Upload cleanup and S3.** Uploads work end to end, streaming included. What remains is the
     scheduled cleanup of expired temporary files (and with it `livewire:configure-s3-upload-cleanup`)
     and S3 storage. Of the configured rules only `max:<kilobytes>` is read.
-14. **Persistent route middleware and navigate bookkeeping.** An update does not replay the guard a
-    page's route ran: the browser sends no `memo.path`, `memo.method`, or `memo.origin`, and the
-    registry has no persistent-middleware table. Recording the route context at mount is blocked by
-    a concrete detail: a page's render never attaches its HTTP request to `LivewireRequest` (only
-    `handlers::update` calls `set_http_request`), and `laravel::http::Request` is not `Clone`, so a
-    middleware cannot seed it without rebuilding the request from parts and body. `wire:navigate`
-    works because the client swaps the body of a plain GET response; the server adds nothing.
+14. **Persistent route middleware and navigate bookkeeping.** A page's `path`, `method`, and
+    `origin` are now part of the snapshot: a `RememberPage` middleware records the page a GET
+    renders, a mount copies it into `memo`, and an update whose `Origin` header names another site
+    is refused with `404`. What is still absent is *replaying* the route's own middleware: the
+    registry has no persistent-middleware table, so a guard that ran on the page is not run again
+    on the update, and a resolved route model is not reused. `wire:navigate` works because the
+    client swaps the body of a plain GET response; the server adds nothing.
 
 ## Running it
 

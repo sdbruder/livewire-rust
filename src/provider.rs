@@ -104,6 +104,8 @@ where
         app.commands().add::<crate::commands::Publish>();
         app.commands().add::<crate::commands::Stubs>();
 
+        app.middleware().append(RememberPage);
+
         if registry.config().inject_assets {
             app.middleware().append(InjectAssets {
                 assets: Arc::clone(&assets),
@@ -141,6 +143,29 @@ where
         }
 
         Ok(())
+    }
+}
+
+/// Remembers the page a request renders, so its components record where they were mounted.
+#[derive(Debug)]
+pub struct RememberPage;
+
+impl Middleware for RememberPage {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        // The request is read apart and put back untouched: nothing here consumes the body, and a
+        // page render is what needs remembering.
+        let http = request.into_http();
+        let method = http.method().as_str().to_owned();
+        let (parts, body) = http.into_parts();
+        let request = Request::from_http(laravel::axum::http::Request::from_parts(parts, body));
+
+        if matches!(method.as_str(), "GET" | "HEAD")
+            && let Some(livewire) = crate::context::LivewireRequest::current()
+        {
+            livewire.remember_page(request.path(), &method, &request.origin());
+        }
+
+        Ok(next.run(request).await)
     }
 }
 
