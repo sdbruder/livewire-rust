@@ -65,23 +65,27 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Authorization: a policy refuses an action, which answers `403` | done | `tests/livewire.rs` |
 | Validation errors reach the browser through `memo.errors` | done | `tests/testing.rs` |
 | Lazy and deferred components render a placeholder with `wire:init="__lazyLoad"`, then their view | done | `tests/livewire.rs` |
+| Island actions answer with `effects.islandFragments` instead of `effects.html`, in the action's mode | done | `tests/livewire.rs`, `cargo test --lib render` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet
 
 These are gaps, not placeholders: nothing below is faked or stubbed, it is simply absent.
 
-1. **Validation rules.** `ComponentContext::add_error` writes to `memo.errors`, which the browser's
+1. **Slot fragments.** `@island` fragments round-trip and an island action re-renders only its
+   block, but an update never sends `effects.slotFragments`: a slot's markers need the nested
+   component's ID, which is assigned at render time in the parent, and no pass wires that yet.
+2. **Validation rules.** `ComponentContext::add_error` writes to `memo.errors`, which the browser's
    `$errors` bag reads, but no step runs the rules the derive records in `WireField.rules`: the
    framework's validator works on HTTP requests, and rendering a failure also needs the `@error`
    and old-input path. `#[livewire(validate(..))]` is recorded, not enforced.
-2. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`) and a
+3. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`) and a
    denied action is tested (a `403`, or a `returnsMeta` status for a JSON one); there is no separate
    gate or policy object to register once.
-3. **Computed property options.** `#[livewire(computed)]` works and memoizes per request, but
+4. **Computed property options.** `#[livewire(computed)]` works and memoizes per request, but
    `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at compile time:
    caching needs the cache store and an async phase this port does not have.
-4. **Reactive props and `wire:modelable`.** A parent's change does not reset a child, and a child
+5. **Reactive props and `wire:modelable`.** A parent's change does not reset a child, and a child
    cannot bind its field to a parent's. The `reactive`/`modelable` field flags are recorded but
    nothing reads them, and `{skip:true}` is only sent when a batch carries commit calls.
 5. **Lazy, defer, islands, slots, SFC modules.** Compilation emits island fragment comments and

@@ -854,6 +854,19 @@ pub async fn update(
         component.updated(property, &mut context)?;
     }
 
+    // An action that originates inside an island asks for that island's fragment back, not the
+    // whole component's markup.
+    let islands: Vec<(String, String)> = calls
+        .iter()
+        .filter_map(|call| {
+            let island = call.metadata.get("island")?.as_object()?;
+            let name = island.get("name")?.as_str()?.to_owned();
+            let mode = island.get("mode").and_then(Value::as_str).unwrap_or("morph").to_owned();
+
+            Some((name, mode))
+        })
+        .collect();
+
     let call_count = calls.len();
     let mut returns: Vec<Value> = Vec::with_capacity(call_count);
     let mut returns_meta = Map::new();
@@ -928,15 +941,26 @@ pub async fn update(
         render_component(registry, &*component, &id, &name, &request)?
     };
 
+    // The browser morphs an island's fragment in place, so the whole component's markup would only
+    // duplicate that work and disturb the islands around it.
+    let island_fragments: Vec<Value> = islands
+        .iter()
+        .filter_map(|(name, mode)| fragment_of(&html, "island", name).map(|fragment| fragment_in_mode(fragment, mode)))
+        .map(Value::from)
+        .collect();
+
     component.dehydrate(&mut context)?;
-    context.add_effect("html", Value::from(html));
+    if island_fragments.is_empty() {
+        context.add_effect("html", Value::from(html));
+    } else {
+        context.add_effect("islandFragments", Value::Array(island_fragments));
+    }
     class_effects(&*component, &mut context);
 
     // The first update renders what the mount left out; from then on the component is loaded.
     if snapshot.memo_value("lazyLoaded").is_some() {
         context.memo.insert("lazyLoaded".to_owned(), Value::Bool(true));
     }
-
 
     let snapshot = snapshot_for(
         registry,
@@ -956,6 +980,67 @@ pub async fn update(
         effects,
         skip: false,
     })
+}
+
+/// The fragment `html` holds for `kind` named `name`, markers included, as the browser's
+/// `renderIsland`/`renderSlot` read it.
+///
+/// A fragment runs from its `<!--[if FRAGMENT:…]>` opener to the `<!--[if ENDFRAGMENT:…]>` closer
+/// with the same metadata, so a nested island ends at its own closer rather than its parent's.
+pub(crate) fn fragment_of(html: &str, kind: &str, name: &str) -> Option<String> {
+    let mut rest = html;
+
+    while let Some(start) = rest.find("<!--[if FRAGMENT:") {
+        let after = &rest[start..];
+        let metadata_end = after.find("]>")?;
+        let metadata = &after["<!--[if FRAGMENT:".len()..metadata_end];
+
+        let matches = metadata
+            .split('|')
+            .any(|field| field.strip_prefix("type=") == Some(kind))
+            && metadata.split('|').any(|field| field.strip_prefix("name=") == Some(name));
+
+        if matches {
+            let closer = format!("<!--[if ENDFRAGMENT:{metadata}]>");
+            let close_at = rest[start..].find(&closer)? + start;
+            let end = close_at + closer.len() + "<![endif]-->".len();
+
+            return Some(rest[start..end].to_owned());
+        }
+
+        rest = &rest[start + metadata_end + 2..];
+    }
+
+    None
+}
+
+/// The same fragment with its markers naming `mode`, which is how `wire:island.append` and
+/// `.prepend` reach the browser: the client reads the mode from the fragment it receives.
+fn fragment_in_mode(fragment: String, mode: &str) -> String {
+    if mode == "morph" {
+        return fragment;
+    }
+
+    let mut out = String::with_capacity(fragment.len());
+    let mut rest = fragment.as_str();
+
+    for marker in ["<!--[if FRAGMENT:", "<!--[if ENDFRAGMENT:"] {
+        while let Some(at) = rest.find(marker) {
+            let (head, tail) = rest.split_at(at + marker.len());
+            out.push_str(head);
+
+            let close = tail.find(']').unwrap_or(tail.len());
+            let metadata = &tail[..close];
+            out.push_str(&metadata.split('|').map(|field| match field.strip_prefix("mode=") {
+                Some(_) => format!("mode={mode}"),
+                None => field.to_owned(),
+            }).collect::<Vec<_>>().join("|"));
+            rest = &tail[close..];
+        }
+    }
+
+    out.push_str(rest);
+    out
 }
 
 #[cfg(test)]
@@ -1048,6 +1133,45 @@ mod tests {
         let error = apply_update(&mut component, fields(), Some(2), "config.a.b.c", Value::from(1)).expect_err("too deep");
 
         assert!(matches!(error, LivewireError::NestingDepthExceeded { max: 2, .. }));
+    }
+
+    #[test]
+    fn a_fragment_is_cut_out_by_its_own_markers() {
+        let open = |name: &str, token: &str| {
+            format!("<!--[if FRAGMENT:type=island|name={name}|token={token}|mode=morph]><![endif]-->")
+        };
+        let close = |name: &str, token: &str| {
+            format!("<!--[if ENDFRAGMENT:type=island|name={name}|token={token}|mode=morph]><![endif]-->")
+        };
+        let html = [
+            "a", &open("outer", "t1"), &open("inner", "t2"), "i",
+            &close("inner", "t2"), "x", &close("outer", "t1"), "b",
+        ]
+        .concat();
+
+        let inner = fragment_of(&html, "island", "inner").expect("the inner island");
+        assert!(inner.starts_with("<!--[if FRAGMENT:type=island|name=inner"));
+        assert!(!inner.contains("name=outer"), "the inner island ends at its own closer: {inner}");
+
+        let outer = fragment_of(&html, "island", "outer").expect("the outer island");
+        assert!(outer.contains("name=inner"), "the outer island spans the inner one: {outer}");
+        assert!(outer.ends_with("mode=morph]><![endif]-->"));
+
+        assert!(fragment_of(&html, "island", "missing").is_none());
+        assert!(fragment_of(&html, "slot", "outer").is_none(), "the kind must match too");
+    }
+
+    #[test]
+    fn a_fragment_reaches_append_and_prepend_with_their_mode() {
+        let html = "<!--[if FRAGMENT:type=island|name=log|token=t1|mode=morph]><![endif]-->row<!--[if ENDFRAGMENT:type=island|name=log|token=t1|mode=morph]><![endif]-->";
+
+        let appended = fragment_in_mode(fragment_of(html, "island", "log").expect("the island"), "append");
+
+        assert_eq!(appended.matches("mode=append").count(), 2, "both markers name the mode: {appended}");
+        assert!(!appended.contains("mode=morph"), "no marker keeps the old mode: {appended}");
+        assert!(appended.contains(">row<"), "the content is untouched: {appended}");
+
+        assert_eq!(fragment_in_mode(html.to_owned(), "morph"), html, "morph leaves the fragment alone");
     }
 
     #[test]
