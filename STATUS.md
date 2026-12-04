@@ -136,25 +136,22 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
    `arr`/`std`/`str`/`int`/`float` are registered, so a component cannot hold a `Post` directly;
    fetched rows must be passed as props. Those adapters are newtypes: a field marked
    `#[livewire(synth(…))]` declares the adapter's type, not a bare `Vec`/`String`.
-7. **Uploads.** No `upload-file` or `preview-file` routes.
-8. **Streaming responses.** `LivewireRequest` collects `Stream` chunks, but the handler always
-   answers with one JSON body.
-9. **Page components and persistent middleware.** No `RouterLivewireExt::livewire`, no
-   `memo.path`/`origin`/`route`, no replay of the route's middleware on update.
-10. **The console commands that need a missing feature.** `livewire:attribute` and `livewire:form`
-    generate a PHP attribute class and a form object; this port has neither an attribute engine
-    nor form objects, so the commands would generate something that does nothing.
-    `livewire:configure-s3-upload-cleanup` needs uploads, which are also absent.
-11. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
+7. **The console commands that need a missing feature.** `livewire:attribute` and `livewire:form`
+   generate a PHP attribute class and a form object; this port has neither an attribute engine
+   nor form objects, so the commands would generate something that does nothing.
+   `livewire:configure-s3-upload-cleanup` schedules a cleanup task: the framework ships no
+   scheduled-task API at all (`laravel_rust_console` has no `schedule` module), and the port has no
+   S3 disk, so there is nothing for the command to configure.
+8. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
     no PHP application was executed.
-12. **A browser test, outside CI.** `playwright.config.ts` starts the demo application on an
+9. **A browser test, outside CI.** `playwright.config.ts` starts the demo application on an
     isolated SQLite database (`scripts/e2e-db.sh` prepares it) and six specs drive it in Chromium:
     the counter, `wire:model` typing, the lazy load, an island, a model reference, and a reactive
     child. They pass, and they found four server bugs that no HTTP test could (see the table above).
     CI still runs only the server-side gates, because a browser image and the database step are the
     host's to provide.
-13. **Upload cleanup and S3.** Uploads work end to end, streaming included. What remains is the
-    scheduled cleanup of expired temporary files (and with it `livewire:configure-s3-upload-cleanup`)
+10. **Upload cleanup and S3.** Uploads work end to end, streaming included. What remains is the
+    scheduled cleanup of expired temporary files — blocked on the missing scheduler named in item 7 —
     and S3 storage. Of the configured rules only `max:<kilobytes>` is read.
 
 
