@@ -4,9 +4,7 @@
 //! `LivewireComponent` and whose implementation carries `#[livewire::component]`. The view is either
 //! inline in the module or a sibling `.livewire` template.
 
-#[cfg(test)]
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use laravel::config::Section;
 use laravel::console::{Console, clap};
@@ -109,6 +107,68 @@ pub struct LivewireMake {
 #[command(name = "livewire:config", about = "Show the resolved Livewire configuration")]
 pub struct LivewireConfigCommand;
 
+/// Writes a layout a page component can render inside.
+#[derive(Debug, clap::Parser)]
+#[command(name = "livewire:layout", about = "Create a layout view for page components")]
+pub struct Layout {
+    /// The layout's name, such as `app`.
+    pub name: String,
+
+    /// Replace a file that already exists.
+    #[arg(long)]
+    pub force: bool,
+
+    /// Write into this directory instead of the application's own.
+    #[arg(long)]
+    pub path: Option<PathBuf>,
+}
+
+/// Moves a component between its single-file and module-and-view forms.
+#[derive(Debug, clap::Parser)]
+#[command(name = "livewire:convert", about = "Convert a component between single-file and multi-file")]
+pub struct Convert {
+    /// The component's name, such as `counter` or `pages.counter`.
+    pub name: String,
+
+    /// Delete the view file the conversion leaves behind.
+    #[arg(long)]
+    pub remove_view: bool,
+
+    /// Convert inside this directory instead of the application's own.
+    #[arg(long)]
+    pub path: Option<PathBuf>,
+}
+
+/// Publishes the runtime, so the application serves it from `public/`.
+#[derive(Debug, clap::Parser)]
+#[command(name = "livewire:publish", about = "Publish the Livewire front-end assets")]
+pub struct Publish {
+    /// Publish the front-end assets, which is the default and the only thing to publish.
+    #[arg(long)]
+    pub assets: bool,
+
+    /// Replace files that already exist.
+    #[arg(long)]
+    pub force: bool,
+
+    /// Write into this directory instead of the application's own.
+    #[arg(long)]
+    pub path: Option<PathBuf>,
+}
+
+/// Writes the stubs `make:livewire` copies, so an application can change them.
+#[derive(Debug, clap::Parser)]
+#[command(name = "livewire:stubs", about = "Publish the component stubs make:livewire uses")]
+pub struct Stubs {
+    /// Replace files that already exist.
+    #[arg(long)]
+    pub force: bool,
+
+    /// Write into this directory instead of the application's own.
+    #[arg(long)]
+    pub path: Option<PathBuf>,
+}
+
 #[laravel::console::command]
 impl MakeLivewire {
     async fn handle(self, console: &mut Console, config: Section<LivewireConfig>) -> laravel::Result<()> {
@@ -160,6 +220,78 @@ impl LivewireMake {
         };
 
         MakeLivewire::handle(command, console, config).await
+    }
+}
+
+#[laravel::console::command]
+impl Layout {
+    async fn handle(self, console: &mut Console) -> laravel::Result<()> {
+        let plan = plan_layout(&self.name, self.path.as_deref())?;
+        let written = write(&plan, self.force)?;
+
+        for path in &written {
+            console.line(format!("created {}", path.display()));
+        }
+
+        Ok(())
+    }
+}
+
+#[laravel::console::command]
+impl Convert {
+    async fn handle(self, console: &mut Console, config: Section<LivewireConfig>) -> laravel::Result<()> {
+        let plan = plan_convert(&self.name, self.path.as_deref(), &config)?;
+
+        // A conversion rewrites the module it just read, which is the operation the command is for.
+        let written = write(&plan.files, true)?;
+
+        for path in &written {
+            console.line(format!("wrote {}", path.display()));
+        }
+
+        match (&plan.leftover_view, self.remove_view) {
+            (Some(view), true) => {
+                std::fs::remove_file(view).map_err(|error| {
+                    laravel::Error::msg(format!("{} can't be removed: {error}", view.display()))
+                })?;
+                console.line(format!("removed {}", view.display()));
+            }
+            (Some(view), false) => console.line(format!(
+                "left {} in place: pass --remove-view to delete it",
+                view.display()
+            )),
+            (None, _) => {}
+        }
+
+        Ok(())
+    }
+}
+
+#[laravel::console::command]
+impl Publish {
+    async fn handle(self, console: &mut Console) -> laravel::Result<()> {
+        let plan = plan_publish(self.path.as_deref());
+        let written = write(&plan, self.force)?;
+
+        for path in &written {
+            console.line(format!("published {}", path.display()));
+        }
+
+        Ok(())
+    }
+}
+
+#[laravel::console::command]
+impl Stubs {
+    async fn handle(self, console: &mut Console) -> laravel::Result<()> {
+        let plan = plan_stubs(self.path.as_deref());
+        let written = write(&plan, self.force)?;
+
+        for path in &written {
+            console.line(format!("published {}", path.display()));
+        }
+
+        Ok(())
     }
 }
 
@@ -226,10 +358,13 @@ pub fn plan(name: &str, options: &Options, config: &LivewireConfig) -> laravel::
     let view_path = root(&config.view_path).join(&relative).with_extension("livewire");
 
     let inline = matches!(options.kind, ComponentKind::Sfc);
-    let module = if inline {
-        module_source(&struct_name, &kebab, &format!("<div>\n    <h2>{struct_name}</h2>\n</div>"), None)
-    } else {
-        module_source(&struct_name, &kebab, "", Some(&dotted))
+
+    // An application that published the stubs owns them: `make:livewire` then fills them in.
+    let markup = format!("<div>\n    <h2>{struct_name}</h2>\n</div>");
+    let module = match read_stub(&root("stubs/livewire/component.rs.stub")) {
+        Some(stub) => substitute(&stub, &struct_name, &kebab, &dotted),
+        None if inline => module_source(&struct_name, &kebab, &markup, None),
+        None => module_source(&struct_name, &kebab, "", Some(&dotted)),
     };
 
     let mut files = vec![Planned {
@@ -238,9 +373,14 @@ pub fn plan(name: &str, options: &Options, config: &LivewireConfig) -> laravel::
     }];
 
     if !inline {
+        let view = match read_stub(&root("stubs/livewire/view.livewire.stub")) {
+            Some(stub) => substitute(&stub, &struct_name, &kebab, &dotted),
+            None => format!("<div>\n    <h2>{struct_name}</h2>\n</div>\n"),
+        };
+
         files.push(Planned {
             path: view_path.clone(),
-            contents: format!("<div>\n    <h2>{struct_name}</h2>\n</div>\n"),
+            contents: view,
         });
     }
 
@@ -303,17 +443,246 @@ pub fn write(plan: &[Planned], force: bool) -> laravel::Result<Vec<PathBuf>> {
     Ok(written)
 }
 
+/// The files `livewire:layout` writes.
+///
+/// # Errors
+///
+/// Fails when the name is not a plain layout name.
+pub fn plan_layout(name: &str, base: Option<&Path>) -> laravel::Result<Vec<Planned>> {
+    let leaf = name.rsplit(['.', ':']).next().unwrap_or(name);
+    let valid = !leaf.is_empty()
+        && leaf
+            .chars()
+            .all(|character| character.is_alphanumeric() || matches!(character, '-' | '_'));
+
+    if !valid {
+        return Err(laravel::Error::msg(format!(
+            "[{name}] is not a layout name: use letters, digits, dashes, or underscores"
+        )));
+    }
+
+    let root = base.map_or_else(|| PathBuf::from("resources/views/layouts"), |base| base.join("resources/views/layouts"));
+
+    Ok(vec![Planned {
+        path: root.join(leaf).with_extension("html"),
+        contents: layout_source(leaf),
+    }])
+}
+
+/// A page layout that loads the runtime and renders itself inside `{% block content %}`.
+fn layout_source(name: &str) -> String {
+    format!(
+        r#"<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="csrf-token" content="{{{{ csrf_token() }}}}">
+        <title>{{% block title %}}{name}{{% endblock %}} · {{{{ app_name }}}}</title>
+        {{{{ livewire_styles() }}}}
+    </head>
+    <body>
+        <main>
+            {{% block content %}}{{% endblock %}}
+        </main>
+        {{{{ livewire_scripts() }}}}
+    </body>
+</html>
+"#
+    )
+}
+
+/// What `livewire:convert` changes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConvertPlan {
+    /// The files to write.
+    pub files: Vec<Planned>,
+    /// The view file the conversion makes redundant, when it converted to a single file.
+    pub leftover_view: Option<PathBuf>,
+}
+
+/// The conversion `name` needs, in whichever direction it is written today.
+///
+/// # Errors
+///
+/// Fails when the component does not exist, or when its module declares neither form.
+pub fn plan_convert(
+    name: &str,
+    base: Option<&Path>,
+    config: &LivewireConfig,
+) -> laravel::Result<ConvertPlan> {
+    let name = normalize_name(name).map_err(|error| laravel::Error::msg(error.to_string()))?;
+    let parts: Vec<&str> = name.split(['.', ':']).filter(|part| !part.is_empty()).collect();
+    let Some(leaf) = parts.last() else {
+        return Err(laravel::Error::msg("the component name is empty"));
+    };
+
+    let relative: PathBuf = parts.iter().collect();
+    let dotted = parts.join(".");
+    let struct_name = pascal_case(leaf);
+    let kebab = kebab_case(leaf);
+    let root = |path: &str| -> PathBuf { base.map_or_else(|| PathBuf::from(path), |base| base.join(path)) };
+
+    let module_path = root(&config.component_path).join(&relative).with_extension("rs");
+    let view_path = root(&config.view_path).join(&relative).with_extension("livewire");
+
+    let source = std::fs::read_to_string(&module_path).map_err(|error| {
+        laravel::Error::msg(format!("{} can't be read: {error}", module_path.display()))
+    })?;
+
+    if let Some(markup) = inline_markup(&source) {
+        return Ok(ConvertPlan {
+            files: vec![
+                Planned {
+                    path: module_path,
+                    contents: source.replace(
+                        &format!("#[livewire(inline = \"{markup}\")]"),
+                        &format!("#[livewire(view = \"livewire.{dotted}\")]"),
+                    ),
+                },
+                Planned {
+                    path: view_path,
+                    contents: format!("{}\n", unescape_literal(&markup)),
+                },
+            ],
+            leftover_view: None,
+        });
+    }
+
+    if source.contains("#[livewire(view = ") {
+        let markup = std::fs::read_to_string(&view_path).map_err(|error| {
+            laravel::Error::msg(format!("{} can't be read: {error}", view_path.display()))
+        })?;
+        let escaped = escape_literal(markup.trim_end());
+
+        let start = source.find("#[livewire(view = ").unwrap_or(0);
+        let end = source[start..].find(']').map_or(source.len(), |end| start + end + 1);
+        let mut converted = String::with_capacity(source.len());
+        converted.push_str(&source[..start]);
+        converted.push_str(&format!("#[livewire(inline = \"{escaped}\")]"));
+        converted.push_str(&source[end..]);
+
+        let _ = (struct_name, kebab);
+
+        return Ok(ConvertPlan {
+            files: vec![Planned {
+                path: module_path,
+                contents: converted,
+            }],
+            leftover_view: Some(view_path),
+        });
+    }
+
+    Err(laravel::Error::msg(format!(
+        "{} declares neither #[livewire(inline = ..)] nor #[livewire(view = ..)]",
+        module_path.display()
+    )))
+}
+
+/// The markup of a module's `#[livewire(inline = "..")]` attribute, as written.
+fn inline_markup(source: &str) -> Option<String> {
+    let start = source.find("#[livewire(inline = \"")? + "#[livewire(inline = \"".len();
+    let rest = &source[start..];
+    let mut escaped = false;
+
+    for (index, character) in rest.char_indices() {
+        match character {
+            '\\' if !escaped => escaped = true,
+            '"' if !escaped => return Some(rest[..index].to_owned()),
+            _ => escaped = false,
+        }
+    }
+
+    None
+}
+
+/// Escapes markup for a Rust string literal.
+fn escape_literal(markup: &str) -> String {
+    markup
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+}
+
+/// Reads markup back out of a Rust string literal, for the escapes the generator writes.
+fn unescape_literal(literal: &str) -> String {
+    let mut out = String::with_capacity(literal.len());
+    let mut characters = literal.chars();
+
+    while let Some(character) = characters.next() {
+        if character != '\\' {
+            out.push(character);
+            continue;
+        }
+
+        match characters.next() {
+            Some('n') => out.push('\n'),
+            Some('t') => out.push('\t'),
+            Some(other) => out.push(other),
+            None => {}
+        }
+    }
+
+    out
+}
+
+/// The files `livewire:publish` writes: the runtime, from the copy embedded in this crate.
+pub fn plan_publish(base: Option<&Path>) -> Vec<Planned> {
+    use laravel_core::embed::EmbeddedInternals as _;
+
+    let mut files = Vec::new();
+
+    for (path, bytes) in DIST.files() {
+        let contents = String::from_utf8_lossy(bytes).into_owned();
+        files.push(Planned {
+            path: base
+                .map_or_else(|| PathBuf::from("public/vendor/livewire"), |base| base.join("public/vendor/livewire"))
+                .join(path),
+            contents,
+        });
+    }
+
+    files
+}
+
+/// The stubs `livewire:stubs` writes, which `make:livewire` then copies.
+pub fn plan_stubs(base: Option<&Path>) -> Vec<Planned> {
+    let root = base.map_or_else(|| PathBuf::from("stubs/livewire"), |base| base.join("stubs/livewire"));
+
+    vec![
+        Planned {
+            path: root.join("component.rs.stub"),
+            contents: module_source("Dummy", "dummy", "<div>\n    <h2>Dummy</h2>\n</div>", Some("livewire.dummy")),
+        },
+        Planned {
+            path: root.join("view.livewire.stub"),
+            contents: "<div>\n    <h2>Dummy</h2>\n</div>\n".to_owned(),
+        },
+    ]
+}
+
+/// The runtime this crate carries, which `livewire:publish` copies out.
+static DIST: laravel::embed::Embedded = laravel::embed!("dist");
+
+/// A published stub's contents, when the application wrote one.
+fn read_stub(path: &Path) -> Option<String> {
+    std::fs::read_to_string(path).ok()
+}
+
+/// Fills a stub in: `Dummy` becomes the struct name, `dummy` the component name, and
+/// `livewire.dummy` its view.
+fn substitute(stub: &str, struct_name: &str, kebab: &str, dotted: &str) -> String {
+    stub.replace("livewire.dummy", &format!("livewire.{dotted}"))
+        .replace("Dummy", struct_name)
+        .replace("dummy", kebab)
+}
+
 /// The module a new component starts as.
-fn module_source(struct_name: &str, kebab: &str, inline: &str, view: Option<&str>) -> String {
+fn module_source(struct_name: &str, kebab: &str, markup: &str, view: Option<&str>) -> String {
     let view_attribute = match view {
         Some(dotted) => format!("#[livewire(view = \"livewire.{dotted}\")]"),
-        None => match inline {
-            "" => String::new(),
-            markup => {
-                let markup = markup.replace('\\', "\\\\").replace('"', "\\\"");
-                format!("#[livewire(inline = \"{markup}\")]")
-            }
-        },
+        None if markup.is_empty() => String::new(),
+        None => format!("#[livewire(inline = \"{}\")]", escape_literal(markup)),
     };
 
     format!(
@@ -467,6 +836,92 @@ mod tests {
         assert!(error.to_string().contains("--force"));
 
         write(&plan, true).expect("force replaces it");
+    }
+
+    #[test]
+    fn a_layout_loads_the_runtime_and_renders_a_content_block() {
+        let plan = plan_layout("app", Some(Path::new("/tmp/app"))).expect("a plan");
+
+        assert_eq!(plan.len(), 1);
+        assert_eq!(plan[0].path, Path::new("/tmp/app/resources/views/layouts/app.html"));
+        assert!(plan[0].contents.contains("{% block content %}"));
+        assert!(plan[0].contents.contains("{{ livewire_styles() }}"));
+        assert!(plan[0].contents.contains("{{ livewire_scripts() }}"));
+        assert!(plan[0].contents.contains("csrf-token"));
+    }
+
+    #[test]
+    fn a_layout_name_cannot_escape_its_directory() {
+        assert!(plan_layout("../secret", None).is_err());
+        assert!(plan_layout("app/../x", None).is_err());
+    }
+
+    #[test]
+    fn convert_moves_the_markup_between_the_module_and_its_view() {
+        let directory = tempfile::tempdir().expect("a temporary directory");
+        let base = directory.path();
+        let config = LivewireConfig::default();
+        let mut options = options(ComponentKind::Sfc);
+        options.base = Some(base.to_path_buf());
+
+        // A single-file component first.
+        write(&plan("counter", &options, &config).expect("a plan"), false).expect("written");
+
+        let converted = plan_convert("counter", Some(base), &config).expect("a conversion");
+        assert!(converted.leftover_view.is_none(), "converting to a view leaves nothing behind");
+        assert!(converted.files[0].contents.contains("#[livewire(view = \"livewire.counter\")]"));
+        assert!(!converted.files[0].contents.contains("inline"));
+        assert_eq!(converted.files[1].path, base.join("resources/views/livewire/counter.livewire"));
+        assert!(converted.files[1].contents.contains("<h2>Counter</h2>"));
+        write(&converted.files, true).expect("written");
+
+        // And back again.
+        let restored = plan_convert("counter", Some(base), &config).expect("a conversion");
+        assert!(restored.files[0].contents.contains("#[livewire(inline = "));
+        assert!(restored.files[0].contents.contains("\\n    <h2>Counter</h2>"));
+        assert_eq!(
+            restored.leftover_view,
+            Some(base.join("resources/views/livewire/counter.livewire"))
+        );
+    }
+
+    #[test]
+    fn convert_refuses_a_component_that_declares_neither_form() {
+        let directory = tempfile::tempdir().expect("a temporary directory");
+        let base = directory.path();
+        let config = LivewireConfig::default();
+
+        std::fs::create_dir_all(base.join("src/livewire")).expect("a directory");
+        std::fs::write(base.join("src/livewire/broken.rs"), "pub struct Broken;\n").expect("a file");
+
+        let error = plan_convert("broken", Some(base), &config).expect_err("refused");
+        assert!(error.to_string().contains("neither"));
+    }
+
+    #[test]
+    fn publish_carries_the_bundles_and_the_manifest() {
+        let plan = plan_publish(Some(Path::new("/tmp/app")));
+
+        assert!(plan.iter().any(|file| file.path.ends_with("livewire.min.js")));
+        assert!(plan.iter().any(|file| file.path.ends_with("manifest.json")));
+        assert!(plan.iter().all(|file| !file.contents.is_empty()));
+    }
+
+    #[test]
+    fn a_published_stub_replaces_the_built_in_template() {
+        let directory = tempfile::tempdir().expect("a temporary directory");
+        let base = directory.path();
+        let config = LivewireConfig::default();
+
+        write(&plan_stubs(Some(base)), false).expect("stubs written");
+
+        let mut options = options(ComponentKind::Mfc);
+        options.base = Some(base.to_path_buf());
+        let plan = plan("counter", &options, &config).expect("a plan");
+        let module = &plan[0].contents;
+
+        assert!(module.contains("pub struct Counter"), "the stub's struct was renamed");
+        assert!(module.contains("#[livewire(view = \"livewire.counter\")]"));
     }
 
     #[test]

@@ -99,6 +99,10 @@ where
         app.commands().add::<crate::commands::MakeLivewire>();
         app.commands().add::<crate::commands::LivewireMake>();
         app.commands().add::<crate::commands::LivewireConfigCommand>();
+        app.commands().add::<crate::commands::Layout>();
+        app.commands().add::<crate::commands::Convert>();
+        app.commands().add::<crate::commands::Publish>();
+        app.commands().add::<crate::commands::Stubs>();
 
         if registry.config().inject_assets {
             app.middleware().append(InjectAssets {

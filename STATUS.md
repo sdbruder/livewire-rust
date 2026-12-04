@@ -52,6 +52,10 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `memo.async`, `memo.isolate`, and the `transition` effect | done | `tests/livewire.rs` |
 | `make:livewire` (and `livewire:make`): module, inline view, optional js/css/test, `--force` | done | `cargo test --lib commands`, `tests/commands.rs` |
 | `livewire:config` prints the resolved section | done | `tests/commands.rs` |
+| `livewire:layout` writes a page layout that loads the runtime | done | `cargo test --lib commands`, `tests/commands.rs` |
+| `livewire:convert` moves a component between single-file and module-and-view | done | `cargo test --lib commands`, `tests/commands.rs` |
+| `livewire:publish` copies the embedded runtime into `public/vendor/livewire` | done | `cargo test --lib commands`, `tests/commands.rs` |
+| `livewire:stubs` publishes the templates `make:livewire` then copies | done | `cargo test --lib commands`, `tests/commands.rs` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet
@@ -81,9 +85,10 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
    answers with one JSON body.
 9. **Page components and persistent middleware.** No `RouterLivewireExt::livewire`, no
    `memo.path`/`origin`/`route`, no replay of the route's middleware on update.
-10. **The remaining console commands.** `make:livewire`, `livewire:make`, and `livewire:config`
-    exist; `livewire:attribute`, `livewire:form`, `livewire:layout`, `livewire:convert`,
-    `livewire:publish`, `livewire:stubs`, and `livewire:configure-s3-upload-cleanup` do not.
+10. **The console commands that need a missing feature.** `livewire:attribute` and `livewire:form`
+    generate a PHP attribute class and a form object; this port has neither an attribute engine
+    nor form objects, so the commands would generate something that does nothing.
+    `livewire:configure-s3-upload-cleanup` needs uploads, which are also absent.
 11. **PHP protocol fixtures.** The plan's oracle capture was not produced; the protocol is pinned
     instead by literal request/response tests in `tests/livewire.rs` and the JS payload spec.
 12. **Playwright suite.** No browser test runs. The server side is verified by HTTP tests, and the

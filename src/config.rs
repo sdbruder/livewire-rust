@@ -127,7 +127,8 @@ pub enum ComponentKind {
     Sfc,
     /// A view component whose Rust module sits beside a `.livewire` file.
     Mfc,
-    /// A component whose module declares its own view.
+    /// A component whose module declares its own view. In this port it writes the same files as
+    /// [`Mfc`](Self::Mfc), because a Rust component always has a module.
     Class,
 }
 
