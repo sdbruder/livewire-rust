@@ -13,4 +13,5 @@ fn the_macros_accept_and_reject_the_documented_forms() {
     cases.compile_fail("tests/ui/fail_tuple_struct.rs");
     cases.compile_fail("tests/ui/fail_unknown_method_option.rs");
     cases.compile_fail("tests/ui/fail_unknown_class_option.rs");
+    cases.compile_fail("tests/ui/fail_computed_options.rs");
 }

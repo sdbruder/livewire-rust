@@ -46,6 +46,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Session-backed properties: render, persist, stay out of the snapshot | done | `tests/livewire.rs` |
 | Query-string properties: read on mount, report changed keys | done | `tests/livewire.rs` |
 | Downloads: `download` effect with base64 content and no render | done | `tests/livewire.rs` |
+| Computed properties: template-visible, memoized per request, not dispatchable | done | `cargo test --lib component`, `tests/livewire.rs` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
 
 ## Not implemented yet
@@ -56,8 +57,9 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
    a component. The derive records `rules` in `WireField`, but no lifecycle step runs them.
 2. **Authorization.** The macro accepts `authorize(path::to::policy)` and the update path answers
    `403`, but there is no policy API on `ComponentContext` to write one against.
-3. **Computed properties.** `computed(...)` is rejected by the macro; `LivewireRequest` already
-   memoizes per request, so the storage exists.
+3. **Computed property options.** `#[livewire(computed)]` works and memoizes per request, but
+   `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at compile time:
+   caching needs the cache store and an async phase this port does not have.
 4. **Reactive props and `wire:modelable`.** A parent's change does not reset a child, and a child
    cannot bind its field to a parent's. The `reactive`/`modelable` field flags are recorded but
    nothing reads them, and `{skip:true}` is only sent when a batch carries commit calls.

@@ -763,6 +763,7 @@ struct Method {
     json: bool,
     asynchronous: bool,
     authorize: Option<Path>,
+    computed: bool,
 }
 
 impl Method {
@@ -875,6 +876,7 @@ fn optional_inner(ty: &Type) -> Option<Type> {
 fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<TokenStream2> {
     let self_ty = &item.self_ty;
     let mut methods = Vec::new();
+    let mut computed: Vec<Method> = Vec::new();
     let mut lifecycle: Vec<String> = Vec::new();
 
     for entry in &item.items {
@@ -894,6 +896,7 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
             json: false,
             asynchronous: false,
             authorize: None,
+            computed: false,
         };
 
         for attribute in &method.attrs {
@@ -925,6 +928,15 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
                     parsed.authorize = Some(content.parse()?);
                     return Ok(());
                 }
+                if meta.path.is_ident("computed") {
+                    if meta.input.peek(syn::token::Paren) {
+                        return Err(meta.error(
+                            "`computed(..)` options are not implemented: write `#[livewire(computed)]`",
+                        ));
+                    }
+                    parsed.computed = true;
+                    return Ok(());
+                }
                 Err(meta.error(
                     "unknown `#[livewire(..)]` method option: expected on = \"event\", renderless, \
                      json, async, or authorize(..)",
@@ -935,6 +947,8 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
         let name_text = name.to_string();
         if is_lifecycle(&name_text) {
             lifecycle.push(name_text);
+        } else if parsed.computed {
+            computed.push(parsed);
         } else {
             methods.push(parsed);
         }
@@ -969,6 +983,7 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
             json: false,
             asynchronous: false,
             authorize: None,
+            computed: false,
         };
         let arguments = argument_reads(&probe, quote!(params)).collect::<Vec<_>>();
         let call = quote!(self.mount(#(#arguments),*));
@@ -1162,6 +1177,44 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
         }
     };
 
+    let computed_values = computed.iter().map(|method| {
+        let name = method.name.to_string();
+        let identifier = &method.name;
+
+        quote! {
+            {
+                let value = match ::livewire::context::LivewireRequest::current()
+                    .and_then(|request| request.computed(id, #name))
+                {
+                    ::core::option::Option::Some(value) => value,
+                    ::core::option::Option::None => {
+                        let value = ::livewire::component::to_wire(&self.#identifier());
+                        if let ::core::option::Option::Some(request) = ::livewire::context::LivewireRequest::current() {
+                            request.set_computed(id, #name, value.clone());
+                        }
+                        value
+                    }
+                };
+                values.insert(::std::string::String::from(#name), value);
+            }
+        }
+    });
+
+    let computed_impl = if computed.is_empty() {
+        quote!()
+    } else {
+        quote! {
+            fn computed_values(
+                &self,
+                id: &str,
+            ) -> ::livewire::__private::serde_json::Map<::std::string::String, ::livewire::__private::serde_json::Value> {
+                let mut values = ::livewire::__private::serde_json::Map::new();
+                #(#computed_values)*
+                values
+            }
+        }
+    };
+
     let json_methods = methods.iter().filter(|method| method.json).map(|method| method.name.to_string());
     let async_methods = methods
         .iter()
@@ -1199,6 +1252,7 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
         #[::livewire::__private::async_trait]
         impl ::livewire::component::Component for #self_ty {
             #mount
+            #computed_impl
             #(#hooks)*
             #listeners
             #authorize

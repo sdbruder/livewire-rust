@@ -274,6 +274,7 @@ fn render_component(
     let mut data = Map::new();
     component.dehydrate_fields(&mut data);
     data.remove("__meta__");
+    data.extend(component.computed_values(id));
 
     let _rendering = request.push_rendering(id);
 

@@ -520,6 +520,15 @@ pub trait Component: LivewireState {
     fn async_methods(&self) -> &'static [&'static str] {
         &[]
     }
+
+    /// The component's computed properties, which its template reads like fields.
+    ///
+    /// A computed property is memoized for the rest of the request, so a template that prints it
+    /// twice computes it once.
+    fn computed_values(&self, id: &str) -> Map<String, Value> {
+        let _ = id;
+        Map::new()
+    }
 }
 
 /// Turns `postEditor` into `postEditor`, which is how a browser-written prop name reaches a field.
@@ -873,6 +882,47 @@ mod derive_tests {
             Counter::default().default_view(),
             ComponentView::Named("livewire.counter".to_owned())
         );
+    }
+
+    #[test]
+    fn a_computed_property_reaches_the_template_and_is_not_an_action() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        static CALLS: AtomicUsize = AtomicUsize::new(0);
+
+        #[derive(Default, LivewireComponent)]
+        #[livewire(inline = "<div>{{ doubled }}</div>")]
+        struct Totals {
+            count: i32,
+        }
+
+        #[component]
+        impl Totals {
+            #[livewire(computed)]
+            pub fn doubled(&self) -> i32 {
+                CALLS.fetch_add(1, Ordering::SeqCst);
+                self.count * 2
+            }
+        }
+
+        let totals = Totals { count: 4, ..Totals::default() };
+
+        assert_eq!(Component::computed_values(&totals, "id")["doubled"], serde_json::json!(8));
+
+        // A computed property is read by the template, never dispatched by the browser.
+        let error = futures_util::FutureExt::now_or_never(Component::call(
+            &mut Totals::default(),
+            Call {
+                method: "doubled".to_owned(),
+                params: Params::default(),
+                metadata: Map::new(),
+            },
+            &mut context(),
+        ))
+        .expect("ready")
+        .expect_err("not an action");
+
+        assert!(matches!(error, LivewireError::MethodNotFound { .. }));
     }
 
     #[test]
