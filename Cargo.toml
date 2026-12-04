@@ -1,0 +1,85 @@
+[package]
+name = "livewire-rust"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "Livewire for Rust: server-rendered reactive components for Laravel for Rust."
+license = "MIT"
+repository = "https://github.com/livewire/livewire-rust"
+readme = "README.md"
+keywords = ["livewire", "laravel", "components", "html", "reactive"]
+categories = ["web-programming", "web-programming::http-server"]
+include = ["/src", "/macros/src", "/resources", "/dist", "/build.rs", "/README.md", "/LICENSE.md"]
+
+[lib]
+name = "livewire"
+path = "src/lib.rs"
+
+[workspace]
+members = ["macros"]
+
+[features]
+default = []
+# Model synths, paginators, and persistent middleware that read the database.
+database = ["laravel/database", "laravel_http/database", "laravel_core/database"]
+# The SQLite driver, so that `--all-features` and the test suite can run against a real database.
+database-sqlite = [
+    "database",
+    "laravel/database-sqlite",
+    "laravel_http/database-sqlite",
+    "laravel_core/database-sqlite",
+]
+# S3 temporary uploads, behind the framework's own S3 feature.
+s3 = ["laravel/s3", "laravel_http/s3"]
+
+[dependencies]
+# Every framework crate's library is named `laravel`, so each dependency is renamed here.
+laravel = { package = "laravel-rust", version = "=0.1.4", default-features = false, features = ["minijinja"] }
+laravel_core = { package = "laravel-rust-core", version = "=0.1.4", default-features = false }
+laravel_http = { package = "laravel-rust-http", version = "=0.1.4", default-features = false, features = ["minijinja"] }
+livewire-rust-macros = { version = "=0.1.0", path = "macros" }
+
+async-trait = "0.1"
+base64 = "0.23"
+bytes = "1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+http-body-util = "0.1"
+lol_html = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.11"
+thiserror = "2"
+tower = { version = "0.5", features = ["util"] }
+tracing = "0.1"
+
+[dev-dependencies]
+axum = "0.8"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+trybuild = "1"
+
+[lints.clippy]
+cast_lossless = "warn"
+cloned_instead_of_copied = "warn"
+format_collect = "warn"
+format_push_string = "warn"
+inefficient_to_string = "warn"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+needless_pass_by_value = "warn"
+redundant_clone = "warn"
+return_self_not_must_use = "warn"
+unnecessary_wraps = "warn"
+
+[lints.clippy.all]
+level = "warn"
+priority = -1
+
+[lints.rust]
+missing_debug_implementations = "warn"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

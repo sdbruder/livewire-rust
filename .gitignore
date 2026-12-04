@@ -1,0 +1,8 @@
+/node_modules
+/target
+/.worktrees
+/test-results
+/playwright-report
+/blob-report
+/package.json.bak
+.DS_Store
