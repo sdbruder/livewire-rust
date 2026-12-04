@@ -148,8 +148,11 @@ These are gaps, not placeholders: nothing below is faked or stubbed, it is simpl
     and S3 storage. Of the configured rules only `max:<kilobytes>` is read.
 14. **Persistent route middleware and navigate bookkeeping.** An update does not replay the guard a
     page's route ran: the browser sends no `memo.path`, `memo.method`, or `memo.origin`, and the
-    registry has no persistent-middleware table. `wire:navigate` works because the client swaps the
-    body of a plain GET response; the server adds nothing.
+    registry has no persistent-middleware table. Recording the route context at mount is blocked by
+    a concrete detail: a page's render never attaches its HTTP request to `LivewireRequest` (only
+    `handlers::update` calls `set_http_request`), and `laravel::http::Request` is not `Clone`, so a
+    middleware cannot seed it without rebuilding the request from parts and body. `wire:navigate`
+    works because the client swaps the body of a plain GET response; the server adds nothing.
 
 ## Running it
 
