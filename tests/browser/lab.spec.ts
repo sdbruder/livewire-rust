@@ -161,3 +161,26 @@ test('the lab is the home page, and the demo pages it replaced are gone', async 
     expect(response?.status(), `${gone} is gone`).toBe(404)
   }
 })
+
+test('a modelable child keeps working through its own rerender', async ({ page }) => {
+  const errors = await watchConsole(page)
+  const failed: number[] = []
+  page.on('response', (response) => {
+    if (response.request().method() === 'POST' && !response.ok()) failed.push(response.status())
+  })
+
+  await page.goto('/livewire/modelable')
+  await expect(page.locator('[data-parent-name]')).toHaveText('Ada')
+
+  await page.locator('[data-child-input]').fill('Sergio')
+  await expect(page.locator('[data-child-value]')).toHaveText('Sergio')
+
+  // The rerender re-emits the binding attributes: a wrong `x-modelable` makes the client call a
+  // method the child does not have, and the failed request shows here.
+  await expect.poll(() => failed.length).toBe(0)
+
+  await page.locator('[data-rename]').click()
+  await expect(page.locator('[data-parent-name]')).toHaveText('from the server')
+
+  expect(errors, 'the page logs no console errors').toEqual([])
+})

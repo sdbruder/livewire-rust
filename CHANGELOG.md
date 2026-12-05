@@ -5,6 +5,16 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.9] 2026-12-05
+
+A child's rerender keeps its modelable binding correct.
+
+### Fixed
+
+- The update response writes `x-modelable="$wire.<child field>"` from the binding map's value. It
+  used the map's key, so a child that bound `name => value` re-emitted `x-modelable="$wire.name"`
+  and the Alpine modelable code called a method the child does not have after the first update.
+
 ## [0.1.8] 2026-12-05
 
 The binding's wire shape matches upstream.
@@ -13,10 +23,7 @@ The binding's wire shape matches upstream.
 
 - `memo.bindings` maps the parent path to the child field (`{"name": "value"}`), as upstream writes
   it, and `bindingsDirectives` still names the directive and its `$parent` expression. The demo's
-  parent now carries a `wire:model` input, so the two-way Alpine sync is visible beside the server
-  value.
-
-## [0.1.7] 2026-12-05
+  parent carried a `wire:model` input for a while; the page now shows the server value only.
 
 ## [0.1.7] 2026-12-05
 

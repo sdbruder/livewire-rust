@@ -1426,10 +1426,13 @@ pub async fn update(
         if let (Some(bindings), Some(directives)) = (
             snapshot.memo_value("bindings").and_then(Value::as_object),
             snapshot.memo_value("bindingsDirectives").and_then(Value::as_object),
-        ) && let (Some((inner, _)), Some((directive, value))) = (bindings.iter().next(), directives.iter().next())
+        ) && let (Some((_, inner)), Some((directive, value))) = (bindings.iter().next(), directives.iter().next())
         {
             attributes.push((directive.clone(), value.as_str().unwrap_or_default().to_owned()));
-            attributes.push(("x-modelable".to_owned(), format!("$wire.{inner}")));
+            attributes.push((
+                "x-modelable".to_owned(),
+                format!("$wire.{}", inner.as_str().unwrap_or_default()),
+            ));
         }
         attributes.retain(|(attribute, _)| !first_tag_declares(&html, attribute));
 
