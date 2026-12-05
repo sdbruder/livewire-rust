@@ -168,6 +168,8 @@ pub struct ComponentContext {
     /// The browser's request, so an action can read the signed-in user, run a policy, or use a
     /// service without the framework cloning the request per component.
     pub request: Option<Arc<Request>>,
+    /// The application's registry, so a registered gate can be looked up without the container.
+    pub registry: Option<Arc<crate::registry::ComponentRegistry>>,
     /// The frames an action streamed, in the order it wrote them.
     pub streamed: Vec<Value>,
 }
@@ -210,8 +212,16 @@ impl ComponentContext {
             effects: Map::new(),
             memo: Map::new(),
             request,
+            registry: None,
             streamed: Vec::new(),
         }
+    }
+
+    /// Attaches the application's registry, so a `gate(..)` policy can find its check.
+    #[must_use]
+    pub fn with_registry(mut self, registry: Arc<crate::registry::ComponentRegistry>) -> Self {
+        self.registry = Some(registry);
+        self
     }
 
     /// A context for a component that is updating.

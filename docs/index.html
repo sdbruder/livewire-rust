@@ -155,8 +155,6 @@
   <div class="table-scroll"><table>
     <thead><tr><th>Gap</th><th>Return / effort</th><th>Consequence</th></tr></thead>
     <tbody>
-      <tr><td>Only <code>max:&lt;kilobytes&gt;</code> of the upload rules is interpreted</td><td>medium / medium</td><td><code>mimes</code>, <code>mimetypes</code>, <code>image</code>, <code>min</code>, and <code>between</code> are not enforced</td></tr>
-      <tr><td>Authorization is a per-action policy function; there is no gate or policy object registered once</td><td>medium / medium</td><td>a policy shared by several actions is registered per action</td></tr>
       <tr><td>The browser suite is not in CI</td><td>high / high</td><td>CI runs the server-side gates; Chromium tests run locally, and a CI job needs a reachable fixture app</td></tr>
       <tr><td>There is no <code>WithPagination</code> trait</td><td>low-medium / medium</td><td>each component declares its own <code>next</code>/<code>previous</code>/<code>go</code> wrappers</td></tr>
       <tr><td>S3 storage is absent</td><td>medium / high</td><td>no presigned uploads or bucket-lifecycle cleanup</td></tr>
@@ -172,8 +170,6 @@
   <h2>What comes next, in order.</h2>
   <p class="section-lede">The same order, as work. Nothing here is a redesign; each item closes a gap the table above or <code>STATUS.md</code> names.</p>
   <ol class="steps">
-    <li><strong>Upload validation breadth</strong> — enforce the configured file rules, not only the size.</li>
-    <li><strong>Authorization gates</strong> — one policy object shared by actions.</li>
     <li><strong>The browser suite in CI</strong> — a reachable fixture app, a browser image, and the database step.</li>
     <li><strong><code>WithPagination</code></strong> — one trait for the page actions.</li>
     <li><strong>S3 storage</strong> — presigning and bucket lifecycle.</li>

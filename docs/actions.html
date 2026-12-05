@@ -208,7 +208,7 @@
         <tr><td>The field is locked, or its value cannot be hydrated</td><td><code>419</code></td></tr>
         <tr><td>The update names a field the component does not publish</td><td><code>500</code></td></tr>
         <tr><td>The dispatch names an event the component does not listen for</td><td><code>500</code></td></tr>
-        <tr><td>A policy refuses the call</td><td><code>403</code>, unless the action is a JSON one</td></tr>
+        <tr><td>A policy or gate refuses the call</td><td><code>403</code>, unless the action is a JSON one</td></tr>
       </tbody>
     </table></div>
     <p>Three of these render the framework's detailed error page in debug mode instead of the bare status: corrupt snapshot, release-token mismatch, and unknown method. In production the status alone is the answer.</p>

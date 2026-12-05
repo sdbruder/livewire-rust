@@ -1256,6 +1256,33 @@ impl Parse for ClassOptions {
 }
 
 /// One public method in the annotated implementation.
+/// How an action is authorized: a policy path or a named gate.
+enum Authorize {
+    /// A function the component calls with itself.
+    Policy(Path),
+    /// A gate registered once on the component registry.
+    Gate(String),
+}
+
+impl syn::parse::Parse for Authorize {
+    fn parse(input: syn::parse::ParseStream<'_>) -> syn::Result<Self> {
+        if input.peek(syn::Ident) {
+            let fork = input.fork();
+            let name: syn::Ident = fork.parse()?;
+
+            if name == "gate" {
+                input.parse::<syn::Ident>()?;
+                let content;
+                syn::parenthesized!(content in input);
+                let gate: LitStr = content.parse()?;
+                return Ok(Self::Gate(gate.value()));
+            }
+        }
+
+        input.parse::<Path>().map(Self::Policy)
+    }
+}
+
 struct Method {
     name: Ident,
     item: syn::ImplItemFn,
@@ -1263,7 +1290,7 @@ struct Method {
     renderless: bool,
     json: bool,
     asynchronous: bool,
-    authorize: Option<Path>,
+    authorize: Option<Authorize>,
     computed: bool,
 }
 
@@ -1666,15 +1693,19 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
 
     let authorize_arms = methods.iter().filter_map(|method| {
         let name = method.name.to_string();
-        let policy = method.authorize.as_ref()?;
-        Some(quote! {
-            #name => #policy(self).await.map_err(|error| {
-                ::livewire::error::LivewireError::PolicyFailed {
-                    method: ::std::string::String::from(#name),
-                    message: error.to_string(),
-                }
+        match method.authorize.as_ref()? {
+            Authorize::Policy(policy) => Some(quote! {
+                #name => #policy(self).await.map_err(|error| {
+                    ::livewire::error::LivewireError::PolicyFailed {
+                        method: ::std::string::String::from(#name),
+                        message: error.to_string(),
+                    }
+                }),
             }),
-        })
+            Authorize::Gate(gate) => Some(quote! {
+                #name => ::livewire::gates::allows(context, #gate).await,
+            }),
+        }
     });
 
     let authorize = quote! {

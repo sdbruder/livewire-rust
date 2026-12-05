@@ -7,6 +7,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Uploads enforce the configured file rules: `required`, `file`, `image`, `mimes`, `mimetypes`,
+  `max`, `min`, and `between`.
+- An authorization gate is registered once on `ComponentRegistry` and reused by any action with
+  `#[livewire(authorize(gate("name")))]`; an unknown gate refuses the action.
 - Page components wrap themselves: `page::render_page` honors `#[component(layout = "...", title = "...")]` with `component_layout` as the fallback, and passes the fragment as the layout's `content`.
 - `livewire:form <name>` writes a form struct under the component path, filling a published
   `stubs/livewire/form.rs.stub` when one exists.

@@ -128,7 +128,8 @@ fn mount_with(
 
     hydrate_query(&mut *component, fields);
 
-    let mut context = ComponentContext::mounting(id.clone(), name.to_owned(), http_request);
+    let mut context =
+        ComponentContext::mounting(id.clone(), name.to_owned(), http_request).with_registry(Arc::clone(registry));
 
     // A modelable child records its link to the parent's value, which the client keeps in the
     // snapshot and the render turns into Alpine directives.
@@ -1278,7 +1279,7 @@ pub async fn update(
         )));
     }
 
-    let mut context = ComponentContext::updating(id.clone(), name.clone(), http);
+    let mut context = ComponentContext::updating(id.clone(), name.clone(), http).with_registry(Arc::clone(registry));
 
     // A slot is the parent's content: only mount sees it, so the child keeps it in its memo from
     // one snapshot to the next. The update context carries it, and the snapshot builder signs it.

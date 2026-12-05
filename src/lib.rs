@@ -66,6 +66,7 @@ pub mod context;
 pub mod engine;
 pub mod error;
 pub mod frontend;
+pub mod gates;
 pub mod handlers;
 pub mod hooks;
 pub mod html;

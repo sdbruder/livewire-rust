@@ -2,9 +2,9 @@
 
 **Status.** The local upload path is implemented: the signed URL, temporary storage, the four client
 calls, the configured size limit, the preview route, byte and age pruning, and the demo with its
-browser test. Streaming is implemented as described below. S3 is not. Of the configured rules only
-`max:<kilobytes>` is read — the typed form enforces `required`, and any other rule string is
-recorded but not interpreted.
+browser test. Streaming is implemented as described below. S3 is not. The configured file rules are
+enforced before a byte is written: `required`, `file`, `image`, `mimes`, `mimetypes`, `max`, `min`,
+and `between`; a rule the port does not know is still ignored rather than guessed.
 
 Uploads put a file on the server through a signed URL; streaming sends a component's response as it
 renders. This document pins the client contract and the server pieces for both.

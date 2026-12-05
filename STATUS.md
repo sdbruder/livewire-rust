@@ -67,7 +67,8 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Hydration: dotted paths, session fields, and `#[livewire(form)]` objects updated by path | done | `tests/forms.rs`, `tests/livewire.rs` |
 | `testing::Testable`: mount, set, call, and assert without HTTP, with marker-aware text assertions | done | `src/testing.rs`, `tests/testing.rs` |
 | Lifecycle hooks: `registry.hook(..)` sees before/after mount, update, and call | done | `src/hooks.rs`, `tests/testing.rs` |
-| Authorization: a policy refuses an action, which answers `403` | done | `tests/livewire.rs` |
+| Authorization: a per-action policy or a gate registered once on the registry refuses an action, which answers `403` | done | `tests/livewire.rs` |
+| Upload rules: `required`, `file`, `image`, `mimes`, `mimetypes`, `max`, `min`, `between` are enforced before the write | done | `cargo test --lib the_file_rules_are_interpreted` |
 | Validation errors reach the browser through `memo.errors`; `error(field)` sees them on the same render; a JSON action answers `returnsMeta[index].errors` | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/validation.rs` |
 | Validation rules: presence, text, numbers, choice, formats, and files (the table in `docs/reference.html`) | done | `tests/validation.rs` |
 | Upload settings: `disk` is validated at boot (local only), and `cleanup = false` skips the per-upload trim | done | `cargo test --lib disk_tests`, `cargo test --lib sweep_tests` |
@@ -125,28 +126,22 @@ Ordered by return over effort: the first item buys the most parity for the least
 gap, not a placeholder; nothing below is faked or stubbed. Proof paths written `tests/…` are the
 demo application's suite in `../laravel-rust/tests/…`.
 
-1. **Upload validation breadth.** (return medium / effort medium) Only `max:<kilobytes>` of
-   `temporary_file_upload.rules` is interpreted; `mimes`, `mimetypes`, `image`, `min`, and
-   `between` are recorded but not enforced.
-2. **Authorization gates.** (return medium / effort medium) A policy is a per-action function
-   (`#[livewire(authorize(path))]`); there is no gate or policy object registered once and reused
-   across actions.
-3. **The browser suite in CI.** (return high / effort high) Two spec files with nineteen tests pass
+1. **The browser suite in CI.** (return high / effort high) Two spec files with nineteen tests pass
    locally, but CI runs only the server-side gates. A CI job needs the demo application reachable
    from the workflow; it is not a hosted repository, so this needs a fixture app or a hosted copy.
-4. **`WithPagination` as a trait.** (return low-medium / effort medium) Actions are inherent methods
+2. **`WithPagination` as a trait.** (return low-medium / effort medium) Actions are inherent methods
    the macro publishes, so a trait cannot add `nextPage`/`previousPage`; each component declares its
    one-line wrappers.
-5. **S3 storage.** (return medium / effort high) No presigned uploads and no bucket-lifecycle
+3. **S3 storage.** (return medium / effort high) No presigned uploads and no bucket-lifecycle
    branch; the upload URL is always the local disk.
-6. **Computed property options.** (return medium / effort high) `#[livewire(computed)]` memoizes per
+4. **Computed property options.** (return medium / effort high) `#[livewire(computed)]` memoizes per
    request, but `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at
    compile time.
-7. **Placeholder slots for a lazy child.** (return low-medium / effort medium) A lazy child's slot
+5. **Placeholder slots for a lazy child.** (return low-medium / effort medium) A lazy child's slot
    content is evaluated on the first request and stored in its snapshot; the placeholder shows none
    of it, and it appears with the loaded view. Upstream defers the evaluation and renders the slot
    on the placeholder.
-8. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
+6. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
    sources, cited per field; no PHP application was executed.
 
 ## Running it

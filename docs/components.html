@@ -217,11 +217,11 @@
         <tr><td><code>renderless</code></td><td>The response carries <code>effects.skipRender = true</code>, so no new markup is sent.</td></tr>
         <tr><td><code>json</code></td><td>The return value is the response body. The method is listed in <code>memo.json</code> and <code>memo.async</code>.</td></tr>
         <tr><td><code>async</code></td><td>The client sends this call ahead of the others; the method is listed in <code>memo.async</code>.</td></tr>
-        <tr><td><code>authorize(path::to::policy)</code></td><td>A refused call is <code>403</code>. The policy is <code>async fn(&amp;mut Self) -&gt; Result&lt;bool, String&gt;</code>.</td></tr>
+        <tr><td><code>authorize(path::to::policy)</code> or <code>authorize(gate("name"))</code></td><td>A refused call is <code>403</code>. The policy is <code>async fn(&amp;mut Self) -&gt; Result&lt;bool, String&gt;</code>; the gate is registered once on <code>ComponentRegistry</code> and receives the update request.</td></tr>
         <tr><td><code>computed</code></td><td>The method's value is available to the template like a field, memoized for the request. It is not dispatchable. <code>computed(..)</code> with options is refused at compile time.</td></tr>
       </tbody>
     </table></div>
-    <p>A method named <code>authorize</code> in the impl is refused: the macro generates the trait's method from the actions' policy paths. A private method is ignored rather than published.</p>
+    <p>A method named <code>authorize</code> in the impl is refused: the macro generates the trait's method from the actions' policy paths and gates. A private method is ignored rather than published.</p>
 
     <h2>Lifecycle</h2>
     <p>Every method has a default, so a component implements only what it needs. The order is upstream's, and the browser depends on it.</p>
@@ -286,7 +286,7 @@
     <div class="callout"><p>The registry is shared through the container and frozen before the application boots, so two applications in one test process keep their own components. There is no global component table.</p></div>
 
     <h2>What this port leaves out</h2>
-    <p>There is no attribute for trait-based form objects or a policy object registered once: a form object is a struct annotated with the derive and marked <code>#[livewire(form)]</code>, and a policy is a per-action function. PHP-style container injection into actions is absent: an action that needs a service takes it from the request it is given.</p>
+    <p>There is no attribute for trait-based form objects: a form object is a struct annotated with the derive and marked <code>#[livewire(form)]</code>. A check shared by several actions is a gate registered once on the registry. PHP-style container injection into actions is absent: an action that needs a service takes it from the request it is given.</p>
   </article>
 </div>
 <footer class="site"><div class="wrap">

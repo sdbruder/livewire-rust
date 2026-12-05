@@ -69,6 +69,7 @@ pub struct ComponentRegistry {
     synthesize_placeholder: bool,
     hooks: crate::hooks::Hooks,
     persistent: Vec<std::sync::Arc<dyn crate::persistent::PersistentMiddleware>>,
+    gates: BTreeMap<String, crate::gates::Gate>,
 }
 
 impl fmt::Debug for ComponentRegistry {
@@ -81,6 +82,7 @@ impl fmt::Debug for ComponentRegistry {
             .field("config", &self.config)
             .field("hooks", &self.hooks)
             .field("persistent", &self.persistent.len())
+            .field("gates", &self.gates.keys().collect::<Vec<_>>())
             .finish_non_exhaustive()
     }
 }
@@ -97,6 +99,7 @@ impl ComponentRegistry {
             synthesize_placeholder: true,
             hooks: crate::hooks::Hooks::default(),
             persistent: Vec::new(),
+            gates: BTreeMap::new(),
         };
 
         // The adapters every application has, whether or not it registers its own.
@@ -107,6 +110,27 @@ impl ComponentRegistry {
         registry.synthesizers.insert(crate::synthesizers::Float::KEY);
 
         registry
+    }
+
+    /// Registers an authorization gate: a named check any action can reuse with
+    /// `#[livewire(authorize(gate("name")))]`.
+    ///
+    /// The check receives the update's HTTP request, so it can read the signed-in user, a route
+    /// parameter, or a header. Registering the same name twice replaces the earlier check.
+    pub fn gate<F, Fut>(&mut self, name: impl Into<String>, check: F) -> &mut Self
+    where
+        F: Fn(Option<std::sync::Arc<laravel::http::Request>>) -> Fut + Send + Sync + 'static,
+        Fut: std::future::Future<Output = bool> + Send + 'static,
+    {
+        self.gates.insert(name.into(), crate::gates::Gate::new(check));
+
+        self
+    }
+
+    /// The gate registered under `name`.
+    #[must_use]
+    pub fn gate_check(&self, name: &str) -> Option<&crate::gates::Gate> {
+        self.gates.get(name)
     }
 
     /// Registers a guard that runs on every update of a component mounted by a page.

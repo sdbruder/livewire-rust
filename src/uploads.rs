@@ -375,6 +375,116 @@ pub async fn prune(directory: &Path, age: std::time::Duration) -> std::io::Resul
     Ok(deleted)
 }
 
+/// The file facts the rule checker reads.
+#[derive(Debug, Clone, Copy)]
+struct FileFacts<'a> {
+    size: u64,
+    extension: Option<&'a str>,
+    content_type: Option<&'a str>,
+}
+
+/// The first configured rule an uploaded file fails, using the form's own message shapes.
+///
+/// The interpreter covers the file rules the configuration can carry and the framework supports:
+/// `required`, `file`, `image`, `mimes`, `mimetypes`, `max`, `min`, and `between` (file sizes in
+/// kilobytes, as Laravel reads them). A rule it does not know is ignored rather than guessed.
+#[must_use]
+pub fn rule_error(rules: &[String], file: &UploadedFile) -> Option<String> {
+    rule_error_for(
+        rules,
+        FileFacts {
+            size: file.size(),
+            extension: file.extension(),
+            content_type: file.content_type(),
+        },
+    )
+}
+
+fn rule_error_for(rules: &[String], file: FileFacts<'_>) -> Option<String> {
+    let kilobytes = |value: &str| value.parse::<u64>().ok().map(|value| value.saturating_mul(1024));
+
+    for rule in rules {
+        let (name, argument) = rule
+            .split_once(':')
+            .map_or((rule.as_str(), None), |(name, argument)| (name, Some(argument)));
+        let name = name.trim().to_ascii_lowercase();
+
+        match name.as_str() {
+            "file" | "required" => {}
+            "image" => {
+                let is_image = file
+                    .content_type
+                    .is_some_and(|content_type| content_type.starts_with("image/"));
+                if !is_image {
+                    return Some("The file must be an image.".to_owned());
+                }
+            }
+            "mimes" => {
+                let Some(argument) = argument else { continue };
+                let allowed: Vec<String> = argument
+                    .split(',')
+                    .map(|extension| extension.trim().to_ascii_lowercase())
+                    .collect();
+                let extension = file.extension.unwrap_or_default().to_ascii_lowercase();
+                if !allowed.iter().any(|allowed| allowed == &extension) {
+                    return Some(format!("The file must be a file of type: {}.", allowed.join(", ")));
+                }
+            }
+            "mimetypes" => {
+                let Some(argument) = argument else { continue };
+                let allowed: Vec<String> = argument
+                    .split(',')
+                    .map(|mime| mime.trim().to_ascii_lowercase())
+                    .collect();
+                let content_type = file.content_type.unwrap_or_default().to_ascii_lowercase();
+                let matches = allowed.iter().any(|allowed| {
+                    allowed == &content_type
+                        || allowed
+                            .strip_suffix("/*")
+                            .is_some_and(|prefix| content_type.starts_with(&format!("{prefix}/")))
+                });
+                if !matches {
+                    return Some(format!("The file must be a file of type: {}.", allowed.join(", ")));
+                }
+            }
+            "max" => {
+                let size = argument.and_then(kilobytes);
+                if let Some(size) = size
+                    && file.size > size
+                {
+                    return Some(format!("The file may not be larger than {} kilobytes.", size / 1024));
+                }
+            }
+            "min" => {
+                let size = argument.and_then(kilobytes);
+                if let Some(size) = size
+                    && file.size < size
+                {
+                    return Some(format!("The file must be at least {} kilobytes.", size / 1024));
+                }
+            }
+            "between" => {
+                let Some((low, high)) = argument.and_then(|argument| argument.split_once(',')) else {
+                    continue;
+                };
+                let (Some(low), Some(high)) = (kilobytes(low.trim()), kilobytes(high.trim())) else {
+                    continue;
+                };
+                if file.size < low || file.size > high {
+                    return Some(format!(
+                        "The file must be between {} and {} kilobytes.",
+                        low / 1024,
+                        high / 1024
+                    ));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    None
+}
+
 /// The largest file the configured rules allow, in bytes, when they declare `max:<kilobytes>`.
 ///
 /// The rules are the framework's rule strings; this endpoint reads the size rule out of them,
@@ -531,13 +641,12 @@ pub async fn store_with(request: &Request, config: &LivewireConfig) -> Response 
         .into_response(false);
     }
 
-    if let Some(max) = max_bytes(&config.temporary_file_upload.rules)
-        && form.files.iter().any(|file| file.size() > max)
+    if let Some(message) = form
+        .files
+        .iter()
+        .find_map(|file| rule_error(&config.temporary_file_upload.rules, file))
     {
-        let body = Value::Object(Map::from_iter([(
-            "message".to_owned(),
-            Value::from(format!("The file may not be larger than {} kilobytes.", max / 1024)),
-        )]));
+        let body = Value::Object(Map::from_iter([("message".to_owned(), Value::from(message))]));
         let mut response = Response::new(body.to_string()).with_status(StatusCode::UNPROCESSABLE_ENTITY);
         if let Ok(value) = "application/json".parse() {
             response.headers_mut().insert("content-type", value);
@@ -604,6 +713,60 @@ pub fn is_upload_call(method: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{filename_is_safe, max_bytes, temporary_name};
+
+    #[test]
+    fn the_file_rules_are_interpreted() {
+        use super::{FileFacts, rule_error_for};
+
+        let png = FileFacts {
+            size: 2_048,
+            extension: Some("png"),
+            content_type: Some("image/png"),
+        };
+        let pdf = FileFacts {
+            size: 2_048,
+            extension: Some("pdf"),
+            content_type: Some("application/pdf"),
+        };
+
+        assert_eq!(rule_error_for(&["required".to_owned(), "file".to_owned()], png), None);
+        assert_eq!(
+            rule_error_for(&["mimes:jpg,png".to_owned()], png),
+            None,
+            "an allowed extension passes"
+        );
+        assert_eq!(
+            rule_error_for(&["mimes:jpg".to_owned()], png).as_deref(),
+            Some("The file must be a file of type: jpg.")
+        );
+        assert_eq!(rule_error_for(&["mimetypes:image/png".to_owned()], png), None);
+        assert_eq!(
+            rule_error_for(&["mimetypes:image/*".to_owned()], png),
+            None,
+            "a wildcard type matches"
+        );
+        assert_eq!(
+            rule_error_for(&["image".to_owned()], pdf).as_deref(),
+            Some("The file must be an image.")
+        );
+        assert_eq!(
+            rule_error_for(&["max:1".to_owned()], png).as_deref(),
+            Some("The file may not be larger than 1 kilobytes.")
+        );
+        assert_eq!(
+            rule_error_for(&["min:3".to_owned()], png).as_deref(),
+            Some("The file must be at least 3 kilobytes.")
+        );
+        assert_eq!(
+            rule_error_for(&["between:3,8".to_owned()], png).as_deref(),
+            Some("The file must be between 3 and 8 kilobytes.")
+        );
+        assert_eq!(
+            rule_error_for(&["dimensions:min_width=10".to_owned()], png),
+            None,
+            "an unknown rule is not guessed"
+        );
+    }
 
     #[test]
     fn the_size_rule_is_read_from_the_configured_rules() {
