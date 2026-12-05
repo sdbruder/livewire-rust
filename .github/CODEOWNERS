@@ -1,0 +1,4 @@
+# Every path has two owners: the maintainer and the agent identity that makes the commits.
+# With branch protection's "Require review from Code Owners", a pull request needs one of them to
+# approve before it can merge. Anyone may still open a pull request.
+* @sdbruder sergio+omp@bruder.com.br
