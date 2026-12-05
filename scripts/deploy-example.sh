@@ -43,11 +43,15 @@ note "app $app -> $host:$remote"
 
 if ((build)); then
     need cargo
+    need jq
     say "cross-build $target"
     (cd "$app" && cargo zigbuild --release --target "$target")
 fi
 
-binary="$app/target/$target/release/laravel-rust"
+bin_name="$(cargo metadata --quiet --no-deps --format-version 1 --manifest-path "$app/Cargo.toml" \
+    | jq -r '.packages[0].targets[] | select(.kind[] == "bin") | .name' | head -1)"
+[[ -n "$bin_name" ]] || die "no binary target in $app/Cargo.toml"
+binary="$app/target/$target/release/$bin_name"
 [[ -f "$binary" ]] || die "no built binary at $binary"
 
 say "sync binary and runtime views"
