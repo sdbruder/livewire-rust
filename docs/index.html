@@ -151,20 +151,23 @@
 <section id="shortcomings"><div class="wrap">
   <p class="kicker">04 · Shortcomings</p>
   <h2>What 0.1 does not do.</h2>
-  <p class="section-lede">Each row is a behaviour the source shows, not a missing test. The full account, with the proof for every other row, is <code>STATUS.md</code> in the repository.</p>
+  <p class="section-lede">Ordered by relevance, the gaps a user meets first come first. Each row is a fact about the source or the suite, not a guess; the full account, with the proof for every other row, is <code>STATUS.md</code> in the repository.</p>
   <div class="table-scroll"><table>
     <thead><tr><th>Gap</th><th>Consequence</th></tr></thead>
     <tbody>
-      <tr><td><code>#[livewire(modelable)]</code> is parsed, and <code>memo.bindings</code> is read but never written</td><td>a modelable child behaves as an ordinary child</td></tr>
-      <tr><td>The module endpoints exist, but no <code>scriptModule</code> or <code>styleModule</code> effect is emitted</td><td>a render does not load a component's JavaScript or CSS module</td></tr>
+      <tr><td><code>#[livewire(modelable)]</code> is parsed, and <code>memo.bindings</code> is read but never written</td><td>a modelable child behaves as an ordinary child; parent and child state cannot be coupled</td></tr>
+      <tr><td>The module endpoints exist, but no <code>scriptModule</code> or <code>styleModule</code> effect is emitted</td><td>a component that ships its own JavaScript or CSS is not loaded by a render</td></tr>
+      <tr><td>Validation generates four rules — <code>required</code>, <code>string</code>, <code>min_length(n)</code>, <code>max_length(n)</code> — and has no <code>@error</code> or old input</td><td>a form beyond the four rules validates by hand; JSON validation errors stay out of <code>returnsMeta</code></td></tr>
+      <tr><td><code>temporary_file_upload.disk</code> and <code>.cleanup</code> are not read, and only <code>max:&lt;kilobytes&gt;</code> of the rules is enforced</td><td>the local disk and the application's schedule are the only behaviour</td></tr>
+      <tr><td>S3 storage is absent</td><td>no presigned uploads, and no bucket-lifecycle branch in the cleanup command</td></tr>
+      <tr><td><code>Option&lt;ModelRef&lt;T&gt;&gt;</code> and <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code> are refused by the macro</td><td>a nullable relation is a defaulted reference that reports <code>None</code>; a list of rows cannot be held</td></tr>
       <tr><td><code>component_layout</code> and the <code>layout</code>/<code>title</code> options are inert</td><td>a page component extends a layout in its own view</td></tr>
-      <tr><td><code>temporary_file_upload.disk</code> and <code>.cleanup</code> are not read</td><td>the local disk and the application's schedule are the only behaviour</td></tr>
+      <tr><td><code>computed(cache, persist, seconds, key, tags)</code> is refused at compile time</td><td>computed values memoize per request only</td></tr>
+      <tr><td>Authorization is a per-action policy function; there is no gate or policy object registered once</td><td>a policy shared by several actions is registered per action</td></tr>
       <tr><td><code>livewire:form</code> has no generator here</td><td>the form struct is written by hand; the form object itself works</td></tr>
       <tr><td><code>livewire:attribute</code> has no generator here</td><td>behaviour is a macro, so there is no attribute class to write</td></tr>
-      <tr><td>S3 storage is absent</td><td>no presigned uploads, and no bucket-lifecycle branch in the cleanup command</td></tr>
-      <tr><td>No Jinja <code>@error</code> or old-input helpers</td><td>a template reads validation messages from <code>memo.errors</code></td></tr>
-      <tr><td><code>Option&lt;ModelRef&lt;T&gt;&gt;</code> and <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code> are refused by the macro</td><td>a nullable relation is a defaulted reference that reports <code>None</code></td></tr>
-      <tr><td>Only <code>max:&lt;kilobytes&gt;</code> of the upload rules is read</td><td>other rule strings are ignored by the upload endpoint</td></tr>
+      <tr><td>A lazy child that receives a slot renders it on the placeholder</td><td>the content arrives immediately instead of with the lazy load</td></tr>
+      <tr><td>There is no <code>WithPagination</code> trait</td><td>each component declares its own <code>next</code>/<code>previous</code>/<code>go</code> wrappers</td></tr>
       <tr><td>The fixtures cite the pinned PHP sources; no PHP application was executed</td><td>protocol shapes are verified against source text, not against an oracle</td></tr>
     </tbody>
   </table></div>
@@ -173,16 +176,21 @@
 <section id="parity"><div class="wrap">
   <p class="kicker">05 · Toward parity</p>
   <h2>What comes next, in order.</h2>
-  <p class="section-lede">The remaining work for a complete 4.x port. Nothing here is a redesign; each item closes a gap the table above names.</p>
+  <p class="section-lede">The same order, as work. Nothing here is a redesign; each item closes a gap the table above or <code>STATUS.md</code> names.</p>
   <ol class="steps">
-    <li><strong><code>livewire:form</code></strong> — write the struct an <code>#[livewire(form)]</code> field expects.</li>
-    <li><strong>Module effects</strong> — emit <code>scriptModule</code>, <code>childScriptModules</code>, <code>styleModule</code>, and <code>globalStyleModule</code>.</li>
     <li><strong><code>modelable</code></strong> — write <code>memo.bindings</code> and the binding directives, then partition parent and child updates.</li>
-    <li><strong><code>component_layout</code></strong> — wrap a page component that extends nothing.</li>
+    <li><strong>Module effects</strong> — emit <code>scriptModule</code>, <code>childScriptModules</code>, <code>styleModule</code>, and <code>globalStyleModule</code>.</li>
+    <li><strong>Validation breadth</strong> — more rules, <code>@error</code> and old input in Jinja, and <code>returnsMeta</code> for JSON actions.</li>
     <li><strong>Upload settings</strong> — read <code>disk</code> and <code>cleanup</code>; add S3 presigning and the lifecycle branch.</li>
-    <li><strong>Template validation helpers</strong> — <code>@error</code> and old input in Jinja.</li>
-    <li><strong>A PHP oracle run</strong> — regenerate the protocol fixtures from the pinned application, if its dependencies install.</li>
     <li><strong>Nullable model references</strong> — hydrate <code>Option&lt;ModelRef&lt;T&gt;&gt;</code> and <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code>.</li>
+    <li><strong><code>component_layout</code></strong> — wrap a page component that extends nothing.</li>
+    <li><strong>Computed options</strong> — <code>cache</code>, <code>persist</code>, and their keys.</li>
+    <li><strong>Authorization gates</strong> — one policy object shared by actions.</li>
+    <li><strong><code>livewire:form</code></strong> — write the struct an <code>#[livewire(form)]</code> field expects.</li>
+    <li><strong>Placeholder slots</strong> — defer a lazy child's slot with its load.</li>
+    <li><strong><code>WithPagination</code></strong> — one trait for the page actions.</li>
+    <li><strong>A PHP oracle run</strong> — regenerate the protocol fixtures from the pinned application, if its dependencies install.</li>
+    <li><strong>The browser suite in CI</strong> — a browser image and the database step.</li>
   </ol>
 </div></section>
 

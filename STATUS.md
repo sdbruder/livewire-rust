@@ -132,45 +132,42 @@ than hidden:
 
 ## Not implemented yet
 
-These are gaps, not placeholders: nothing below is faked or stubbed, it is simply absent. Proof
-paths written `tests/…` are the demo application's suite in `../laravel-rust/tests/…`.
+Ordered by relevance: a feature people hit first comes first, tooling last. These are gaps, not
+placeholders; nothing below is faked or stubbed. Proof paths written `tests/…` are the demo
+application's suite in `../laravel-rust/tests/…`.
 
-1. **Placeholder slots for a lazy child.** A child that is lazy and receives a slot renders that
-   content on its placeholder render instead of upstream's placeholder slot, which brings the real
-   content in with the lazy load.
-2. **Validation beyond four rules.** `required`, `string`, `min_length(n)`, and `max_length(n)` are
-   generated, because this port maps the declared strings to the framework's rule constructors
-   itself; any other rule is a compile error. A failure lives in `memo.errors` and renders, but
-   there is no `@error` directive, no old input, and a JSON action's validation errors do not go to
-   `returnsMeta`.
-3. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`) and a
-   denied action is tested (a `403`, or a `returnsMeta` status for a JSON one); there is no separate
-   gate or policy object to register once.
-4. **Computed property options.** `#[livewire(computed)]` works and memoizes per request, but
-   `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at compile time:
-   caching needs the cache store and an async phase this port does not have.
-5. **`wire:modelable` bindings.** A reactive prop resets its child and an unchanged child skips its
-   render, but a child still cannot bind its own field to a parent's: `memo.bindings` and
-   `bindingsDirectives` are absent, so `#[livewire(modelable)]` is recorded and not read.
-6. **Two generator commands.** Form objects themselves exist: a nested struct with
-   `#[livewire(form)]` crosses the wire as one object and the browser updates `field.subfield`
-   paths into it (`tests/forms.rs`). What is missing is the generator: `livewire:form` would write
-   that struct, and `livewire:attribute` has no analogue at all, because a Rust behaviour is a
-   macro, not a class an application registers.
-7. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
-   no PHP application was executed.
-8. **The browser suite is not in CI.** `playwright.config.ts` starts the demo application on an
-   isolated SQLite database (`scripts/e2e-db.sh` prepares it), and two spec files with sixteen tests
-   drive it in Chromium: the counter, `wire:model` typing, the lazy load, an island, a model
-   reference, a reactive child, a streamed action, a file upload, a page component, slots, teleport,
-   and the colour scheme. They pass, and they found server bugs no HTTP test could (see the table
-   above). CI runs only the
-   server-side gates, because a browser image and the database step are the host's to provide.
-9. **S3 storage.** Uploads work end to end, streaming included. The local temporary directory is
-   pruned daily by the schedule the application registers (`livewire::uploads::prune`, tested for
-   both branches), and `livewire:configure-s3-upload-cleanup` answers the upstream error for a
-   non-S3 disk; S3 itself is absent, so the command's bucket-lifecycle branch is unsupported. Of
-   the configured upload rules only `max:<kilobytes>` is read.
+1. **`wire:modelable` bindings.** A reactive prop resets its child and an unchanged child skips its
+   render, but a child cannot bind its own field to a parent's: `memo.bindings` and
+   `bindingsDirectives` are absent, so `#[livewire(modelable)]` is recorded and not read. Parent and
+   child state cannot be coupled, which is the first thing a form with a nested editor needs.
+2. **Component JavaScript and CSS modules.** The `/js` and `/css` endpoints exist, but no
+   `scriptModule`, `childScriptModules`, `styleModule`, or `globalStyleModule` effect is emitted, so
+   a component that ships its own script or stylesheet is not loaded by a render.
+3. **Validation beyond four rules.** Only `required`, `string`, `min_length(n)`, and `max_length(n)`
+   are generated; any other rule is a compile error. There is no `@error` directive and no old
+   input, and a JSON action's validation errors do not go to `returnsMeta`. A form beyond the four
+   rules has to validate by hand.
+4. **Upload configuration and S3.** `temporary_file_upload.disk` and `.cleanup` are not read (the
+   local disk and the application's schedule are the only behaviour), only `max:<kilobytes>` of the
+   rules is enforced, and S3 is absent: no presigned uploads and no bucket-lifecycle branch.
+5. **Nullable and collection model references.** `Option<ModelRef<T>>` and `Vec<ModelRef<T>>` are
+   refused by the macro, so a nullable relation or a list of rows cannot be held directly.
+6. **`component_layout` and the `layout`/`title` options.** Accepted and inert: a page component
+   extends its layout in its own view instead of declaring one.
+7. **Computed property options.** `#[livewire(computed)]` memoizes per request, but
+   `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at compile time.
+8. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`);
+   there is no gate or policy object registered once and reused across actions.
+9. **Generator commands.** Form objects themselves work (`tests/forms.rs`); `livewire:form` would
+   write the struct, and `livewire:attribute` has no analogue because behaviour is a macro.
+10. **Placeholder slots for a lazy child.** A lazy child that receives a slot renders that content
+    immediately instead of with the lazy load, which upstream defers.
+11. **`WithPagination` as a trait.** Actions are inherent methods the macro publishes, so a trait
+    cannot add `nextPage`/`previousPage`; each component declares its one-line wrappers.
+12. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
+    no PHP application was executed.
+13. **The browser suite is not in CI.** Two spec files with sixteen tests drive Chromium against an
+    isolated SQLite database and pass; CI runs only the server-side gates.
 
 
 ## Running it
