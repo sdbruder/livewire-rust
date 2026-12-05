@@ -7,7 +7,7 @@ use livewire::component;
 #[derive(Default, LivewireComponent)]
 #[livewire(view = "livewire.upload")]
 pub struct Upload {
-    /// The stored file, as `livewire-file:<name>`.
+    /// The stored temporary file name, after the browser finishes the signed upload.
     pub photo: String,
 }
 

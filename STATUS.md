@@ -90,8 +90,9 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | An update's markup carries `wire:id`, `wire:snapshot`, and `wire:effects`, so the client keeps the component | done | `tests/browser` |
 | The client's `__lazyLoad` and `__lazyLoadIsland` reach the dispatcher | done | `tests/browser` |
 | A debug error page no longer ships a stale `content-length` | done | `cargo test --lib the_debug_page_lets_hyper_set_the_length` |
-| Local uploads: a signed URL, a stored file, and the field holding it | done | `tests/livewire.rs`, `tests/browser` |
-| A preview is served only for an extension the configuration allows | done | `tests/livewire.rs` |
+| Local uploads: a signed upload URL, a signed temporary reference, and the field holding the bare name | done | `tests/livewire.rs`, `tests/browser` |
+| A forged temporary reference is refused with `403`; `_uploadErrored` records its message in `memo.errors` | done | `tests/livewire.rs` |
+| A preview URL is signed and served only for an extension the configuration allows | done | `tests/livewire.rs` |
 | A streamed answer sends its frames before the payload, with the stream headers | done | `tests/livewire.rs`, `tests/browser` |
 | An update's snapshot carries the page's path, method, and origin — whatever method rendered the page — and another origin is refused | done | `tests/livewire.rs` |
 | A `PersistentMiddleware` guard runs on every update of the page it names | done | `tests/livewire.rs` |
@@ -121,22 +122,54 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
   `int`, `float`, and `mdl`; form objects, uploaded files, and paginators cross as plain JSON and
   strings, with the Rust field type as the allowlist. There are no `form`, `fil`, `wrbl`, or
   paginator synth keys.
+- **Locale and back-button cache are not ported.** Upstream stores `memo.locale` and restores the
+  application locale on every request, and `disableBackButtonCache()` adds no-store headers. This
+  framework exposes no locale setter and no response-header hook in the component lifecycle, so
+  neither has a server counterpart here.
 
 ## Not implemented yet
 
 Ordered by return over effort: the first item buys the most parity for the least work. Each is a
 gap, not a placeholder; nothing below is faked or stubbed.
 
-1. **Computed property options.** (return medium / effort high) `#[livewire(computed)]` memoizes per
+1. **Forwarded HTML attributes.** (return medium / effort low) A plain attribute on a child tag is
+   recorded in the request metadata and split off, but never merged into the child's root element.
+   Upstream writes the unmatched attributes onto that element.
+2. **Computed property options.** (return medium / effort high) `#[livewire(computed)]` memoizes per
    request, but `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at
    compile time. Rendering is synchronous while the framework cache is async, so this needs an
    async render phase rather than a local patch.
-2. **Direct S3 uploads.** (return medium / effort high) Upstream answers with
+3. **Direct S3 uploads.** (return medium / effort high) Upstream answers with
    `upload:generatedSignedUrlForS3`, and the browser PUTs to a presigned bucket URL; it also refuses
    multiple files. This port writes every upload through its own multipart endpoint, so the bytes
    cross the application and that path is unused.
-3. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
-   sources, cited per field; no PHP application was executed.
+4. **Full-page `lazy`/`defer`.** (return medium / effort high) Embedded components lazy-load through
+   the placeholder; a page component renders its document on the first request. Upstream defers the
+   page body too.
+5. **Batched model references.** (return medium / effort medium) A `Vec<ModelRef<T>>` fetches one
+   row per reference instead of one query for the set. The values are correct; the query count is
+   not.
+6. **Streaming is buffered.** (return low / effort medium) The handler collects frames and the final
+   payload and sends them in one body, with no `X-Accel-Buffering: no`. The client reads the same
+   concatenated JSON; a proxy cannot flush a frame early.
+7. **Synth parity.** (return low / effort medium) There are no `form`, `fil`, `wrbl`, `enm`, or
+   paginator synth keys; those values cross as plain JSON, strings, or arrays. A custom wireable
+   class interface does not exist.
+8. **Locale persistence.** (return low / effort medium) Upstream writes `memo.locale` and restores
+   it on every request. The Rust framework exposes no locale setter, so a component has no locale
+   memo.
+9. **Back-button cache disabling.** (return low / effort low) Upstream's
+   `disableBackButtonCache()` adds no-store response headers; this port has no equivalent lifecycle
+   hook or response-header surface.
+10. **Unknown upload rules.** (return low / effort medium) `dimensions` and other Laravel file rules
+    are recorded but not interpreted; only `required`, `file`, `image`, `mimes`, `mimetypes`,
+    `max`, `min`, and `between` are enforced.
+11. **A custom placeholder view cannot print `{{ slot }}`.** (return low / effort low) The configured
+    placeholder is rendered as the component's own markup; a slot is not extracted into it.
+12. **No model collection, lazy proxy, or bare model field.** (return low / effort high)
+    `ModelRef<T>` is the only model field form; `Post` itself is refused at compile time.
+13. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
+    sources, cited per field; no PHP application was executed.
 
 ## Running it
 

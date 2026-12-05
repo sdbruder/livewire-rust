@@ -9,5 +9,5 @@
 
     <p data-photo>{{ photo }}</p>
 
-    {% if errors.photo is defined %}<p class="muted" data-error>{{ errors.photo }}</p>{% endif %}
+    {% if error("photo") %}<p class="muted" data-error>{{ error("photo") }}</p>{% endif %}
 </div>

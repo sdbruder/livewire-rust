@@ -322,6 +322,12 @@ pub fn register_functions(environment: &mut Environment<'static>, registry: &Arc
         )
     });
 
+    environment.add_function("livewire_preview_url", |filename: &str| -> Value {
+        crate::uploads::preview_url(filename)
+            .map(Value::from_safe_string)
+            .unwrap_or_default()
+    });
+
     let config = registry.config().clone();
     environment.add_function("livewire_script_config", move || {
         let csrf = crate::session::csrf_token().unwrap_or_default();

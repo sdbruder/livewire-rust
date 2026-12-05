@@ -136,7 +136,7 @@
         <tr><td>419</td><td>a failed checksum, a release-token mismatch, an unknown or forbidden action, an update to a locked property, a typed hydration failure</td></tr>
         <tr><td>429</td><td>the checksum-failure allowance is spent: <em>Too many invalid Livewire requests. Please try again later.</em></td></tr>
         <tr><td>500</td><td>an unknown component or synthesizer, an unknown property, or a payload, component-count, call-count, or nesting-depth guard</td></tr>
-        <tr><td>401</td><td>an upload endpoint with an invalid signature</td></tr>
+        <tr><td>401</td><td>an upload or preview URL with a missing or invalid signature</td></tr>
         <tr><td>403</td><td>a signed temporary-file reference that does not hold, or a denied action</td></tr>
         <tr><td>422</td><td>an upload that breaks its rules</td></tr>
       </tbody>
@@ -182,7 +182,7 @@
         <tr><td>Protocol: snapshots, checksum, release tokens, limits, error statuses</td><td>done</td></tr>
         <tr><td>Components: derive, attributes, lifecycle, actions, validation, events, effects</td><td>done</td></tr>
         <tr><td>Composition: nesting, slots, reactive props, modelable bindings, lazy, islands, SFC, component modules, script and asset effects</td><td>done</td></tr>
-        <tr><td>Uploads, previews, streaming, cleanup schedule</td><td>done</td></tr>
+        <tr><td>Uploads, signed previews, the stream response, cleanup schedule</td><td>done; streaming is buffered</td></tr>
         <tr><td>Pages, route context, origin check, persistent guards</td><td>done</td></tr>
         <tr><td>Model references, pagination, computed properties</td><td>done behind <code>database</code></td></tr>
         <tr><td>Form objects: a nested struct with <code>#[livewire(form)]</code></td><td>done; the client updates <code>field.subfield</code> paths</td></tr>

@@ -39,6 +39,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- A temporary file reference is signed. The upload endpoint answers `<token>:<name>`, and
+  `_finishUpload` refuses a reference whose token does not hold with `403`, as upstream does. The
+  component's field holds the bare temporary name.
+- A preview URL is signed and expires; `livewire_preview_url(name)` builds it in a template and
+  `livewire::uploads::preview_url(name)` in Rust. A missing or invalid signature answers `401`.
+- `_uploadErrored` records the browser's `422` message in `memo.errors`; the upload endpoint now
+  returns the validator's `errors.files.N` shape, so the field shows the real failure.
 - The unused `s3` Cargo feature is gone. It enabled the framework's S3 dependencies but the crate
   has no S3 upload path, so enabling it only changed the dependency graph.
 

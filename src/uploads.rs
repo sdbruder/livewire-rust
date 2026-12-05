@@ -75,6 +75,33 @@ pub fn signature_is_valid(id: &str, expires: u64, signature: &str) -> bool {
     crate::render::app_key().is_ok_and(|key| sign(&key, id, expires) == signature)
 }
 
+/// How long a preview URL stays valid, matching upstream's half-hour window.
+const PREVIEW_LIFETIME_SECONDS: u64 = 30 * 60;
+
+/// The signed URL that serves a temporary file's preview.
+///
+/// The template helper `livewire_preview_url` calls this, and an application can call it directly
+/// when it builds a preview URL outside a component template.
+///
+/// # Errors
+///
+/// Fails when the application key or the clock is unavailable.
+pub fn preview_url(filename: &str) -> Result<String, LivewireError> {
+    let key = crate::render::app_key()?;
+    let key_text = crate::engine::app_key().ok_or_else(|| LivewireError::Database {
+        message: "the application key is unavailable".to_owned(),
+    })?;
+    let expires = now().ok_or_else(|| LivewireError::Database {
+        message: "the clock is unavailable".to_owned(),
+    })? + PREVIEW_LIFETIME_SECONDS;
+
+    Ok(format!(
+        "{}/preview-file/{filename}?expires={expires}&signature={}",
+        crate::frontend::Endpoints::new(&key_text).prefix(),
+        sign(&key, filename, expires)
+    ))
+}
+
 /// The current Unix time, or `None` when the clock is unreadable.
 fn now() -> Option<u64> {
     std::time::SystemTime::now()
@@ -176,20 +203,48 @@ pub fn start_upload(
     Ok(None)
 }
 
+/// The token upstream puts in front of a temporary path: the first eight hex characters of an
+/// HMAC-SHA256 over the path under the application key.
+fn sign_path(path: &str) -> Result<String, LivewireError> {
+    let key = crate::render::app_key()?;
+    let signature = laravel_core::crypt::hmac::sign(&key, [path]);
+    let token = signature.get(..8).ok_or_else(|| LivewireError::Database {
+        message: "the application key produced no signature".to_owned(),
+    })?;
+
+    Ok(format!("{token}:{path}"))
+}
+
+/// Reads the path out of a signed temporary reference, or `None` when the token does not match.
+fn path_from_signed(signed: &str) -> Option<String> {
+    let (token, path) = signed.split_once(':')?;
+    let key = crate::render::app_key().ok()?;
+    let expected = laravel_core::crypt::hmac::sign(&key, [path]);
+    let expected = expected.get(..8)?;
+
+    (expected == token && filename_is_safe(path)).then(|| path.to_owned())
+}
+
 /// Handles `_finishUpload`, which writes the temporary names into the component's field.
 ///
 /// # Errors
 ///
-/// Fails when the field is unknown or the value does not fit its type.
+/// Fails when a temporary reference is not signed by this application, the field is unknown, or the
+/// value does not fit its type.
 pub fn finish_upload(
     component: &mut dyn Component,
     context: &mut ComponentContext,
     call: &Call,
 ) -> Result<Option<Value>, LivewireError> {
     let name: String = call.params.arg("name", 0)?;
-    let paths: Vec<String> = call.params.arg("tmpFilenames", 1)?;
+    let signed_paths: Vec<String> = call.params.arg("tmpFilenames", 1)?;
     let multiple: bool = call.params.optional("multiple", 2)?.unwrap_or(false);
     let append: bool = call.params.optional("append", 3)?.unwrap_or(false);
+
+    let mut paths = Vec::with_capacity(signed_paths.len());
+    for signed in &signed_paths {
+        paths.push(path_from_signed(signed).ok_or(LivewireError::InvalidSignedReference)?);
+    }
 
     let value = if multiple || append {
         Value::Array(paths.iter().map(|path| Value::from(path.clone())).collect())
@@ -242,14 +297,43 @@ fn component_field(component: &dyn Component, root: &str) -> Value {
 /// Fails when the call carries no field name.
 pub fn upload_errored(context: &mut ComponentContext, call: &Call) -> Result<Option<Value>, LivewireError> {
     let name: String = call.params.arg("name", 0)?;
+    let errors: Option<Value> = call.params.optional("errors", 1)?;
 
     context.push_effect(
         "dispatches",
         dispatch(
             "upload:errored",
-            Value::Object(Map::from_iter([("name".to_owned(), Value::from(name))])),
+            Value::Object(Map::from_iter([("name".to_owned(), Value::from(name.clone()))])),
         ),
     );
+
+    let mut messages = Vec::new();
+    if let Some(value) = errors {
+        let parsed = match value {
+            Value::String(json) => serde_json::from_str::<Value>(&json).ok(),
+            value => Some(value),
+        };
+
+        if let Some(object) = parsed {
+            let errors = object.get("errors").unwrap_or(&object);
+            if let Some(errors) = errors.as_object() {
+                for messages_for_field in errors.values() {
+                    if let Some(messages_for_field) = messages_for_field.as_array() {
+                        messages.extend(messages_for_field.iter().filter_map(Value::as_str).map(str::to_owned));
+                    } else if let Some(message) = messages_for_field.as_str() {
+                        messages.push(message.to_owned());
+                    }
+                }
+            }
+        }
+    }
+
+    if messages.is_empty() {
+        messages.push(format!("The {name} failed to upload."));
+    }
+
+    let first = messages.first().cloned().unwrap_or_default();
+    context.add_error(name, first);
 
     Ok(None)
 }
@@ -663,11 +747,29 @@ pub fn temporary_path(config: &LivewireConfig) -> PathBuf {
     Path::new("storage/app/private").join(temporary_directory(config))
 }
 
+/// The query a preview URL carries.
+#[derive(Debug, Deserialize)]
+struct PreviewQuery {
+    expires: Option<u64>,
+    signature: Option<String>,
+}
+
 /// The preview endpoint: serves a temporary file whose kind may be previewed.
 pub async fn preview(
     registry: laravel::container::Inject<Arc<crate::registry::ComponentRegistry>>,
     laravel::routing::Params(filename): laravel::routing::Params<String>,
+    request: Request,
 ) -> Response {
+    let Ok(query) = serde_urlencoded::from_str::<PreviewQuery>(request.uri().query().unwrap_or_default()) else {
+        return empty(StatusCode::UNAUTHORIZED);
+    };
+    let (Some(expires), Some(signature)) = (query.expires, query.signature) else {
+        return empty(StatusCode::UNAUTHORIZED);
+    };
+    if !signature_is_valid(&filename, expires, &signature) {
+        return empty(StatusCode::UNAUTHORIZED);
+    }
+
     if !filename_is_safe(&filename) {
         return empty(StatusCode::FORBIDDEN);
     }
@@ -812,12 +914,23 @@ pub async fn store_with(request: &Request, config: &LivewireConfig) -> Response 
         .into_response(false);
     };
 
-    if let Some(message) = form
-        .files
-        .iter()
-        .find_map(|file| rule_error(&config.temporary_file_upload.rules, file))
+    if let Some((index, message)) =
+        form.files.iter().enumerate().find_map(|(index, file)| {
+            rule_error(&config.temporary_file_upload.rules, file).map(|message| (index, message))
+        })
     {
-        let body = Value::Object(Map::from_iter([("message".to_owned(), Value::from(message))]));
+        // The browser passes this body to `_uploadErrored`, which replaces `files.N` with the field
+        // name and records the message, so the same shape Laravel's validator returns is required.
+        let body = Value::Object(Map::from_iter([
+            ("message".to_owned(), Value::from(message.clone())),
+            (
+                "errors".to_owned(),
+                Value::Object(Map::from_iter([(
+                    format!("files.{index}"),
+                    Value::Array(vec![Value::from(message)]),
+                )])),
+            ),
+        ]));
         let mut response = Response::new(body.to_string()).with_status(StatusCode::UNPROCESSABLE_ENTITY);
         if let Ok(value) = "application/json".parse() {
             response.headers_mut().insert("content-type", value);
@@ -836,7 +949,13 @@ pub async fn store_with(request: &Request, config: &LivewireConfig) -> Response 
             .into_response(false);
         }
 
-        paths.push(Value::from(format!("livewire-file:{name}")));
+        let Ok(signed) = sign_path(&name) else {
+            return LivewireError::Database {
+                message: "the application key is unavailable".to_owned(),
+            }
+            .into_response(false);
+        };
+        paths.push(Value::from(signed));
     }
 
     // The endpoint is public: each write also bounds the directory, deleting what an abandoned

@@ -58,7 +58,7 @@
 <span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Upload</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">photo</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
 <span class="p">}</span></code></pre>
-    <p>A multiple upload holds <code>Vec&lt;String&gt;</code> instead. Each entry is a temporary file name with the prefix the client understands, <code>livewire-file:&lt;name&gt;</code>. It crosses the wire as an ordinary string, so no synthesizer is involved.</p>
+    <p>A multiple upload holds <code>Vec&lt;String&gt;</code> instead. Each entry is the bare temporary file name, after <code>_finishUpload</code> verified its signed reference. It crosses the wire as an ordinary string, so no synthesizer is involved.</p>
 
     <h2 id="endpoints">The two endpoints</h2>
     <p>Both sit under the application's endpoint prefix, the same hashed prefix as the update route.</p>
@@ -75,7 +75,7 @@
       <li>The input fires <code>change</code>; the client calls <code>_startUpload(name, fileInfos, multiple)</code>.</li>
       <li>The server answers with a <code>dispatches</code> effect named <code>upload:generatedSignedUrl</code> and parameters <code>{name, url}</code>.</li>
       <li>The client POSTs a <code>FormData</code> whose repeated field is <code>files[]</code>, with <code>Accept: application/json</code> and the CSRF header.</li>
-      <li>The endpoint answers <code>{"paths":["livewire-file:&lt;name&gt;", ...]}</code>.</li>
+      <li>The endpoint answers <code>{"paths":["&lt;token&gt;:&lt;name&gt;", ...]}</code>; the token signs the name.</li>
       <li>The client calls <code>_finishUpload(name, tmpFilenames, multiple, append)</code>, which writes the field.</li>
     </ol>
     <p>A signed URL names the component it was made for, expires with the configured upload window, and carries a lower-case hex SHA-256 over the application key, the component ID, and the expiry, joined by <code>|</code>:</p>
@@ -88,12 +88,12 @@
       <tbody>
         <tr><td><code>_startUpload</code></td><td><code>name</code></td><td><code>upload:generatedSignedUrl</code> <code>{name, url}</code></td></tr>
         <tr><td><code>_finishUpload</code></td><td><code>name</code>, <code>tmpFilenames</code>, <code>multiple</code>, <code>append</code></td><td><code>upload:finished</code> <code>{name, tmpFilenames}</code></td></tr>
-        <tr><td><code>_uploadErrored</code></td><td><code>name</code></td><td><code>upload:errored</code> <code>{name}</code></td></tr>
+        <tr><td><code>_uploadErrored</code></td><td><code>name</code>, <code>errors</code></td><td><code>upload:errored</code> <code>{name}</code>; the first message reaches <code>memo.errors</code></td></tr>
         <tr><td><code>_removeUpload</code></td><td><code>name</code>, <code>tmpFilename</code></td><td><code>upload:removed</code> <code>{name, tmpFilename}</code></td></tr>
       </tbody>
     </table></div>
     <p>These four are the runtime's own. They never reach a component method of the same name, and an upload call never skips the render: the response carries the new field and the markup that shows it.</p>
-    <p><code>_finishUpload</code> writes the field, then the response renders. When the field already holds an array, the names are added to it. Otherwise a single upload writes the first name and a <code>multiple</code> one writes the whole array. <code>_removeUpload</code> deletes the file only when the name it was given is safe: non-empty, with no <code>..</code>, <code>/</code>, or <code>\</code>.</p>
+    <p><code>_finishUpload</code> verifies the signed references it was given — a forged one is <code>403</code> — then writes the field with the bare names, and the response renders. When the field already holds an array, the names are added to it. Otherwise a single upload writes the first name and a <code>multiple</code> one writes the whole array. <code>_removeUpload</code> deletes the file only when the name it was given is safe: non-empty, with no <code>..</code>, <code>/</code>, or <code>\</code>.</p>
 
     <h2 id="storage">Temporary storage</h2>
     <p>The file is written to the configured directory of the application's default local disk, which is <code>storage/app/private</code>:</p>
@@ -119,7 +119,7 @@
     </ul>
 
     <h2 id="preview">Preview</h2>
-    <p><code>preview-file/{filename}</code> serves the stored bytes with the content type matching the extension. The extension must be one the configuration lists in <code>preview_mimes</code>; a name that is unsafe or an extension that is not listed is <code>403</code>, and a file that is not there is <code>404</code>.</p>
+    <p><code>preview-file/{filename}</code> is a signed URL: it carries <code>expires</code> and a signature over the name, and a missing or invalid pair is <code>401</code>. A valid URL serves the stored bytes with the content type matching the extension. The extension must be one the configuration lists in <code>preview_mimes</code>; a name that is unsafe or an extension that is not listed is <code>403</code>, and a file that is not there is <code>404</code>. In a template, <code>{{ livewire_preview_url(photo) }}</code> builds the URL; in Rust, call <code>livewire::uploads::preview_url(name)</code>.</p>
     <p>The content types are a fixed table: <code>png</code>, <code>gif</code>, <code>bmp</code>, <code>svg</code>, <code>jpg</code>/<code>jpeg</code>, <code>webp</code>, <code>wav</code>, <code>mp3</code>/<code>mpga</code>, <code>m4a</code>, <code>mp4</code>, <code>mov</code>, <code>avi</code>, <code>wmv</code>, and <code>pdf</code>. <code>wma</code> is on the allowlist but has no entry in that table, so it is served as <code>application/octet-stream</code>.</p>
 
     <h2 id="status">Status codes</h2>
@@ -127,13 +127,14 @@
       <thead><tr><th>Status</th><th>When</th></tr></thead>
       <tbody>
         <tr><td><code>401</code></td><td>The URL's query does not parse, has no <code>component</code>, <code>expires</code>, or <code>signature</code>, or the signature is wrong or expired</td></tr>
+        <tr><td><code>401</code></td><td>The preview URL has no <code>expires</code> or <code>signature</code>, or they do not hold</td></tr>
         <tr><td><code>403</code></td><td>The preview name is unsafe, or its extension is not in <code>preview_mimes</code></td></tr>
         <tr><td><code>404</code></td><td>The preview file is missing, or the multipart body has no usable <code>files[]</code> part</td></tr>
         <tr><td><code>422</code></td><td>A file is larger than the configured <code>max</code> rule</td></tr>
       </tbody>
     </table></div>
     <p>The <code>422</code> body is JSON with a message the browser can show, and the limit in kilobytes:</p>
-<pre><code class="language-json"><span class="p">{</span><span class="nt">"message"</span><span class="p">:</span><span class="s2">"The file may not be larger than 12288 kilobytes."</span><span class="p">}</span></code></pre>
+<pre><code class="language-json"><span class="p">{</span><span class="nt">"message"</span><span class="p">:</span><span class="s2">"The file may not be larger than 12288 kilobytes."</span><span class="p">,</span><span class="nt">"errors"</span><span class="p">:{</span><span class="nt">"files.0"</span><span class="p">:[</span><span class="s2">"The file may not be larger than 12288 kilobytes."</span><span class="p">]}}</span></code></pre>
     <p>Uploads are not guarded by the <code>payload</code> limits, which belong to the update endpoint. The size limit here is the configuration's rule, and the check runs before any file is written.</p>
 
     <h2 id="config">Configuration</h2>
@@ -144,7 +145,7 @@
         <tr><td><code>disk</code></td><td>the default disk</td><td>Read: any disk in the application's <code>filesystems</code> section; S3 needs the crate's <code>s3</code> feature</td></tr>
         <tr><td><code>rules</code></td><td><code>required</code>, <code>file</code>, <code>max:12288</code></td><td><code>required</code>, <code>file</code>, <code>image</code>, <code>mimes</code>, <code>mimetypes</code>, <code>max</code>, <code>min</code>, and <code>between</code> are enforced before the file is written; sizes are kilobytes, as Laravel reads them. A rule outside this list, such as <code>dimensions</code>, is recorded but not interpreted</td></tr>
         <tr><td><code>directory</code></td><td><code>livewire-tmp</code></td><td>Yes, under <code>storage/app/private</code></td></tr>
-        <tr><td><code>middleware.max_attempts</code></td><td><code>60</code></td><td>Through <code>config.upload_throttle()</code>, which the route does not apply yet</td></tr>
+        <tr><td><code>middleware.max_attempts</code></td><td><code>60</code></td><td>Through <code>config.upload_throttle()</code>, which the upload route applies</td></tr>
         <tr><td><code>middleware.decay_seconds</code></td><td><code>60</code></td><td>Same</td></tr>
         <tr><td><code>preview_mimes</code></td><td>16 extensions</td><td>Yes, for the preview endpoint</td></tr>
         <tr><td><code>max_upload_time</code></td><td><code>5</code> minutes</td><td>Yes, as the signed URL's lifetime</td></tr>

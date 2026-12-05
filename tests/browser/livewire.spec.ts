@@ -104,6 +104,27 @@ test('an action streams its output into the page', async ({ page }) => {
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('an over-size upload shows its error', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/upload')
+  await page.locator('[data-file]').setInputFiles({
+    name: 'big.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.alloc(13 * 1024 * 1024, 'x'),
+  })
+
+  await expect(page.locator('[data-error]')).toContainText('kilobytes', {
+    timeout: 20_000,
+  })
+  // The browser reports the upload endpoint's 422 as a network console message; that is the
+  // response the error UI is built from.
+  expect(
+    errors.filter((error) => !error.includes('422')),
+    'the page logs no unexpected console errors',
+  ).toEqual([])
+})
+
 test('a file uploads through the signed URL', async ({ page }) => {
   const errors = await watchConsole(page)
 
@@ -115,6 +136,6 @@ test('a file uploads through the signed URL', async ({ page }) => {
   })
 
   // The field holds the temporary file the server stored.
-  await expect(page.locator('[data-photo]')).toContainText('livewire-file:', { timeout: 10_000 })
+  await expect(page.locator('[data-photo]')).toContainText('.txt', { timeout: 10_000 })
   expect(errors, 'the page logs no console errors').toEqual([])
 })
