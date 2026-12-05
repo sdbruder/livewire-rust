@@ -43,7 +43,7 @@
     <h2>Requirements</h2>
     <ul>
       <li>Rust 1.99 or newer, edition 2024;</li>
-      <li>a <a href="https://github.com/laravel/rust-framework">Laravel Rust</a> application, on framework <code>0.1.4</code>;</li>
+      <li>a <a href="https://github.com/laravel/rust-framework">Laravel Rust</a> application, on framework <code>0.2.0</code>;</li>
       <li>nothing else. No PHP, no Node, no build step on the server: the browser client is embedded in the crate.</li>
     </ul>
     <p class="muted">Serving the application locally? <a href="https://localdev.it/laserstack/">Laser Stack</a> gives a Laravel Rust project a trusted name and certificate, and proxies the vhost to the server the project runs — see <a href="https://localdev.it/laserstack/docs.html">its documentation</a>.</p>
@@ -60,7 +60,7 @@ cargo add livewire-rust --features database-sqlite</code></pre>
 livewire-rust = "0.1"
 # or, with model references and pagination:
 # livewire-rust = { version = "0.1", features = ["database-sqlite"] }</code></pre>
-    <p>The crate is <code>livewire-rust</code>; the library it provides is <code>livewire</code>, so the first line of a file that uses it is <code>use livewire::…</code>. The manifest pins the framework at <code>=0.1.4</code>.</p>
+    <p>The crate is <code>livewire-rust</code>; the library it provides is <code>livewire</code>, so the first line of a file that uses it is <code>use livewire::…</code>. The manifest pins the framework at <code>=0.2.0</code>.</p>
 
     <h2>Register the provider</h2>
     <p>The application adds one provider. Its closure registers the components and any custom behaviour; it runs once, when the provider registers.</p>

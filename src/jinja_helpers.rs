@@ -264,7 +264,7 @@ fn json_map(map: &serde_json::Map<String, serde_json::Value>) -> Value {
 ///
 /// `Value::from_serialize` can't do this, because `serde_json` serializes a number as a map when
 /// its `arbitrary_precision` feature is on, as it is here.
-fn json_value(value: &serde_json::Value) -> Value {
+pub(crate) fn json_value(value: &serde_json::Value) -> Value {
     match value {
         serde_json::Value::Null => Value::from(()),
         serde_json::Value::Bool(value) => Value::from(*value),

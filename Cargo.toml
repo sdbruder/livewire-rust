@@ -1,6 +1,6 @@
 [package]
 name = "livewire-rust"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 rust-version = "1.99"
 description = "Livewire for Rust: server-rendered reactive components for Laravel for Rust."
@@ -50,9 +50,9 @@ s3 = ["laravel/s3", "laravel_http/s3"]
 
 [dependencies]
 # Every framework crate's library is named `laravel`, so each dependency is renamed here.
-laravel = { package = "laravel-rust", version = "=0.1.4", default-features = false, features = ["minijinja"] }
-laravel_core = { package = "laravel-rust-core", version = "=0.1.4", default-features = false }
-laravel_http = { package = "laravel-rust-http", version = "=0.1.4", default-features = false, features = ["minijinja"] }
+laravel = { package = "laravel-rust", version = "=0.2.0", default-features = false, features = ["minijinja"] }
+laravel_core = { package = "laravel-rust-core", version = "=0.2.0", default-features = false }
+laravel_http = { package = "laravel-rust-http", version = "=0.2.0", default-features = false, features = ["minijinja"] }
 livewire-rust-macros = { version = "=0.1.0", path = "macros" }
 
 async-trait = "0.1"

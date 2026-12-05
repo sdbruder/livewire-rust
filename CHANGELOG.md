@@ -5,6 +5,22 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.4] 2026-12-05
+
+Laravel Rust 0.2.0.
+
+### Changed
+
+- The framework pin moves from `=0.1.4` to `=0.2.0`, so an application must run Laravel Rust
+  0.2.0 beside the crate. The 0.1 line still gets 0.1.3 from the registry.
+- The migrations macro moved to module level upstream (`laravel::db::migrations!(fn migrations =
+  "database/migrations")` and `with_migrations(migrations())`); the guide and the example app show
+  the new form.
+- The view engine converts JSON with its own helper, because `laravel_http::view::json_value` is no
+  longer public in 0.2.0. Template output is unchanged.
+
+## [0.1.3] 2026-12-05
+
 ## [0.1.3] 2026-12-05
 
 The crate is on crates.io. No library behaviour changed: 0.1.2's code, with the metadata a registry

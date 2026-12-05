@@ -21,7 +21,7 @@ cargo add livewire-rust --features database-sqlite
 ```
 
 The crate is `livewire-rust`; the library it provides is `livewire`, so the first line of a file
-that uses it is `use livewire::…`. The manifest pins the framework at `=0.1.4`.
+that uses it is `use livewire::…`. The manifest pins the framework at `=0.2.0`.
 
 ```rust
 use livewire::{LivewireComponent, component};

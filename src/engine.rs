@@ -409,7 +409,7 @@ fn markup(layers: DataLayers<'_>) -> Value {
 /// A JSON map as a template value.
 fn json_map(map: &Map<String, serde_json::Value>) -> Value {
     map.iter()
-        .map(|(name, value)| (name.clone(), laravel_http::view::json_value(value)))
+        .map(|(name, value)| (name.clone(), crate::jinja_helpers::json_value(value)))
         .collect()
 }
 

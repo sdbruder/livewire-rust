@@ -16,7 +16,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 
 | Area | State | Proof |
 | --- | --- | --- |
-| Workspace, pinned framework (`=0.1.4`), macros crate | done | `cargo build --workspace` |
+| Workspace, pinned framework (`=0.2.0`), macros crate | done | `cargo build --workspace` |
 | Vendored runtime, deterministic `dist`, Vitest | done | `npm run test:run` 115 pass; two builds byte-identical |
 | Wire payload contract (`_token`, three component fields, JSON, `X-Livewire`) | done | `js/request/request.spec.js` |
 | Config section with upstream defaults | done | `cargo test --lib config` |
