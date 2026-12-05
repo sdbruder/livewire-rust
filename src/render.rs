@@ -628,7 +628,7 @@ fn render_view_of(
 ) -> Result<String, LivewireError> {
     // Every slot is wrapped once, so a named and an inline view both carry the markers the browser
     // needs to morph it in place.
-    let wrapped: Map<String, Value> = markup
+    let mut wrapped: Map<String, Value> = markup
         .iter()
         .map(|(slot, html)| {
             (
@@ -637,6 +637,10 @@ fn render_view_of(
             )
         })
         .collect();
+
+    // Blade always defines the default slot, even when the tag carried no content. A child view
+    // that prints `{{ slot }}` must see an empty value rather than an undefined one.
+    wrapped.entry("slot".to_owned()).or_insert_with(|| Value::from(""));
 
     match view {
         ComponentView::Named(name) => {

@@ -5,6 +5,21 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.11] 2026-12-05
+
+A child mounted without slot content renders.
+
+### Fixed
+
+- A component view that prints its default slot (`{{ slot }}`) when the parent tag carried no
+  content sees an empty value, as Blade always defines it. Before, the undefined value failed the
+  render with a `500` while the child mounted.
+
+### Changed
+
+- A view that fails to render reports `Unable to render component's view`, not "find": the view was
+  found, and its error follows.
+
 ## [0.1.10] 2026-12-05
 
 Components that ship a script or stylesheet now load it.

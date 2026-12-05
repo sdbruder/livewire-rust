@@ -202,7 +202,7 @@ pub enum LivewireError {
     #[error("the uploaded file is invalid: {0}")]
     UploadValidation(String),
     /// A component resolved to a view that does not exist.
-    #[error("Unable to find component's view: [{view}]")]
+    #[error("Unable to render component's view: [{view}]")]
     ViewNotFound {
         /// The view the component named.
         view: String,
