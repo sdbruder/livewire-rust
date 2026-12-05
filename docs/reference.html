@@ -12,7 +12,7 @@
 <meta property="og:description" content="Commands, configuration, endpoints, errors, testing and the feature matrix.">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20274452">
+<link rel="stylesheet" href="style.css?v=8ae5a730">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -41,14 +41,14 @@
     <p class="lede">The tables that answer “what is it called, and what is the default”.</p>
 
     <div class="run">
-  <div class="code"><div class="kind">attribute forms</div><pre><code>#[livewire(validate(required, max_length(255)))]
-pub name: String,
+  <div class="code"><div class="kind">attribute forms</div><pre><code class="language-rust"><span class="cp">#[livewire(validate(required, max_length(255)))]</span>
+<span class="k">pub</span><span class="w"> </span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
 
-#[livewire(url(as = &quot;q&quot;, use = &quot;replace&quot;))]
-pub search: String,
+<span class="cp">#[livewire(url(as = </span><span class="s">"q"</span><span class="cp">, use = </span><span class="s">"replace"</span><span class="cp">))]</span>
+<span class="k">pub</span><span class="w"> </span><span class="n">search</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
 
-#[livewire(model)]
-pub post: ModelRef&lt;Post&gt;,</code></pre></div>
+<span class="cp">#[livewire(model)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="n">post</span><span class="p">:</span><span class="w"> </span><span class="nc">ModelRef</span><span class="o">&lt;</span><span class="n">Post</span><span class="o">&gt;</span><span class="p">,</span></code></pre></div>
   <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/counter" target="_blank" rel="noopener">open ↗</a></header><iframe title="A live component" src="https://livewire-rust-example.bruder.com.br/examples/counter" height="300" loading="lazy"></iframe></div>
 </div>
 <p class="muted">Every attribute in the tables has a working example on this site; this frame renders one of them.</p>

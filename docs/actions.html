@@ -12,7 +12,7 @@
 <meta property="og:description" content="What a browser call does to a component: parameter decoding, internal calls, return values, validation errors, events, and the effects map.">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20274452">
+<link rel="stylesheet" href="style.css?v=8ae5a730">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -41,57 +41,57 @@
     <p class="lede">An action is one entry in a call list. It decodes its parameters, runs, and answers through the effects map beside the new markup.</p>
 
     <div class="run">
-  <div class="code"><div class="kind">request body</div><pre><code>{
-  "components": [
-    {
-      "snapshot": "{\"data\":{\"count\":3},\"memo\":{...},\"checksum\":\"...\"}",
-      "updates": { "step": "5" },
-      "calls": [
-        { "method": "increment", "params": [], "metadata": {} }
-      ]
-    }
-  ]
-}</code></pre></div>
-  <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/effects" target="_blank" rel="noopener">open ↗</a></header><iframe title="Actions, events, and JSON returns" src="https://livewire-rust-example.bruder.com.br/examples/effects" height="340" loading="lazy"></iframe></div>
+  <div class="code"><div class="kind">request body</div><pre><code class="language-json"><span class="p">{</span>
+<span class="w">  </span><span class="nt">"components"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"snapshot"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{\"data\":{\"count\":3},\"memo\":{...},\"checksum\":\"...\"}"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"updates"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"step"</span><span class="p">:</span><span class="w"> </span><span class="s2">"5"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"calls"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="nt">"method"</span><span class="p">:</span><span class="w"> </span><span class="s2">"increment"</span><span class="p">,</span><span class="w"> </span><span class="nt">"params"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span><span class="w"> </span><span class="nt">"metadata"</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">}</span>
+<span class="w">      </span><span class="p">]</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span></code></pre></div>
+  <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/effects" target="_blank" rel="noopener">open ↗</a></header><iframe title="Actions, events, and JSON returns" src="https://livewire-rust-example.bruder.com.br/examples/effects" height="470" loading="lazy"></iframe></div>
 </div>
 <p class="muted">The left side is the JSON the browser posts; the right side is a component whose buttons exercise parameters, events, and a JSON-returning action.</p>
 <h2>A call on the wire</h2>
     <p>An update names a signed snapshot, the fields the browser changed, and the calls it made. One call is <code>{method, params, metadata}</code>.</p>
-<pre><code>{
-  "components": [
-    {
-      "snapshot": "{\"data\":{\"count\":3},\"memo\":{...},\"checksum\":\"...\"}",
-      "updates": { "step": "5" },
-      "calls": [
-        { "method": "increment", "params": [], "metadata": {} }
-      ]
-    }
-  ]
-}</code></pre>
+<pre><code class="language-json"><span class="p">{</span>
+<span class="w">  </span><span class="nt">"components"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"snapshot"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{\"data\":{\"count\":3},\"memo\":{...},\"checksum\":\"...\"}"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"updates"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"step"</span><span class="p">:</span><span class="w"> </span><span class="s2">"5"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"calls"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="nt">"method"</span><span class="p">:</span><span class="w"> </span><span class="s2">"increment"</span><span class="p">,</span><span class="w"> </span><span class="nt">"params"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span><span class="w"> </span><span class="nt">"metadata"</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">}</span>
+<span class="w">      </span><span class="p">]</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span></code></pre>
     <p>The answer holds one entry per component, in the order the request sent them, plus the assets the render added:</p>
-<pre><code>{
-  "components": [
-    {
-      "snapshot": "{\"data\":{\"count\":4,...},\"memo\":{...},\"checksum\":\"...\"}",
-      "effects": {
-        "html": "&lt;div wire:id=\"...\" wire:snapshot=\"...\"&gt;...&lt;/div&gt;",
-        "returns": [null]
-      }
-    }
-  ],
-  "assets": []
-}</code></pre>
+<pre><code class="language-json"><span class="p">{</span>
+<span class="w">  </span><span class="nt">"components"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"snapshot"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{\"data\":{\"count\":4,...},\"memo\":{...},\"checksum\":\"...\"}"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"effects"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"html"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;div wire:id=\"...\" wire:snapshot=\"...\"&gt;...&lt;/div&gt;"</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">"returns"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="kc">null</span><span class="p">]</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">"assets"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span></code></pre>
     <p>The properties are applied before any call runs, so an action reads the values the browser just sent. <code>effects.html</code> has its own <code>wire:snapshot</code> and <code>wire:effects</code>, because the client keeps the component only while the root still names it.</p>
 
     <h2>Parameters</h2>
     <p><code>params</code> is a list or an object; anything else is a malformed payload and answers <code>404</code>. A parameter is read positionally, or by name, or by the decimal index as a key, so a call written as <code>add(10)</code> and one written as <code>add({by: 10})</code> reach the same method.</p>
-<pre><code>pub fn add(&amp;mut self, by: i32) {
-    self.count += by;
-}
+<pre><code class="language-rust"><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">by</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">count</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">by</span><span class="p">;</span>
+<span class="p">}</span>
 
-pub fn label(&amp;mut self, text: Option&lt;String&gt;) {
-    self.label = text.unwrap_or_default();
-}</code></pre>
+<span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">label</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">text</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nb">String</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">unwrap_or_default</span><span class="p">();</span>
+<span class="p">}</span></code></pre>
     <p><code>Option&lt;T&gt;</code> makes the parameter optional; a missing required parameter is a <code>404</code>. The <code>Params</code> type is public: <code>arg(name, index)</code>, <code>optional(name, index)</code>, <code>decode::&lt;T&gt;()</code> for one struct, and <code>is_empty()</code>. Values are read with <code>serde_json</code>, so a JSON object, an array, a number, and a string all decode into their Rust type.</p>
     <p>A parameter declared as <code>&amp;mut ComponentContext</code> (or <code>&amp;ComponentContext</code>) is the call's context, not a wire parameter. That is how an action dispatches an event, adds an effect, records an error, or skips its render.</p>
 
@@ -127,36 +127,36 @@ pub fn label(&amp;mut self, text: Option&lt;String&gt;) {
 
     <h2>Validation</h2>
     <p>Rules are declared on the field and compiled into the framework's rule constructors. Four exist: <code>required</code>, <code>string</code>, <code>min_length(n)</code>, and <code>max_length(n)</code>. Any other rule name is a compile error, and so is a rule written with <code>=</code>.</p>
-<pre><code>#[derive(Default, LivewireComponent)]
-#[livewire(view = "livewire.contact")]
-pub struct Contact {
-    #[livewire(validate(required, max_length(10)))]
-    pub name: String,
-}
+<pre><code class="language-rust"><span class="cp">#[derive(Default, LivewireComponent)]</span>
+<span class="cp">#[livewire(view = </span><span class="s">"livewire.contact"</span><span class="cp">)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Contact</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="cp">#[livewire(validate(required, max_length(10)))]</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
+<span class="p">}</span>
 
-#[component]
-impl Contact {
-    pub async fn save(&amp;mut self, context: &amp;mut ComponentContext) {
-        context.validate(self).await.ok();
-    }
-}</code></pre>
+<span class="cp">#[component]</span>
+<span class="k">impl</span><span class="w"> </span><span class="n">Contact</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">save</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">ComponentContext</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">context</span><span class="p">.</span><span class="n">validate</span><span class="p">(</span><span class="bp">self</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="n">ok</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span></code></pre>
     <p><code>context.validate(self)</code> runs every declared rule against the component's current state. A failure is not an HTTP failure: the messages go to <code>memo.errors</code> in the new snapshot, the response is <code>200</code>, and the component still renders, so the field keeps what the browser typed. <code>context.add_error(field, message)</code> records one message without running a rule.</p>
     <p><code>memo.errors</code> is an object keyed by field. Each value is one message string. Upstream sends a list per field; this port sends the first message as a plain string, and the client's <code>$errors</code> bag reads the object as it is. Errors belong to the request that produced them, so the next update starts with none.</p>
     <div class="callout warn"><p>There is no <code>@error</code> directive and the server does not flash old input. The <code>error(field)</code> and <code>old(field)</code> template helpers exist, but nothing fills them from a failed validation: read the messages in the browser from <code>$errors</code>.</p></div>
 
     <h2>Events</h2>
     <p>A listener is declared on the method. The event name reaches the browser in <code>effects.listeners</code>, the client registers it, and a dispatch comes back as <code>__dispatch</code> with the event name and its params.</p>
-<pre><code>#[livewire(on = "counter-reset")]
-pub fn reset_from_event(&amp;mut self) {
-    self.count = 0;
-}
+<pre><code class="language-rust"><span class="cp">#[livewire(on = </span><span class="s">"counter-reset"</span><span class="cp">)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">reset_from_event</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
 
-pub fn announce(&amp;mut self, context: &amp;mut ComponentContext) {
-    context.push_effect(
-        "dispatches",
-        serde_json::json!({"name": "counter-announced", "params": {"count": self.count}}),
-    );
-}</code></pre>
+<span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">announce</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">ComponentContext</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">context</span><span class="p">.</span><span class="n">push_effect</span><span class="p">(</span>
+<span class="w">        </span><span class="s">"dispatches"</span><span class="p">,</span>
+<span class="w">        </span><span class="n">serde_json</span><span class="p">::</span><span class="n">json</span><span class="o">!</span><span class="p">({</span><span class="s">"name"</span><span class="p">:</span><span class="w"> </span><span class="s">"counter-announced"</span><span class="p">,</span><span class="w"> </span><span class="s">"params"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="s">"count"</span><span class="p">:</span><span class="w"> </span><span class="nc">self</span><span class="p">.</span><span class="n">count</span><span class="p">}}),</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span></code></pre>
     <p>The server resolves a dispatch only for an event the component declares, and the resolved method must still be reachable: a dispatch cannot call a method an ordinary call could not. An undeclared event is a <code>500</code>. The dispatch entry may carry <code>self</code>, <code>component</code>, <code>ref</code>, or <code>el</code> to target the page, another component, a <code>wire:ref</code>, or one element instead of broadcasting.</p>
     <p><code>effects.listeners</code> and <code>effects.url</code> are written at mount only. The client keeps them from the first render, so they do not reappear in later responses.</p>
 
@@ -180,17 +180,17 @@ pub fn announce(&amp;mut self, context: &amp;mut ComponentContext) {
         <tr><td><code>returnsMeta</code></td><td>a JSON call that failed or was denied</td><td>Per-call metadata keyed by call index, such as <code>{"status": 403}</code>.</td></tr>
       </tbody>
     </table></div>
-<pre><code>pub fn celebrate(&amp;mut self, context: &amp;mut ComponentContext) {
-    context.add_effect("xjs", serde_json::json!("window.celebrated = true"));
-}
+<pre><code class="language-rust"><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">celebrate</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">ComponentContext</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">context</span><span class="p">.</span><span class="n">add_effect</span><span class="p">(</span><span class="s">"xjs"</span><span class="p">,</span><span class="w"> </span><span class="n">serde_json</span><span class="p">::</span><span class="n">json</span><span class="o">!</span><span class="p">(</span><span class="s">"window.celebrated = true"</span><span class="p">));</span>
+<span class="p">}</span>
 
-pub fn leave(&amp;mut self, context: &amp;mut ComponentContext) {
-    context.add_effect("redirect", serde_json::json!("/posts"));
-}
+<span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">leave</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">ComponentContext</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">context</span><span class="p">.</span><span class="n">add_effect</span><span class="p">(</span><span class="s">"redirect"</span><span class="p">,</span><span class="w"> </span><span class="n">serde_json</span><span class="p">::</span><span class="n">json</span><span class="o">!</span><span class="p">(</span><span class="s">"/posts"</span><span class="p">));</span>
+<span class="p">}</span>
 
-pub fn export(&amp;mut self, context: &amp;mut ComponentContext) {
-    context.download("counter.csv", format!("count,{}\n", self.count), "text/csv");
-}</code></pre>
+<span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">export</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">ComponentContext</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">context</span><span class="p">.</span><span class="n">download</span><span class="p">(</span><span class="s">"counter.csv"</span><span class="p">,</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">"count,{}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">count</span><span class="p">),</span><span class="w"> </span><span class="s">"text/csv"</span><span class="p">);</span>
+<span class="p">}</span></code></pre>
     <p><code>context.stream(name, content)</code> is the one effect that leaves through a different transport: it becomes a frame sent before the response body. <a href="streaming.html">Streaming</a> covers it.</p>
 
     <h2>Properties the browser may not set</h2>

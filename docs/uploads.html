@@ -12,7 +12,7 @@
 <meta property="og:description" content="Temporary uploads in livewire-rust: the signed URL, the two endpoints, configuration, the 401/403/422 split, and cleanup.">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20274452">
+<link rel="stylesheet" href="style.css?v=8ae5a730">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -41,11 +41,11 @@
     <p class="lede">The browser uploads to a signed URL, the server keeps the file in a temporary directory, and the component's field holds only its name.</p>
 
     <div class="run">
-  <div class="code"><div class="kind">upload.rs</div><pre><code>#[derive(Default, LivewireComponent)]
-#[livewire(view = "livewire.upload")]
-pub struct Upload {
-    pub photo: String,
-}</code></pre></div>
+  <div class="code"><div class="kind">upload.rs</div><pre><code class="language-rust"><span class="cp">#[derive(Default, LivewireComponent)]</span>
+<span class="cp">#[livewire(view = </span><span class="s">"livewire.upload"</span><span class="cp">)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Upload</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">photo</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
+<span class="p">}</span></code></pre></div>
   <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/upload" target="_blank" rel="noopener">open ↗</a></header><iframe title="A file upload field" src="https://livewire-rust-example.bruder.com.br/examples/upload" height="430" loading="lazy"></iframe></div>
 </div>
 <p class="muted">Choose a file and pick one once; the bytes go to the signed temporary URL, and the field carries only the reference.</p>
@@ -53,11 +53,11 @@ pub struct Upload {
 
     <h2 id="model">The component's field</h2>
     <p>A file property is a string. Nothing is uploaded while the page renders; the field is empty until the browser finishes an upload and names the file.</p>
-<pre><code>#[derive(Default, LivewireComponent)]
-#[livewire(view = "livewire.upload")]
-pub struct Upload {
-    pub photo: String,
-}</code></pre>
+<pre><code class="language-rust"><span class="cp">#[derive(Default, LivewireComponent)]</span>
+<span class="cp">#[livewire(view = </span><span class="s">"livewire.upload"</span><span class="cp">)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Upload</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">photo</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
+<span class="p">}</span></code></pre>
     <p>A multiple upload holds <code>Vec&lt;String&gt;</code> instead. Each entry is a temporary file name with the prefix the client understands, <code>livewire-file:&lt;name&gt;</code>. It crosses the wire as an ordinary string, so no synthesizer is involved.</p>
 
     <h2 id="endpoints">The two endpoints</h2>
@@ -79,7 +79,7 @@ pub struct Upload {
       <li>The client calls <code>_finishUpload(name, tmpFilenames, multiple, append)</code>, which writes the field.</li>
     </ol>
     <p>A signed URL names the component it was made for, expires with the configured upload window, and carries a lower-case hex SHA-256 over the application key, the component ID, and the expiry, joined by <code>|</code>:</p>
-<pre><code>/livewire-1a2b3c4d/upload-file?component=kOa7wQ2cJv9tLbX1mR4d&amp;expires=1796400000&amp;signature=9f2c...c41</code></pre>
+<pre><code class="language-text">/livewire-1a2b3c4d/upload-file?component=kOa7wQ2cJv9tLbX1mR4d&amp;expires=1796400000&amp;signature=9f2c...c41</code></pre>
     <p>Nothing is stored by <code>_startUpload</code>. The signature covers the component and the expiry, not the file, because the file is not known when the URL is made.</p>
 
     <h2 id="calls">The four upload calls</h2>
@@ -97,7 +97,7 @@ pub struct Upload {
 
     <h2 id="storage">Temporary storage</h2>
     <p>The file is written to the configured directory of the application's default local disk, which is <code>storage/app/private</code>:</p>
-<pre><code>storage/app/private/livewire-tmp/7kQ2xN4pR8sT1vW6yZ3b.jpg</code></pre>
+<pre><code class="language-text">storage/app/private/livewire-tmp/7kQ2xN4pR8sT1vW6yZ3b.jpg</code></pre>
     <p>The name is twenty random alphanumeric characters. An extension is appended only when the browser's file name has one of one to eight ASCII alphanumeric characters; else the stored file has none. The browser's name is never used as a path, so a <code>../</code> in a file name cannot leave the directory.</p>
 
     <h2>What keeps it safe</h2>
@@ -133,7 +133,7 @@ pub struct Upload {
       </tbody>
     </table></div>
     <p>The <code>422</code> body is JSON with a message the browser can show, and the limit in kilobytes:</p>
-<pre><code>{"message":"The file may not be larger than 12288 kilobytes."}</code></pre>
+<pre><code class="language-json"><span class="p">{</span><span class="nt">"message"</span><span class="p">:</span><span class="s2">"The file may not be larger than 12288 kilobytes."</span><span class="p">}</span></code></pre>
     <p>Uploads are not guarded by the <code>payload</code> limits, which belong to the update endpoint. The size limit here is the configuration's rule, and the check runs before any file is written.</p>
 
     <h2 id="config">Configuration</h2>
@@ -155,20 +155,20 @@ pub struct Upload {
 
     <h2 id="cleanup">Cleanup</h2>
     <p>An upload nobody finished stays in the directory after its URL expires, so it must be deleted. <code>livewire::uploads::prune</code> takes the directory and a maximum age, deletes the regular files at least that old, and returns how many it deleted. A missing directory deletes nothing and is not an error.</p>
-<pre><code>Application::configure().with_schedule(|schedule, _| {
-    schedule
-        .call(|| async {
-            let _ = livewire::uploads::prune(
-                std::path::Path::new("storage/app/private/livewire-tmp"),
-                std::time::Duration::from_secs(24 * 60 * 60),
-            )
-            .await;
-        })
-        .name("livewire:prune-uploads")
-        .daily();
-});</code></pre>
+<pre><code class="language-rust"><span class="n">Application</span><span class="p">::</span><span class="n">configure</span><span class="p">().</span><span class="n">with_schedule</span><span class="p">(</span><span class="o">|</span><span class="n">schedule</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">schedule</span>
+<span class="w">        </span><span class="p">.</span><span class="n">call</span><span class="p">(</span><span class="o">||</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">uploads</span><span class="p">::</span><span class="n">prune</span><span class="p">(</span>
+<span class="w">                </span><span class="n">std</span><span class="p">::</span><span class="n">path</span><span class="p">::</span><span class="n">Path</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="s">"storage/app/private/livewire-tmp"</span><span class="p">),</span>
+<span class="w">                </span><span class="n">std</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="n">Duration</span><span class="p">::</span><span class="n">from_secs</span><span class="p">(</span><span class="mi">24</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">60</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">60</span><span class="p">),</span>
+<span class="w">            </span><span class="p">)</span>
+<span class="w">            </span><span class="p">.</span><span class="k">await</span><span class="p">;</span>
+<span class="w">        </span><span class="p">})</span>
+<span class="w">        </span><span class="p">.</span><span class="n">name</span><span class="p">(</span><span class="s">"livewire:prune-uploads"</span><span class="p">)</span>
+<span class="w">        </span><span class="p">.</span><span class="n">daily</span><span class="p">();</span>
+<span class="p">});</span></code></pre>
     <p>The command upstream uses for S3 exists for parity, and answers about the disk it finds:</p>
-<pre><code>cargo run -- livewire:configure-s3-upload-cleanup</code></pre>
+<pre><code class="language-bash">cargo<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>livewire:configure-s3-upload-cleanup</code></pre>
     <p>On any disk whose name is not <code>s3</code>, it prints upstream's own error, <code>Configuration ['livewire.temporary_file_upload.disk'] is not set to a disk with an S3 driver.</code>, and exits zero. With <code>disk = "s3"</code> it reports that this port does not talk to S3 and names the scheduled prune instead. No bucket lifecycle is ever changed.</p>
     <div class="callout warn">
       <p><strong>There is no S3 disk.</strong> The <code>disk</code> key is not read, the upload URL is always a local path, and <code>upload:generatedSignedUrlForS3</code> is never dispatched. Everything on this page is the local disk.</p>

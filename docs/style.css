@@ -116,6 +116,35 @@ aside.toc a[aria-current="page"] { color: var(--fg); border-left-color: var(--ac
 .callout p:last-child { margin-bottom: 0; }
 .callout strong { color: var(--fg); }
 
+/* highlighted code: Pygments tokens, mapped to the site's palette in both schemes */
+:root {
+  --tok-key: #c4a5ff;
+  --tok-str: #8bd5a0;
+  --tok-com: #7d8794;
+  --tok-num: #f0b27a;
+  --tok-fn: #7dd3fc;
+  --tok-attr: #fbbf24;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --tok-key: #6d28d9;
+    --tok-str: #0f7b3f;
+    --tok-com: #8a94a2;
+    --tok-num: #b45309;
+    --tok-fn: #0369a1;
+    --tok-attr: #a16207;
+  }
+}
+pre code .k, pre code .kc, pre code .kd, pre code .kn, pre code .kp, pre code .kr, pre code .kt { color: var(--tok-key); }
+pre code .s, pre code .s1, pre code .s2, pre code .sb, pre code .sc, pre code .sd, pre code .se,
+pre code .sh, pre code .si, pre code .sx, pre code .sr, pre code .ss, pre code .sa, pre code .dl { color: var(--tok-str); }
+pre code .c, pre code .c1, pre code .cm, pre code .cs, pre code .ch, pre code .cp, pre code .cpf { color: var(--tok-com); font-style: italic; }
+pre code .m, pre code .mi, pre code .mf, pre code .mh, pre code .mo, pre code .mb, pre code .mx, pre code .il { color: var(--tok-num); }
+pre code .nf, pre code .fm, pre code .nc, pre code .nn, pre code .ne, pre code .nb, pre code .bp,
+pre code .nv, pre code .vc, pre code .vg, pre code .vi, pre code .vm { color: var(--tok-fn); }
+pre code .na, pre code .nd, pre code .nt, pre code .no { color: var(--tok-attr); }
+pre code .o, pre code .p, pre code .ow { color: var(--fg); }
+
 /* a runnable example: the code that defines it beside the page that plays it */
 .run { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin: 0 0 1.5rem; background: var(--panel); }
 .run .code { min-width: 0; display: flex; flex-direction: column; }

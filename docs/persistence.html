@@ -12,7 +12,7 @@
 <meta property="og:description" content="Model references, pagination, and computed properties in livewire-rust: what crosses the wire, when a row is fetched, how a component pages, and what is absent.">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20274452">
+<link rel="stylesheet" href="style.css?v=8ae5a730">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -41,25 +41,25 @@
     <p class="lede">A row never crosses the wire: the snapshot carries a key, and the server fetches the row before it renders. Pagination and computed values follow the same rule: the browser holds a reference, the server recomputes.</p>
 
     <div class="run">
-  <div class="code"><div class="kind">post-card.rs</div><pre><code>use livewire::LivewireComponent;
-use livewire::component;
-use livewire::models::ModelRef;
+  <div class="code"><div class="kind">post-card.rs</div><pre><code class="language-rust"><span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">LivewireComponent</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">component</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">models</span><span class="p">::</span><span class="n">ModelRef</span><span class="p">;</span>
 
-use crate::models::Post;
+<span class="k">use</span><span class="w"> </span><span class="k">crate</span><span class="p">::</span><span class="n">models</span><span class="p">::</span><span class="n">Post</span><span class="p">;</span>
 
-#[derive(Default, LivewireComponent)]
-#[livewire(view = "livewire.post-card")]
-pub struct PostCard {
-    #[livewire(model)]
-    pub post: ModelRef&lt;Post&gt;,
-}
+<span class="cp">#[derive(Default, LivewireComponent)]</span>
+<span class="cp">#[livewire(view = </span><span class="s">"livewire.post-card"</span><span class="cp">)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">PostCard</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="cp">#[livewire(model)]</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">post</span><span class="p">:</span><span class="w"> </span><span class="nc">ModelRef</span><span class="o">&lt;</span><span class="n">Post</span><span class="o">&gt;</span><span class="p">,</span>
+<span class="p">}</span>
 
-#[component]
-impl PostCard {
-    pub fn load(&mut self, id: i64) {
-        self.post = ModelRef::referencing(id);
-    }
-}</code></pre></div>
+<span class="cp">#[component]</span>
+<span class="k">impl</span><span class="w"> </span><span class="n">PostCard</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="p">:</span><span class="w"> </span><span class="kt">i64</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">post</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ModelRef</span><span class="p">::</span><span class="n">referencing</span><span class="p">(</span><span class="n">id</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span></code></pre></div>
   <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/post-card" target="_blank" rel="noopener">open ↗</a></header><iframe title="A model reference" src="https://livewire-rust-example.bruder.com.br/examples/post-card" height="320" loading="lazy"></iframe></div>
 </div>
 <p class="muted">The snapshot holds the row key, never the row; load another post and the server fetches it before rendering.</p>
@@ -72,25 +72,25 @@ impl PostCard {
 
     <h2>Model references</h2>
     <p>The <code>models</code> module sits behind the crate's <code>database</code> feature, together with the framework's database dependency. Enable one driver beside it, for example <code>database-sqlite</code>.</p>
-    <pre><code>use livewire::LivewireComponent;
-use livewire::component;
-use livewire::models::ModelRef;
+    <pre><code class="language-rust"><span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">LivewireComponent</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">component</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">models</span><span class="p">::</span><span class="n">ModelRef</span><span class="p">;</span>
 
-use crate::models::Post;
+<span class="k">use</span><span class="w"> </span><span class="k">crate</span><span class="p">::</span><span class="n">models</span><span class="p">::</span><span class="n">Post</span><span class="p">;</span>
 
-#[derive(Default, LivewireComponent)]
-#[livewire(view = "livewire.post-card")]
-pub struct PostCard {
-    #[livewire(model)]
-    pub post: ModelRef&lt;Post&gt;,
-}
+<span class="cp">#[derive(Default, LivewireComponent)]</span>
+<span class="cp">#[livewire(view = </span><span class="s">"livewire.post-card"</span><span class="cp">)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">PostCard</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="cp">#[livewire(model)]</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">post</span><span class="p">:</span><span class="w"> </span><span class="nc">ModelRef</span><span class="o">&lt;</span><span class="n">Post</span><span class="o">&gt;</span><span class="p">,</span>
+<span class="p">}</span>
 
-#[component]
-impl PostCard {
-    pub fn load(&mut self, id: i64) {
-        self.post = ModelRef::referencing(id);
-    }
-}</code></pre>
+<span class="cp">#[component]</span>
+<span class="k">impl</span><span class="w"> </span><span class="n">PostCard</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="p">:</span><span class="w"> </span><span class="kt">i64</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">post</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ModelRef</span><span class="p">::</span><span class="n">referencing</span><span class="p">(</span><span class="n">id</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span></code></pre>
     <p><code>#[livewire(model)]</code> requires a <code>ModelRef&lt;T&gt;</code> field; the derive rejects any other type, and rejects combining it with <code>synth</code>, <code>session</code>, or <code>skip</code>. The model type comes from the field, so the class name in a snapshot is always the field's own type, never a name the input chose.</p>
     <p><code>ModelRef&lt;T&gt;</code> keeps a key and an optional row:</p>
     <div class="table-scroll"><table>
@@ -108,12 +108,12 @@ impl PostCard {
 
     <h2>The wire form of a reference</h2>
     <p>The key is the field's value, and the metadata rides beside it in <code>data.__meta__</code>. The row is not sent.</p>
-    <pre><code>"data": {
-  "post": 12,
-  "__meta__": {
-    "post": { "s": "mdl", "class": "post" }
-  }
-}</code></pre>
+    <pre><code class="language-json"><span class="nt">"data"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"post"</span><span class="p">:</span><span class="w"> </span><span class="mi">12</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"__meta__"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"post"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"s"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mdl"</span><span class="p">,</span><span class="w"> </span><span class="nt">"class"</span><span class="p">:</span><span class="w"> </span><span class="s2">"post"</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span></code></pre>
     <p>An empty reference crosses as <code>null</code>. Hydration checks the class against the field's type; a reference to another class is a hydration failure (<code>419</code>).</p>
 
     <h2>When the row is fetched</h2>
@@ -134,47 +134,47 @@ impl PostCard {
 
     <h2>Pagination</h2>
     <p>Paging uses the framework's paginator. A component keeps the page number, the last page, and the rows it needs; the paginator itself lives for one request:</p>
-    <pre><code>#[derive(Default, LivewireComponent)]
-#[livewire(view = "livewire.post-list")]
-pub struct PostList {
-    #[livewire(url(as = "page", use = "push", always_show = true))]
-    pub page: i64,
-    pub posts: Vec&lt;Row&gt;,
-    pub last_page: i64,
-}
+    <pre><code class="language-rust"><span class="cp">#[derive(Default, LivewireComponent)]</span>
+<span class="cp">#[livewire(view = </span><span class="s">"livewire.post-list"</span><span class="cp">)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">PostList</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="cp">#[livewire(url(as = </span><span class="s">"page"</span><span class="cp">, use = </span><span class="s">"push"</span><span class="cp">, always_show = true))]</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">page</span><span class="p">:</span><span class="w"> </span><span class="kt">i64</span><span class="p">,</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">posts</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="n">Row</span><span class="o">&gt;</span><span class="p">,</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">last_page</span><span class="p">:</span><span class="w"> </span><span class="kt">i64</span><span class="p">,</span>
+<span class="p">}</span>
 
-#[component]
-impl PostList {
-    pub async fn go(&amp;mut self, page: i64) {
-        self.page = page.clamp(1, self.last_page.max(1));
-        self.load().await.ok();
-    }
+<span class="cp">#[component]</span>
+<span class="k">impl</span><span class="w"> </span><span class="n">PostList</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">go</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">page</span><span class="p">:</span><span class="w"> </span><span class="kt">i64</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">page</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">page</span><span class="p">.</span><span class="n">clamp</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">last_page</span><span class="p">.</span><span class="n">max</span><span class="p">(</span><span class="mi">1</span><span class="p">));</span>
+<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">load</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="n">ok</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
 
-    pub async fn next(&amp;mut self) {
-        self.go(self.page + 1).await;
-    }
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">next</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">go</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">page</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
 
-    pub async fn previous(&amp;mut self) {
-        self.go(self.page - 1).await;
-    }
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">previous</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">go</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">page</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
 
-    async fn load(&amp;mut self) -&gt; laravel::Result&lt;()&gt; {
-        let paginator = Post::query()
-            .order_by(Post::id.desc())
-            .paginate(PER_PAGE)
-            .page(self.page as u64)
-            .await?;
+<span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">laravel</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">paginator</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Post</span><span class="p">::</span><span class="n">query</span><span class="p">()</span>
+<span class="w">            </span><span class="p">.</span><span class="n">order_by</span><span class="p">(</span><span class="n">Post</span><span class="p">::</span><span class="n">id</span><span class="p">.</span><span class="n">desc</span><span class="p">())</span>
+<span class="w">            </span><span class="p">.</span><span class="n">paginate</span><span class="p">(</span><span class="n">PER_PAGE</span><span class="p">)</span>
+<span class="w">            </span><span class="p">.</span><span class="n">page</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">page</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u64</span><span class="p">)</span>
+<span class="w">            </span><span class="p">.</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 
-        self.posts = paginator
-            .items()
-            .iter()
-            .map(|post| Row { id: post.id, title: post.title.clone() })
-            .collect();
-        self.last_page = paginator.last_page() as i64;
+<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">posts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">paginator</span>
+<span class="w">            </span><span class="p">.</span><span class="n">items</span><span class="p">()</span>
+<span class="w">            </span><span class="p">.</span><span class="n">iter</span><span class="p">()</span>
+<span class="w">            </span><span class="p">.</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">post</span><span class="o">|</span><span class="w"> </span><span class="n">Row</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">id</span><span class="p">:</span><span class="w"> </span><span class="nc">post</span><span class="p">.</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">title</span><span class="p">:</span><span class="w"> </span><span class="nc">post</span><span class="p">.</span><span class="n">title</span><span class="p">.</span><span class="n">clone</span><span class="p">()</span><span class="w"> </span><span class="p">})</span>
+<span class="w">            </span><span class="p">.</span><span class="n">collect</span><span class="p">();</span>
+<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">last_page</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">paginator</span><span class="p">.</span><span class="n">last_page</span><span class="p">()</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">i64</span><span class="p">;</span>
 
-        Ok(())
-    }
-}</code></pre>
+<span class="w">        </span><span class="nb">Ok</span><span class="p">(())</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span></code></pre>
     <p>The page number is a query-string field, so its URL descriptor is sent at mount and the browser keeps <code>?page=</code> in the address as it changes. The initial page comes from the page that mounts the component: the route handler awaits the first paginator and passes <code>posts</code>, <code>last_page</code>, and <code>page</code> as props.</p>
     <p>A page past the end is clamped, not empty. <code>go(99)</code> on a two-page list answers with page <code>2</code>.</p>
     <div class="callout warn">
@@ -183,12 +183,12 @@ impl PostList {
 
     <h2>Computed properties</h2>
     <p>Mark a method with <code>#[livewire(computed)]</code>. The template reads it like a field, and it is never stored on the wire:</p>
-    <pre><code>/// Twice the count, computed for the template rather than stored on the wire.
-#[livewire(computed)]
-pub fn doubled(&amp;self) -&gt; i32 {
-    self.count * 2
-}</code></pre>
-    <pre><code>&lt;p&gt;Doubled: &lt;strong&gt;{{ doubled }}&lt;/strong&gt;&lt;/p&gt;</code></pre>
+    <pre><code class="language-rust"><span class="sd">/// Twice the count, computed for the template rather than stored on the wire.</span>
+<span class="cp">#[livewire(computed)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">doubled</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">count</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span>
+<span class="p">}</span></code></pre>
+    <pre><code class="language-html+jinja"><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Doubled: <span class="p">&lt;</span><span class="nt">strong</span><span class="p">&gt;</span><span class="cp">{{</span> <span class="nv">doubled</span> <span class="cp">}}</span><span class="p">&lt;/</span><span class="nt">strong</span><span class="p">&gt;&lt;/</span><span class="nt">p</span><span class="p">&gt;</span></code></pre>
     <p>The value is memoized for the rest of the request, keyed by component ID and property name, so a template that prints it twice computes it once. It is added to the render data only; <code>data</code> in the snapshot carries fields, not computed values, and the next request computes it again.</p>
     <p>A computed method takes <code>&amp;self</code>, no arguments, and is not an action. A call naming it is an unknown method (<code>419</code>).</p>
     <div class="callout">

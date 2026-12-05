@@ -12,7 +12,7 @@
 <meta property="og:description" content="The update endpoint contract in livewire-rust: headers, payload, per-component pipeline, snapshot envelope and checksum, release tokens, the failure allowance, limits, and the error table.">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20274452">
+<link rel="stylesheet" href="style.css?v=8ae5a730">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -41,24 +41,24 @@
     <p class="lede">The browser posts one signed batch and reads back new markup. This page states the contract exactly: what the request must carry, what the server checks and in what order, and what each failure answers.</p>
 
     <div class="run">
-  <div class="code"><div class="kind">update request</div><pre><code>{
-  "_token": "the session token",
-  "components": [
-    {
-      "snapshot": "{\"data\":{...},\"memo\":{...},\"checksum\":\"...\"}",
-      "updates": { "count": 1 },
-      "calls": [
-        { "method": "increment", "params": [], "metadata": {} }
-      ]
-    }
-  ]
-}</code></pre></div>
+  <div class="code"><div class="kind">update request</div><pre><code class="language-json"><span class="p">{</span>
+<span class="w">  </span><span class="nt">"_token"</span><span class="p">:</span><span class="w"> </span><span class="s2">"the session token"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"components"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"snapshot"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{\"data\":{...},\"memo\":{...},\"checksum\":\"...\"}"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"updates"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"count"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"calls"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="nt">"method"</span><span class="p">:</span><span class="w"> </span><span class="s2">"increment"</span><span class="p">,</span><span class="w"> </span><span class="nt">"params"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span><span class="w"> </span><span class="nt">"metadata"</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">}</span>
+<span class="w">      </span><span class="p">]</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span></code></pre></div>
   <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/counter" target="_blank" rel="noopener">open ↗</a></header><iframe title="The component a batch updates" src="https://livewire-rust-example.bruder.com.br/examples/counter" height="300" loading="lazy"></iframe></div>
 </div>
 <p class="muted">The JSON on the left is the batch shape this page documents; the frame is a component that speaks it.</p>
 <h2>Where it lives</h2>
     <p>Every endpoint sits under a prefix derived from the application key: the first eight hexadecimal characters of SHA-256 over the key string followed by <code>livewire-endpoint</code>.</p>
-    <pre><code>/livewire-{hash}/update
+    <pre><code class="language-text">/livewire-{hash}/update
 /livewire-{hash}/upload-file
 /livewire-{hash}/preview-file/{filename}
 /livewire-{hash}/js/{file}
@@ -78,18 +78,18 @@
       </tbody>
     </table></div>
     <p>The body is read before it is parsed, so a chunked request without a content length still meets the size guard. The request is then rebuilt around a cheap clone of the bytes, so the session, the signed-in user, and an action's services still work.</p>
-    <pre><code>{
-  "_token": "the session token",
-  "components": [
-    {
-      "snapshot": "{\"data\":{...},\"memo\":{...},\"checksum\":\"...\"}",
-      "updates": { "count": 1 },
-      "calls": [
-        { "method": "increment", "params": [], "metadata": {} }
-      ]
-    }
-  ]
-}</code></pre>
+    <pre><code class="language-json"><span class="p">{</span>
+<span class="w">  </span><span class="nt">"_token"</span><span class="p">:</span><span class="w"> </span><span class="s2">"the session token"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"components"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"snapshot"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{\"data\":{...},\"memo\":{...},\"checksum\":\"...\"}"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"updates"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"count"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"calls"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="nt">"method"</span><span class="p">:</span><span class="w"> </span><span class="s2">"increment"</span><span class="p">,</span><span class="w"> </span><span class="nt">"params"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span><span class="w"> </span><span class="nt">"metadata"</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">}</span>
+<span class="w">      </span><span class="p">]</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span></code></pre>
     <p><code>snapshot</code> is one minified JSON string per component. A call's <code>params</code> is a list or an object; any other JSON type is malformed. Every component envelope is checked before any count limit applies, so a malformed batch is a <code>404</code> rather than a limit violation.</p>
 
     <h2>The per-component pipeline</h2>
@@ -109,7 +109,7 @@
       <li>Run <code>dehydrate</code>, build and sign the new snapshot, inject <code>wire:id</code>, <code>wire:name</code>, <code>wire:snapshot</code>, and <code>wire:effects</code> into the first root tag, and add the result as <code>effects.html</code>. An island action answers with its fragment instead.</li>
     </ol>
     <p>The answer carries one entry per component, in request order, plus the response-level assets:</p>
-    <pre><code>{ "components": [ { "snapshot": "...", "effects": { "html": "..." } } ], "assets": [] }</code></pre>
+    <pre><code class="language-json"><span class="p">{</span><span class="w"> </span><span class="nt">"components"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"snapshot"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="p">,</span><span class="w"> </span><span class="nt">"effects"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"html"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">],</span><span class="w"> </span><span class="nt">"assets"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span><span class="w"> </span><span class="p">}</span></code></pre>
     <p>A streamed action sends its frames before that payload. The response is then <code>text/event-stream</code> with <code>cache-control: no-cache</code> and <code>x-livewire-stream: true</code>; each frame is <code>{"stream":true,"body":{...},"endStream":true}</code>, and the ordinary JSON payload follows the last frame. Assets are not injected into a streamed answer.</p>
 
     <h2>The snapshot envelope</h2>

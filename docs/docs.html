@@ -12,7 +12,7 @@
 <meta property="og:description" content="From an empty application to an interactive component in four files.">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20274452">
+<link rel="stylesheet" href="style.css?v=8ae5a730">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -41,20 +41,20 @@
     <p class="lede">Four files: a dependency, a provider line, a component, and a page that mounts it.</p>
 
     <div class="run">
-  <div class="code"><div class="kind">counter.rs</div><pre><code>#[derive(Default, LivewireComponent)]
-#[livewire(view = &quot;livewire.counter&quot;)]
-pub struct Counter {
-    pub count: i32,
-    #[livewire(locked)]
-    pub id: String,
-}
+  <div class="code"><div class="kind">counter.rs</div><pre><code class="language-rust"><span class="cp">#[derive(Default, LivewireComponent)]</span>
+<span class="cp">#[livewire(view = </span><span class="s">"livewire.counter"</span><span class="cp">)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Counter</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">count</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span>
+<span class="w">    </span><span class="cp">#[livewire(locked)]</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">id</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
+<span class="p">}</span>
 
-#[component]
-impl Counter {
-    pub fn increment(&amp;mut self) {
-        self.count += 1;
-    }
-}</code></pre></div>
+<span class="cp">#[component]</span>
+<span class="k">impl</span><span class="w"> </span><span class="n">Counter</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">increment</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">count</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span></code></pre></div>
   <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/counter" target="_blank" rel="noopener">open ↗</a></header><iframe title="A live counter component" src="https://livewire-rust-example.bruder.com.br/examples/counter" height="300" loading="lazy"></iframe></div>
 </div>
 <p class="muted">The frame runs the deployed lab; each button below is a round trip that posts a signed snapshot and morphs the HTML.</p>
@@ -70,87 +70,87 @@ impl Counter {
     <a href="https://livewire-rust-example.bruder.com.br/">the feature lab ↗</a>.</p>
 
     <h2 id="install">Install</h2>
-<pre><code>cargo add livewire-rust
-# with model references and pagination, plus one database driver:
-cargo add livewire-rust --features database-sqlite</code></pre>
+<pre><code class="language-bash">cargo<span class="w"> </span>add<span class="w"> </span>livewire-rust
+<span class="c1"># with model references and pagination, plus one database driver:</span>
+cargo<span class="w"> </span>add<span class="w"> </span>livewire-rust<span class="w"> </span>--features<span class="w"> </span>database-sqlite</code></pre>
     <p>Or, in <code>Cargo.toml</code> by hand:</p>
-<pre><code>[dependencies]
-livewire-rust = "0.1"
-# or, with model references and pagination:
-# livewire-rust = { version = "0.1", features = ["database-sqlite"] }</code></pre>
+<pre><code class="language-json"><span class="p">[</span><span class="err">depe</span><span class="kc">n</span><span class="err">de</span><span class="kc">n</span><span class="err">cies</span><span class="p">]</span>
+<span class="err">livewire</span><span class="mi">-</span><span class="err">rus</span><span class="kc">t</span><span class="w"> </span><span class="err">=</span><span class="w"> </span><span class="s2">"0.1"</span>
+<span class="err">#</span><span class="w"> </span><span class="err">or</span><span class="p">,</span><span class="w"> </span><span class="err">wi</span><span class="kc">t</span><span class="err">h</span><span class="w"> </span><span class="err">model</span><span class="w"> </span><span class="err">re</span><span class="kc">feren</span><span class="err">ces</span><span class="w"> </span><span class="err">a</span><span class="kc">n</span><span class="err">d</span><span class="w"> </span><span class="err">pagi</span><span class="kc">nat</span><span class="err">io</span><span class="kc">n</span><span class="p">:</span>
+<span class="err">#</span><span class="w"> </span><span class="err">livewire</span><span class="mi">-</span><span class="err">rus</span><span class="kc">t</span><span class="w"> </span><span class="err">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="err">versio</span><span class="kc">n</span><span class="w"> </span><span class="err">=</span><span class="w"> </span><span class="s2">"0.1"</span><span class="p">,</span><span class="w"> </span><span class="kc">features</span><span class="w"> </span><span class="err">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"database-sqlite"</span><span class="p">]</span><span class="w"> </span><span class="p">}</span></code></pre>
     <p>The crate is <code>livewire-rust</code>; the library it provides is <code>livewire</code>, so the first line of a file that uses it is <code>use livewire::…</code>. The manifest pins the framework at <code>=0.2.0</code>.</p>
 
     <h2>Register the provider</h2>
     <p>The application adds one provider. Its closure registers the components and any custom behaviour; it runs once, when the provider registers.</p>
-<pre><code>use livewire::LivewireServiceProvider;
+<pre><code class="language-rust"><span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">LivewireServiceProvider</span><span class="p">;</span>
 
-Application::configure().with_providers(|providers| {
-    providers.add(LivewireServiceProvider::new(
-        |components: &amp;mut livewire::ComponentRegistry| {
-            components
-                .register::&lt;crate::livewire::counter::Counter&gt;("counter")
-                .expect("the counter component is registered once");
-        },
-    ));
-})</code></pre>
+<span class="n">Application</span><span class="p">::</span><span class="n">configure</span><span class="p">().</span><span class="n">with_providers</span><span class="p">(</span><span class="o">|</span><span class="n">providers</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">providers</span><span class="p">.</span><span class="n">add</span><span class="p">(</span><span class="n">LivewireServiceProvider</span><span class="p">::</span><span class="n">new</span><span class="p">(</span>
+<span class="w">        </span><span class="o">|</span><span class="n">components</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">ComponentRegistry</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="n">components</span>
+<span class="w">                </span><span class="p">.</span><span class="n">register</span><span class="p">::</span><span class="o">&lt;</span><span class="k">crate</span><span class="p">::</span><span class="n">livewire</span><span class="p">::</span><span class="n">counter</span><span class="p">::</span><span class="n">Counter</span><span class="o">&gt;</span><span class="p">(</span><span class="s">"counter"</span><span class="p">)</span>
+<span class="w">                </span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="s">"the counter component is registered once"</span><span class="p">);</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">    </span><span class="p">));</span>
+<span class="p">})</span></code></pre>
     <div class="callout">
       <p><strong>Startup is strict.</strong> The provider boots only with a valid application encryption key, because that key signs every snapshot, and it reports a missing component directory instead of rendering an empty site later.</p>
     </div>
 
     <h2>Write a component</h2>
     <p>A component is a struct plus an annotated impl. The derive maps fields to their wire roles; the impl declares the actions.</p>
-<pre><code>// src/livewire/counter.rs
-use livewire::{LivewireComponent, component};
+<pre><code class="language-rust"><span class="c1">// src/livewire/counter.rs</span>
+<span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::{</span><span class="n">LivewireComponent</span><span class="p">,</span><span class="w"> </span><span class="n">component</span><span class="p">};</span>
 
-#[derive(Default, LivewireComponent)]
-#[livewire(view = "livewire.counter")]
-pub struct Counter {
-    pub count: i32,
-    pub step: i32,
-    #[livewire(validate(required, max_length(10)))]
-    pub label: String,
-    #[livewire(locked)]
-    pub id: String,
-}
+<span class="cp">#[derive(Default, LivewireComponent)]</span>
+<span class="cp">#[livewire(view = </span><span class="s">"livewire.counter"</span><span class="cp">)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Counter</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">count</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">step</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span>
+<span class="w">    </span><span class="cp">#[livewire(validate(required, max_length(10)))]</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">label</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
+<span class="w">    </span><span class="cp">#[livewire(locked)]</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">id</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
+<span class="p">}</span>
 
-#[livewire::component]
-impl Counter {
-    pub fn increment(&amp;mut self) {
-        self.count += self.step;
-    }
-}</code></pre>
+<span class="cp">#[livewire::component]</span>
+<span class="k">impl</span><span class="w"> </span><span class="n">Counter</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">increment</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">count</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">step</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span></code></pre>
     <p>The view is a Jinja file beside the other views, named after the component. Its markup must have one root element, which the runtime annotates with <code>wire:id</code>, <code>wire:name</code>, the snapshot, and the effects.</p>
-<pre><code>&lt;!-- resources/views/livewire/counter.livewire --&gt;
-&lt;div&gt;
-  &lt;h2 data-count&gt;{{ count }}&lt;/h2&gt;
-  &lt;input wire:model.live="step" type="number" min="1"&gt;
-  &lt;button wire:click="increment"&gt;Add&lt;/button&gt;
-&lt;/div&gt;</code></pre>
+<pre><code class="language-html+jinja"><span class="cm">&lt;!-- resources/views/livewire/counter.livewire --&gt;</span>
+<span class="p">&lt;</span><span class="nt">div</span><span class="p">&gt;</span>
+  <span class="p">&lt;</span><span class="nt">h2</span> <span class="na">data-count</span><span class="p">&gt;</span><span class="cp">{{</span> <span class="nv">count</span> <span class="cp">}}</span><span class="p">&lt;/</span><span class="nt">h2</span><span class="p">&gt;</span>
+  <span class="p">&lt;</span><span class="nt">input</span> <span class="na">wire:model</span><span class="err">.</span><span class="na">live</span><span class="o">=</span><span class="s">"step"</span> <span class="na">type</span><span class="o">=</span><span class="s">"number"</span> <span class="na">min</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+  <span class="p">&lt;</span><span class="nt">button</span> <span class="na">wire:click</span><span class="o">=</span><span class="s">"increment"</span><span class="p">&gt;</span>Add<span class="p">&lt;/</span><span class="nt">button</span><span class="p">&gt;</span>
+<span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span></code></pre>
 
     <h2>Mount it from a page</h2>
     <p>An ordinary page template embeds the component with <code>livewire(name, props, key)</code>:</p>
-<pre><code>&lt;!-- resources/views/livewire/counter-page.html --&gt;
-{% extends "layouts.app" %}
-{% block content %}
-  {{ livewire("counter", {"count": 5}, "counter-main") }}
-{% endblock %}</code></pre>
-<pre><code>// src/routes/web.rs
-pub fn routes(route: &amp;mut Router) {
-    route.get("/livewire/counter", livewire::counter);
-}</code></pre>
+<pre><code class="language-html+jinja"><span class="cm">&lt;!-- resources/views/livewire/counter-page.html --&gt;</span>
+<span class="cp">{%</span> <span class="k">extends</span> <span class="s2">"layouts.app"</span> <span class="cp">%}</span>
+<span class="cp">{%</span> <span class="k">block</span> <span class="nv">content</span> <span class="cp">%}</span>
+  <span class="cp">{{</span> <span class="nv">livewire</span><span class="o">(</span><span class="s2">"counter"</span><span class="o">,</span> <span class="o">{</span><span class="s2">"count"</span><span class="o">:</span> <span class="m">5</span><span class="o">},</span> <span class="s2">"counter-main"</span><span class="o">)</span> <span class="cp">}}</span>
+<span class="cp">{%</span> <span class="k">endblock</span> <span class="cp">%}</span></code></pre>
+<pre><code class="language-rust"><span class="c1">// src/routes/web.rs</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">routes</span><span class="p">(</span><span class="n">route</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">Router</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">route</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"/livewire/counter"</span><span class="p">,</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">counter</span><span class="p">);</span>
+<span class="p">}</span></code></pre>
     <p>The handler for that route returns the page view. The styles and scripts inject themselves into HTML responses when <code>inject_assets</code> is on; the page may also call <code>{{ livewire_styles() }}</code> and <code>{{ livewire_scripts() }}</code> itself, and then injection leaves it alone.</p>
 
     <h2>Or render the component as the page</h2>
     <p>A page component has no surrounding template: its own view extends the layout, and the route answers with its markup.</p>
-<pre><code>// the page's view: resources/views/livewire/post-browser.livewire
-{% extends "layouts.app" %}
-{% block content %}&lt;h1&gt;Posts&lt;/h1&gt;{% endblock %}</code></pre>
-<pre><code>// the route
-pub async fn posts(registry: Inject&lt;Arc&lt;ComponentRegistry&gt;&gt;) -&gt; Response {
-    let html = livewire::page::render_page(&amp;registry, "post-browser", Params::default())
-        .expect("the page mounts");
-    Response::html(html)
-}</code></pre>
+<pre><code class="language-html+jinja">// the page's view: resources/views/livewire/post-browser.livewire
+<span class="cp">{%</span> <span class="k">extends</span> <span class="s2">"layouts.app"</span> <span class="cp">%}</span>
+<span class="cp">{%</span> <span class="k">block</span> <span class="nv">content</span> <span class="cp">%}</span><span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>Posts<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span><span class="cp">{%</span> <span class="k">endblock</span> <span class="cp">%}</span></code></pre>
+<pre><code class="language-rust"><span class="c1">// the route</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">posts</span><span class="p">(</span><span class="n">registry</span><span class="p">:</span><span class="w"> </span><span class="nc">Inject</span><span class="o">&lt;</span><span class="n">Arc</span><span class="o">&lt;</span><span class="n">ComponentRegistry</span><span class="o">&gt;&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Response</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">html</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">page</span><span class="p">::</span><span class="n">render_page</span><span class="p">(</span><span class="o">&amp;</span><span class="n">registry</span><span class="p">,</span><span class="w"> </span><span class="s">"post-browser"</span><span class="p">,</span><span class="w"> </span><span class="n">Params</span><span class="p">::</span><span class="n">default</span><span class="p">())</span>
+<span class="w">        </span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="s">"the page mounts"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">Response</span><span class="p">::</span><span class="n">html</span><span class="p">(</span><span class="n">html</span><span class="p">)</span>
+<span class="p">}</span></code></pre>
     <p>Route parameters and route guards belong to the routing layer; pass what the component needs as props. See <a href="pages.html">Pages &amp; guards</a>.</p>
 
     <h2>Commands</h2>
@@ -162,20 +162,20 @@ laravel livewire:publish --assets        <span class="muted"># serve the runtime
 
     <h2>Test it</h2>
     <p>The crate ships the same path the browser takes: an application test renders the page, reads the snapshot out of the HTML, and posts an update to the real endpoint.</p>
-<pre><code>#[laravel::test]
-async fn a_click_increments_the_counter(app: Application) {
-    let page = parse(&amp;app.get("/livewire/counter").await.text());
+<pre><code class="language-rust"><span class="cp">#[laravel::test]</span>
+<span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">a_click_increments_the_counter</span><span class="p">(</span><span class="n">app</span><span class="p">:</span><span class="w"> </span><span class="nc">Application</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">page</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="o">&amp;</span><span class="n">app</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"/livewire/counter"</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="n">text</span><span class="p">());</span>
 
-    let response = app
-        .post(&amp;page.update_uri)
-        .header("x-livewire", "1")
-        .json(update(&amp;page, &amp;page.snapshot,
-             json!({"step": 2}),
-             json!([{"method": "increment", "params": [], "metadata": {}}])))
-        .await;
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">response</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">app</span>
+<span class="w">        </span><span class="p">.</span><span class="n">post</span><span class="p">(</span><span class="o">&amp;</span><span class="n">page</span><span class="p">.</span><span class="n">update_uri</span><span class="p">)</span>
+<span class="w">        </span><span class="p">.</span><span class="n">header</span><span class="p">(</span><span class="s">"x-livewire"</span><span class="p">,</span><span class="w"> </span><span class="s">"1"</span><span class="p">)</span>
+<span class="w">        </span><span class="p">.</span><span class="n">json</span><span class="p">(</span><span class="n">update</span><span class="p">(</span><span class="o">&amp;</span><span class="n">page</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">page</span><span class="p">.</span><span class="n">snapshot</span><span class="p">,</span>
+<span class="w">             </span><span class="n">json</span><span class="o">!</span><span class="p">({</span><span class="s">"step"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">}),</span>
+<span class="w">             </span><span class="n">json</span><span class="o">!</span><span class="p">([{</span><span class="s">"method"</span><span class="p">:</span><span class="w"> </span><span class="s">"increment"</span><span class="p">,</span><span class="w"> </span><span class="s">"params"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span><span class="w"> </span><span class="s">"metadata"</span><span class="p">:</span><span class="w"> </span><span class="p">{}}])))</span>
+<span class="w">        </span><span class="p">.</span><span class="k">await</span><span class="p">;</span>
 
-    response.assert_ok();
-}</code></pre>
+<span class="w">    </span><span class="n">response</span><span class="p">.</span><span class="n">assert_ok</span><span class="p">();</span>
+<span class="p">}</span></code></pre>
     <p>Single components can also be driven directly through the testing harness, which mounts, runs an action, and asserts on the result: <code>assert_set</code>, <code>assert_see</code>, <code>assert_dont_see</code>, <code>assert_dispatched</code>, <code>assert_redirected_to</code>.</p>
 
     <h2>Configuration</h2>
