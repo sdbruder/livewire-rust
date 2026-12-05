@@ -167,6 +167,8 @@
       <tr><td>Unknown upload rules are ignored</td><td>low / medium</td><td><code>dimensions</code> and other file rules are recorded, not interpreted</td></tr>
       <tr><td>A custom placeholder cannot print <code>{{ slot }}</code></td><td>low / low</td><td>the configured placeholder is the component's own markup</td></tr>
       <tr><td>No model collection, lazy proxy, or bare model field</td><td>low / high</td><td><code>ModelRef&lt;T&gt;</code> is the only model field form</td></tr>
+      <tr><td><code>legacy_model_binding</code> is read but unused</td><td>low / medium</td><td>a direct model field is refused regardless of the setting</td></tr>
+      <tr><td>Stream frames carry no <code>el</code> or <code>ref</code> target</td><td>low / medium</td><td><code>wire:stream</code> works; element and ref targets do not</td></tr>
       <tr><td>The fixtures cite the pinned PHP sources; no PHP application was executed</td><td>low / high</td><td>protocol shapes are verified against source text, not against an oracle</td></tr>
     </tbody>
   </table></div>
@@ -187,6 +189,7 @@
     <li><strong>Locale and back-button cache</strong> — the memo and the response headers, once the framework exposes them.</li>
     <li><strong>Remaining file rules</strong> — <code>dimensions</code> and the other uninterpreted rules.</li>
     <li><strong>Placeholder slots and model types</strong> — a slot in the placeholder, and model collections or bare fields.</li>
+    <li><strong>Legacy model binding and stream targets</strong> — consume the setting, and write <code>el</code>/<code>ref</code> frames.</li>
     <li><strong>A PHP oracle run</strong> — regenerate the protocol fixtures from the pinned application, if its dependencies install.</li>
   </ol>
 </div></section>

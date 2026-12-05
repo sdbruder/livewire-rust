@@ -149,9 +149,10 @@ gap, not a placeholder; nothing below is faked or stubbed.
 5. **Batched model references.** (return medium / effort medium) A `Vec<ModelRef<T>>` fetches one
    row per reference instead of one query for the set. The values are correct; the query count is
    not.
-6. **Streaming is buffered.** (return low / effort medium) The handler collects frames and the final
-   payload and sends them in one body, with no `X-Accel-Buffering: no`. The client reads the same
-   concatenated JSON; a proxy cannot flush a frame early.
+6. **Streaming is buffered, and only the directive form is sent.** (return low / effort medium) The
+   handler collects frames and the final payload and sends them in one body, with no
+   `X-Accel-Buffering: no`. A frame carries `id`, `type`, `content`, and `mode`; upstream's `el` and
+   `ref` targets are not written, so `wire:stream` works but an element or ref target does not.
 7. **Synth parity.** (return low / effort medium) There are no `form`, `fil`, `wrbl`, `enm`, or
    paginator synth keys; those values cross as plain JSON, strings, or arrays. A custom wireable
    class interface does not exist.
@@ -168,7 +169,10 @@ gap, not a placeholder; nothing below is faked or stubbed.
     placeholder is rendered as the component's own markup; a slot is not extracted into it.
 12. **No model collection, lazy proxy, or bare model field.** (return low / effort high)
     `ModelRef<T>` is the only model field form; `Post` itself is refused at compile time.
-13. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
+13. **Legacy model binding is not implemented.** (return low / effort medium) The
+    `legacy_model_binding` configuration field is read and exposed but nothing consumes it; a direct
+    model field is refused at compile time regardless of its value.
+14. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
     sources, cited per field; no PHP application was executed.
 
 ## Running it
