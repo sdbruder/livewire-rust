@@ -1,0 +1,13 @@
+{% extends "layouts.app" %}
+
+{% block title %}Profile{% endblock %}
+
+{% block content %}
+    <h1>Livewire form object</h1>
+    <p class="muted">
+        The component's only state is a form object. It crosses the wire as one plain object, and the
+        browser updates it by path, such as <code>preferences.name</code>.
+    </p>
+
+    {{ livewire("profile", {}, "profile-form") }}
+{% endblock %}

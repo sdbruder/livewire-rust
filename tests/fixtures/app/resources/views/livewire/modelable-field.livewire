@@ -1,0 +1,4 @@
+<div class="card" data-modelable-child>
+    <p>Child value: <strong data-child-value>{{ value }}</strong></p>
+    <input type="text" wire:model.live="value" data-child-input>
+</div>

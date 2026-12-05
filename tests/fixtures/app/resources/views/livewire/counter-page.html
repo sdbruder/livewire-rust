@@ -1,0 +1,13 @@
+{% extends "layouts.app" %}
+
+{% block title %}Counter{% endblock %}
+
+{% block content %}
+    <h1>Livewire counter</h1>
+    <p class="muted">
+        Server-rendered, then updated in the browser with Livewire's own runtime. The state below
+        round-trips through a signed snapshot on every request.
+    </p>
+
+    {{ livewire("counter", {"count": 5}, "counter-main") }}
+{% endblock %}

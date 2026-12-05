@@ -7,6 +7,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Temporary uploads go through the application's configured `filesystems` disk, so an S3 disk
+  stores, serves, and deletes them; previews redirect to a bucket temporary URL.
+- The `s3` feature enables `livewire:configure-s3-upload-cleanup`, which adds a one-day lifecycle
+  rule for `livewire-tmp/` and keeps the bucket's existing rules.
+- The browser suite runs in CI against a self-contained fixture application under
+  `tests/fixtures/app`; `scripts/e2e-db.sh` prepares its isolated SQLite database.
 - A configured `component_placeholder` view now renders the lazy placeholder, instead of the
   value being ignored.
 - `#[component(paginate)]` plus the `WithPagination` trait publishes `nextPage`, `previousPage`,

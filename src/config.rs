@@ -197,21 +197,21 @@ pub struct TemporaryFileUpload {
 }
 
 impl TemporaryFileUpload {
-    /// Whether this port can honour the configured disk.
+    /// Whether the configured disk names something at all.
     ///
-    /// Only the local disk exists here; a name that promises another one would silently store files
-    /// in the wrong place, so boot refuses it.
+    /// The provider checks the name against the application's `filesystems` section, so a local,
+    /// S3, Laravel Cloud, or read-through disk is accepted the same way.
     ///
     /// # Errors
     ///
-    /// Returns the message the provider reports when the disk is not `local`.
+    /// Returns the message the provider reports when the name is empty.
     pub fn check_disk(&self) -> Result<(), String> {
         match self.disk.as_deref() {
-            None | Some("local") => Ok(()),
-            Some(disk) => Err(format!(
-                "Livewire stores temporary uploads on `{disk}`, but this port ships only the local disk: \
-                 set temporary_file_upload.disk to `local` or leave it unset"
-            )),
+            None => Ok(()),
+            Some("") => {
+                Err("temporary_file_upload.disk is an empty string: set a disk name or leave it unset".to_owned())
+            }
+            Some(_) => Ok(()),
         }
     }
 }
@@ -386,21 +386,28 @@ mod disk_tests {
     use super::TemporaryFileUpload;
 
     #[test]
-    fn only_the_local_disk_is_accepted() {
+    fn a_named_disk_is_accepted_but_an_empty_name_is_not() {
         TemporaryFileUpload::default()
             .check_disk()
-            .expect("no disk means local");
+            .expect("no disk means the application default");
 
         let local = TemporaryFileUpload {
             disk: Some("local".to_owned()),
             ..TemporaryFileUpload::default()
         };
-        local.check_disk().expect("`local` is the disk");
+        local.check_disk().expect("`local` is a disk");
 
         let s3 = TemporaryFileUpload {
             disk: Some("s3".to_owned()),
             ..TemporaryFileUpload::default()
         };
-        assert!(s3.check_disk().is_err(), "a foreign disk must stop boot");
+        s3.check_disk()
+            .expect("`s3` is a disk when the application configures one");
+
+        let empty = TemporaryFileUpload {
+            disk: Some(String::new()),
+            ..TemporaryFileUpload::default()
+        };
+        assert!(empty.check_disk().is_err(), "an empty name stops boot");
     }
 }

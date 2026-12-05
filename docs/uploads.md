@@ -1,8 +1,10 @@
-# Local uploads, and streamed responses
+# Temporary uploads, and streamed responses
 
-**Status.** The local upload path is implemented: the signed URL, temporary storage, the four client
+**Status.** The local upload path is implemented: the signed URL, temporary storage on any configured disk, the four client
 calls, the configured size limit, the preview route, byte and age pruning, and the demo with its
-browser test. Streaming is implemented as described below. S3 is not. The configured file rules are
+browser test. An S3 disk stores the object server-side, redirects previews to a bucket temporary
+URL, and gets a lifecycle rule from the cleanup command. Streaming is implemented as described
+below. The configured file rules are
 enforced before a byte is written: `required`, `file`, `image`, `mimes`, `mimetypes`, `max`, `min`,
 and `between`; a rule the port does not know is still ignored rather than guessed.
 
@@ -48,8 +50,9 @@ without `_finishUpload` the property never holds the file.
 2. **`POST upload-file`**: verify the signature and the expiry first — an invalid one is `401`,
    as upstream answers it — then read `files[]`, refuse a file larger than the configured
    `max:<kilobytes>` (`422`, naming the limit), store each file in
-   `temporary_file_upload.directory` under a random name, and answer
-   `{paths: ["livewire-file:<name>", …]}`.
+   `temporary_file_upload.directory` on the configured `filesystems` disk under a random name, and
+   answer `{paths: ["livewire-file:<name>", …]}`. The URL is still Livewire's own endpoint, not an
+   S3 presigned PUT: the server writes the object after the browser posts the form.
 3. **`_finishUpload(name, tmpFilenames, multiple, append)`**: write the field. A single file
    replaces; `multiple` with `append` extends; the stored value is the `livewire-file:<name>`
    strings, which need no synthesizer because a string is JSON. Then dispatch
@@ -59,11 +62,13 @@ without `_finishUpload` the property never holds the file.
 5. **`_uploadErrored(name, errors, multiple)`**: record the messages in `memo.errors` and dispatch
    `upload:errored`.
 6. **`GET preview-file/{name}`**: serve a temporary file whose extension is in
-   `preview_mimes`, with its content type; anything else is `403`.
-7. **Cleanup**: `livewire::uploads::prune` deletes temporary files older than
-   `temporary_file_upload.max_upload_time` (5 minutes by default) on the scheduled run.
-   `livewire:configure-s3-upload-cleanup` exists for parity; with `disk = "s3"` it reports that this
-   port does not talk to S3, and on any other disk it prints upstream's not-an-S3-disk error.
+   `preview_mimes`, with its content type; anything else is `403`. On an S3 disk it redirects to the
+   bucket's 24-hour temporary URL instead of proxying the bytes.
+7. **Cleanup**: `livewire::uploads::prune` deletes local temporary files older than
+   `temporary_file_upload.max_upload_time` (5 minutes by default); `prune_disk` does the same on any
+   configured disk. `livewire:configure-s3-upload-cleanup` adds a one-day lifecycle rule for
+   `livewire-tmp/` on an S3 disk and keeps the bucket's existing rules; on another disk it prints
+   upstream's not-an-S3-disk error. The command needs the crate's `s3` feature.
 
 ## Decisions
 
@@ -73,9 +78,9 @@ without `_finishUpload` the property never holds the file.
   `../` in a filename cannot escape the directory. `client_name` is kept only for display.
 - **No `livewire-file:` synthesizer.** The value is a string in the property; a
   synthesizer becomes worthwhile only when the property must hydrate into a typed handle.
-- **S3 is not implemented.** The client already understands
-  `upload:generatedSignedUrlForS3`; the server branch is a different store and a presigned PUT, and
-  the local disk does not need it.
+- **No presigned S3 upload.** Upstream posts the multipart form to Livewire and stores the object
+  server-side, so `upload:generatedSignedUrlForS3` is not used; the disk only changes where the
+  server writes and how a preview is served.
 
 ## Streaming, separately
 
@@ -147,7 +152,7 @@ Application::configure().with_schedule(|schedule, _| {
 });
 ```
 
-`prune` deletes the files older than the age it is given and reports how many it deleted; a missing
-directory is not an error. `livewire:configure-s3-upload-cleanup` exists for upstream parity: on the
-local disk it prints upstream's own not-an-S3-disk error, and it reports the S3 lifecycle branch as
-unsupported, since this port has no S3 disk.
+`prune` deletes the local files older than the age it is given and reports how many it deleted; a
+missing directory is not an error. `prune_disk` does the same through the configured disk.
+`livewire:configure-s3-upload-cleanup` adds the bucket lifecycle on an S3 disk; on any other disk it
+prints upstream's own not-an-S3-disk error.

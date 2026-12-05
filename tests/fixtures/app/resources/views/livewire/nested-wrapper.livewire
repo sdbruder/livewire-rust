@@ -1,0 +1,10 @@
+<div class="card" data-wrapper>
+    <h2>Reactive parent</h2>
+    <p class="muted">The parent passes <code>step</code> down; an unchanged child skips its own render.</p>
+
+    <button type="button" wire:click="bump" data-bump>Bump</button>
+
+    <livewire:nested-child :step="step" wire:key="nested-child-1">
+        <em data-slot-content>from the parent</em>
+    </livewire:nested-child>
+</div>

@@ -1,0 +1,12 @@
+<div class="card">
+    <h2 data-title>{{ title }}</h2>
+    <p class="muted">Rendered on the second request, which the placeholder asks for.</p>
+
+    @script
+        <script>window.__deferredScripts = (window.__deferredScripts || 0) + 1;</script>
+    @endscript
+
+    @assets
+        <script>window.__deferredAssets = (window.__deferredAssets || 0) + 1;</script>
+    @endassets
+</div>

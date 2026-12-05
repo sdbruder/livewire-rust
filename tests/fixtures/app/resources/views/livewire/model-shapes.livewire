@@ -1,0 +1,25 @@
+<div class="card" data-model-shapes>
+    <h3>Optional and list references</h3>
+
+    <p>
+        Optional:
+        {% if maybe %}
+            <strong data-maybe-title>{{ maybe.title }}</strong>
+        {% else %}
+            <span class="muted" data-maybe-empty>no row</span>
+        {% endif %}
+    </p>
+
+    <p>
+        List:
+        {% for row in many %}
+            <strong data-many-title>{{ row.title }}</strong>
+        {% else %}
+            <span class="muted" data-many-empty>empty</span>
+        {% endfor %}
+    </p>
+
+    <button type="button" wire:click="choose(1)" data-choose>Choose post 1</button>
+    <button type="button" wire:click="load_pair(1, 2)" data-pair>Load 1 and 2</button>
+    <button type="button" wire:click="swap(3)" data-swap>Swap to 3</button>
+</div>

@@ -66,7 +66,7 @@
       <thead><tr><th>Method</th><th>Path</th><th>Does</th></tr></thead>
       <tbody>
         <tr><td>POST</td><td><code>/livewire-{8 hex}/upload-file</code></td><td>Stores the files a signed URL was made for</td></tr>
-        <tr><td>GET</td><td><code>/livewire-{8 hex}/preview-file/{filename}</code></td><td>Serves a temporary file whose extension may be previewed</td></tr>
+        <tr><td>GET</td><td><code>/livewire-{8 hex}/preview-file/{filename}</code></td><td>Serves a temporary file whose extension may be previewed; on S3 it redirects to the bucket's temporary URL</td></tr>
       </tbody>
     </table></div>
 
@@ -141,7 +141,7 @@
     <div class="table-scroll"><table>
       <thead><tr><th>Key</th><th>Default</th><th>Read by this port</th></tr></thead>
       <tbody>
-        <tr><td><code>disk</code></td><td>the default disk</td><td>Read: only <code>local</code> is supported; another name stops boot with a clear error</td></tr>
+        <tr><td><code>disk</code></td><td>the default disk</td><td>Read: any disk in the application's <code>filesystems</code> section; S3 needs the crate's <code>s3</code> feature</td></tr>
         <tr><td><code>rules</code></td><td><code>required</code>, <code>file</code>, <code>max:12288</code></td><td><code>required</code>, <code>file</code>, <code>image</code>, <code>mimes</code>, <code>mimetypes</code>, <code>max</code>, <code>min</code>, and <code>between</code> are enforced before the file is written; sizes are kilobytes, as Laravel reads them. A rule outside this list, such as <code>dimensions</code>, is recorded but not interpreted</td></tr>
         <tr><td><code>directory</code></td><td><code>livewire-tmp</code></td><td>Yes, under <code>storage/app/private</code></td></tr>
         <tr><td><code>middleware.max_attempts</code></td><td><code>60</code></td><td>Through <code>config.upload_throttle()</code>, which the route does not apply yet</td></tr>
@@ -169,10 +169,8 @@
 <span class="p">});</span></code></pre>
     <p>The command upstream uses for S3 exists for parity, and answers about the disk it finds:</p>
 <pre><code class="language-bash">cargo<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>livewire:configure-s3-upload-cleanup</code></pre>
-    <p>On any disk whose name is not <code>s3</code>, it prints upstream's own error, <code>Configuration ['livewire.temporary_file_upload.disk'] is not set to a disk with an S3 driver.</code>, and exits zero. With <code>disk = "s3"</code> it reports that this port does not talk to S3 and names the scheduled prune instead. No bucket lifecycle is ever changed.</p>
-    <div class="callout warn">
-      <p><strong>There is no S3 disk.</strong> The <code>disk</code> key accepts only <code>local</code>; naming <code>s3</code> stops boot with a clear error. The upload URL is always a local path, and <code>upload:generatedSignedUrlForS3</code> is never dispatched. Everything on this page is the local disk.</p>
-    </div>
+    <p>On a disk that is not S3-backed, it prints upstream's own error, <code>Configuration ['livewire.temporary_file_upload.disk'] is not set to a disk with an S3 driver.</code>, and exits zero. On an S3 disk it reads the bucket lifecycle, adds a one-day expiry rule for <code>livewire-tmp/</code> when one is missing, and leaves every other rule alone. Running it twice reports the existing rule instead of writing again. Build the crate with its <code>s3</code> feature; a build without it reports that S3 support is absent.</p>
+    <p>The upload URL is still the application's signed endpoint, not a presigned bucket PUT: upstream posts the multipart form to Livewire, and the server writes the object to the configured disk. On S3, previews redirect to a 24-hour temporary bucket URL. The scheduled cleanup above can call <code>livewire::uploads::prune_disk(config, age)</code> instead of the path-based <code>prune</code>; an S3 application normally lets the lifecycle rule do that work.</p>
   </article>
 </div>
 <footer class="site"><div class="wrap">

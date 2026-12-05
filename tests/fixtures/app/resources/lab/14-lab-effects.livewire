@@ -1,0 +1,8 @@
+<!-- One run per component type, however many instances the page mounts. -->
+@script
+    <script>window.__labScripts = (window.__labScripts || 0) + 1;</script>
+@endscript
+
+@assets
+    <script>window.__labAssets = (window.__labAssets || 0) + 1;</script>
+@endassets

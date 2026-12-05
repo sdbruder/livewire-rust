@@ -1,0 +1,4 @@
+/* The counter component's scoped styles. */
+[data-count] {
+    font-variant-numeric: tabular-nums;
+}

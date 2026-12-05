@@ -40,6 +40,12 @@ pub enum LivewireError {
         /// What the framework reported.
         message: String,
     },
+    /// A file storage operation failed.
+    #[error("A storage operation failed: {message}")]
+    Storage {
+        /// What the storage disk reported.
+        message: String,
+    },
     /// A validation rule rejected the component's state. The browser reads the messages from the
     /// snapshot, so this error is not an HTTP failure of its own: the response still renders.
     #[error("The given data was invalid.")]
@@ -241,6 +247,7 @@ impl LivewireError {
 
             Self::PolicyFailed { .. }
             | Self::Database { .. }
+            | Self::Storage { .. }
             | Self::ComponentNotFound { .. }
             | Self::SynthNotFound { .. }
             | Self::UnknownProperty { .. }

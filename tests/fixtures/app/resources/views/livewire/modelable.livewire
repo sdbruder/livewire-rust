@@ -1,0 +1,10 @@
+<div class="card" data-modelable-parent>
+    <h3>Modelable parent</h3>
+    <p>
+        Parent value: <strong data-parent-name>{{ name }}</strong>
+        <input type="text" wire:model.live="name" data-parent-input>
+    </p>
+    <button type="button" wire:click="rename" data-rename>Set it on the server</button>
+
+    <livewire:modelable-field wire:model="name" wire:key="modelable-field" />
+</div>

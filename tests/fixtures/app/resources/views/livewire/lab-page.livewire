@@ -1,0 +1,191 @@
+<div data-lab-page>
+    <h1>Feature lab</h1>
+    <p class="muted">
+        One page that mounts every capability of livewire·rust, in the order the guide lists them.
+        This document is itself a page component; each section names the mechanism it proves, so the
+        source can be read beside it.
+    </p>
+
+    <section data-point="01">
+        <h2>01 · Typed state, actions, and parameters</h2>
+        <p class="muted">
+            <code>Counter</code> is a Rust struct. <code>step</code> is bound with
+            <code>wire:model</code>; <code>add(10)</code> shows a typed action parameter;
+            <code>reset</code> an action with none. The snapshot carries the fields, not the type.
+        </p>
+        <livewire:counter :count="2" wire:key="lab-counter" />
+    
+        {{ code("rust", "01-counter.rs") }}
+    </section>
+
+    <section data-point="02">
+        <h2>02 · Validation and errors</h2>
+        <p class="muted">
+            <code>label</code> declares <code>validate(required, max_length(10))</code>; pressing
+            <em>Save the label</em> runs the rules and renders the message beside the field. A form
+            object fails the same way: <code>Profile</code> records an error for
+            <code>preferences.name</code>.
+        </p>
+        <livewire:profile wire:key="lab-profile" />
+    
+        {{ code("rust", "02-profile.rs") }}
+    </section>
+
+    <section data-point="03">
+        <h2>03 · URL, session, and locked state</h2>
+        <p class="muted">
+            In the counter above: <code>search</code> is the page's <code>?q=</code> (replace),
+            <code>page</code> is <code>?page=</code> (push, always shown), <code>selection</code> lives
+            in the session and survives a reload, and the <code>id</code> is locked — the browser may
+            read it and never write it.
+        </p>
+    
+        {{ code("rust", "03-counter.rs") }}
+    </section>
+
+    <section data-point="04">
+        <h2>04 · Events and JavaScript</h2>
+        <p class="muted">
+            <em>Announce</em> dispatches <code>counter-announced</code>; the Alpine listener in the
+            counter's own view reveals the banner. <em>Celebrate</em> evaluates an <code>xjs</code>
+            statement, and <code>window.__counterCelebrated</code> holds the count afterwards.
+        </p>
+    
+        {{ code("rust", "04-counter.rs") }}
+    </section>
+
+    <section data-point="05">
+        <h2>05 · Effects besides markup</h2>
+        <p class="muted">
+            One component, six answers: new markup, a JSON return the browser reads, a call sent
+            ahead of the batch, a renderless call, an awaited body, and an evaluated statement.
+        </p>
+        <livewire:lab-effects wire:key="lab-effects" />
+    
+        {{ code("rust", "05-lab.rs") }}
+    </section>
+
+    <section data-point="06">
+        <h2>06 · Nesting, reactive props, and slots</h2>
+        <p class="muted">
+            The parent passes <code>:step</code> down; the child compares it and answers
+            <code>{skip:true}</code> when it did not change. The slot is the child's fragment of the
+            parent's markup, and it survives the child's own renders.
+        </p>
+        <livewire:nested-wrapper wire:key="lab-nested" />
+    
+        {{ code("html", "06-nested.livewire") }}
+    </section>
+
+    <section data-point="07">
+        <h2>07 · Lazy and deferred</h2>
+        <p class="muted">
+            The first render is a placeholder carrying <code>wire:init="__lazyLoad"</code>; the
+            request it makes renders the component's own view.
+        </p>
+        <livewire:deferred wire:key="lab-deferred" />
+    
+        {{ code("rust", "07-deferred.rs") }}
+    </section>
+
+    <section data-point="08">
+        <h2>08 · Islands</h2>
+        <p class="muted">
+            The count lives inside an <code>&#64;island</code>; an action on it answers with
+            <code>islandFragments</code> and the rest of the component's markup is left alone.
+        </p>
+        <livewire:ticker wire:key="lab-ticker" />
+    
+        {{ code("html", "08-ticker.livewire") }}
+    </section>
+
+    <section data-point="09">
+        <h2>09 · Teleport and persist</h2>
+        <p class="muted">
+            One element mounts on the document body instead of the card; another is kept across
+            updates by the client.
+        </p>
+        <livewire:lab-teleport wire:key="lab-teleport" />
+    
+        {{ code("html", "09-lab-teleport.livewire") }}
+    </section>
+
+    <section data-point="10">
+        <h2>10 · Model references</h2>
+        <p class="muted">
+            The field holds a <code>ModelRef&lt;Post&gt;</code>: the snapshot carries the key, and the
+            pipeline fetches the row before the response renders. Press <em>Load the first post</em>.
+        </p>
+        <livewire:post-card wire:key="lab-post-card" />
+    
+        {{ code("rust", "10-post-card.rs") }}
+    </section>
+
+    <section data-point="11">
+        <h2>11 · Pagination</h2>
+        <p class="muted">
+            The paginator is the framework's, and the page number lives in the URL. The list is a
+            page of its own because it needs the database before it renders:
+            <a href="/livewire/post-list" data-link-posts>the paginated list</a>.
+        </p>
+    
+        {{ code("rust", "11-post-list.rs") }}
+    </section>
+
+    <section data-point="12">
+        <h2>12 · Uploads</h2>
+        <p class="muted">
+            A signed URL, a file stored on the temporary disk, a preview limited by extension, and a
+            field that carries only the file's name.
+        </p>
+        <livewire:upload wire:key="lab-upload" />
+    
+        {{ code("html", "12-upload.livewire") }}
+    </section>
+
+    <section data-point="13">
+        <h2>13 · Streaming</h2>
+        <p class="muted">
+            The action writes frames as it works; they arrive before the final payload, and the
+            client appends each one to its <code>wire:stream</code> target.
+        </p>
+        <livewire:streamer wire:key="lab-streamer" />
+    
+        {{ code("rust", "13-streamer.rs") }}
+    </section>
+
+    <section data-point="14">
+        <h2>14 · Script and asset effects</h2>
+        <p class="muted">
+            Each counter runs its <code>&#64;script</code> block once, so
+            <code>window.__counterScripts</code> counts the instances (three here). The
+            <code>&#64;assets</code> block is injected once for the page, so
+            <code>window.__labAssets</code> stays at one.
+        </p>
+        <div style="display:flex;gap:1rem;flex-wrap:wrap">
+            <livewire:counter :count="10" wire:key="lab-script-a" />
+            <livewire:counter :count="20" wire:key="lab-script-b" />
+        </div>
+    
+        {{ code("html", "14-lab-effects.livewire") }}
+    </section>
+
+    <section data-point="15">
+        <h2>15 · Pages, guards, downloads, redirects</h2>
+        <p class="muted">
+            This document is a page component. Two more prove the edges around it: a
+            <a href="/livewire/page-demo" data-link-page>page component of its own</a>, and a
+            <a href="/livewire/streamer" data-link-guard>guarded page</a> whose registered
+            <code>PersistentMiddleware</code> refuses updates when the request carries
+            <code>x-paused</code>. In the counter, <em>Export</em> answers with a download and
+            <em>Leave</em> with a redirect.
+        </p>
+        <p class="muted">
+            Authorization is a policy on the action, <code>#[livewire(authorize(..))]</code>, which
+            answers <code>403</code>; the lab keeps that off a button because the client answers a
+            refusal with its own error dialog, and the tests assert the status instead.
+        </p>
+    
+        {{ code("rust", "15-page-guard.rs") }}
+    </section>
+</div>

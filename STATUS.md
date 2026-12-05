@@ -68,10 +68,11 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `testing::Testable`: mount, set, call, and assert without HTTP, with marker-aware text assertions | done | `src/testing.rs`, `tests/testing.rs` |
 | Lifecycle hooks: `registry.hook(..)` sees before/after mount, update, and call | done | `src/hooks.rs`, `tests/testing.rs` |
 | Authorization: a per-action policy or a gate registered once on the registry refuses an action, which answers `403` | done | `tests/livewire.rs` |
+| Browser suite: two Playwright specs run against the repository fixture application in CI | done | `npx playwright test`, `.github/workflows/ci.yml` |
 | Upload rules: `required`, `file`, `image`, `mimes`, `mimetypes`, `max`, `min`, `between` are enforced before the write | done | `cargo test --lib the_file_rules_are_interpreted` |
 | Validation errors reach the browser through `memo.errors`; `error(field)` sees them on the same render; a JSON action answers `returnsMeta[index].errors` | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/validation.rs` |
 | Validation rules: presence, text, numbers, choice, formats, and files (the table in `docs/reference.html`) | done | `tests/validation.rs` |
-| Upload settings: `disk` is validated at boot (local only), and `cleanup = false` skips the per-upload trim | done | `cargo test --lib disk_tests`, `cargo test --lib sweep_tests` |
+| Upload settings: any configured disk is accepted, an unknown name stops boot, and `cleanup = false` skips the per-upload trim | done | `cargo test --lib disk_tests`, `cargo test --lib sweep_tests` |
 | Lazy and deferred components render a placeholder with `wire:init="__lazyLoad"`, then their view | done | `tests/livewire.rs` |
 | Island actions answer with `effects.islandFragments` instead of `effects.html`, in the action's mode | done | `tests/livewire.rs`, `cargo test --lib render` |
 | Page components: `page::render_page` mounts the fragment and wraps it in the class `layout` or `component_layout`, passing `title` | done | `tests/livewire.rs` |
@@ -95,7 +96,8 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | An update's snapshot carries the page's path, method, and origin — whatever method rendered the page — and another origin is refused | done | `tests/livewire.rs` |
 | A `PersistentMiddleware` guard runs on every update of the page it names | done | `tests/livewire.rs` |
 | Expired temporary uploads are pruned, and a fresh one survives | done | `src/uploads.rs` (unit) |
-| `livewire:configure-s3-upload-cleanup` answers the upstream non-S3 error | done | demo app, `cargo run -- livewire:configure-s3-upload-cleanup` |
+| S3/disk storage: writes, deletes, previews, and scheduled pruning go through the configured `filesystems` disk | done | `cargo test --test livewire upload`, `cargo test --lib s3` |
+| `livewire:configure-s3-upload-cleanup` adds a one-day bucket lifecycle for the temporary prefix | done | `cargo check --all-features`, `cargo test --lib s3` |
 | Lifecycle hooks run in registration order and report what each event knows | done | `cargo test --lib hooks` |
 | `page::render_page` names the component it could not find | done | `cargo test --lib page` |
 | Twenty interleaved sessions keep their own state | done | `tests/concurrency.rs` |
@@ -123,18 +125,13 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 ## Not implemented yet
 
 Ordered by return over effort: the first item buys the most parity for the least work. Each is a
-gap, not a placeholder; nothing below is faked or stubbed. Proof paths written `tests/…` are the
-demo application's suite in `../laravel-rust/tests/…`.
+gap, not a placeholder; nothing below is faked or stubbed.
 
-1. **The browser suite in CI.** (return high / effort high) Two spec files with nineteen tests pass
-   locally, but CI runs only the server-side gates. A CI job needs the demo application reachable
-   from the workflow; it is not a hosted repository, so this needs a fixture app or a hosted copy.
-2. **S3 storage.** (return medium / effort high) No presigned uploads and no bucket-lifecycle
-   branch; the upload URL is always the local disk.
-3. **Computed property options.** (return medium / effort high) `#[livewire(computed)]` memoizes per
+1. **Computed property options.** (return medium / effort high) `#[livewire(computed)]` memoizes per
    request, but `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at
-   compile time.
-4. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
+   compile time. Rendering is synchronous while the framework cache is async, so this needs an
+   async render phase rather than a local patch.
+2. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
    sources, cited per field; no PHP application was executed.
 
 ## Running it

@@ -1,0 +1,38 @@
+<div class="card" data-lab-effects x-data="{ report: 'no report yet' }">
+    <h3>Effects</h3>
+    <p class="muted">
+        Every action below starts from the same click path and answers differently: new markup, a
+        JSON value, a call sent ahead of the batch, a call that changes state without rendering, an
+        awaited body, and a statement evaluated in the browser.
+    </p>
+
+    <p>
+        Count <strong data-effects-count>{{ count }}</strong> ·
+        silent actions ran <strong data-effects-fired>{{ fired }}</strong> times
+    </p>
+
+    <p>
+        <button type="button" wire:click="bump" data-effects-bump>New markup</button>
+        <button type="button" data-effects-report
+            x-on:click="$wire.report().then(v => { window.__labReport = v; report = JSON.stringify(v); })">JSON return</button>
+        <button type="button" wire:click="refresh_later" data-effects-async>Async call</button>
+        <button type="button" wire:click="quietly" data-effects-quietly>Renderless</button>
+        <button type="button" wire:click="slow" data-effects-slow>Awaited body</button>
+        <button type="button" wire:click="celebrate" data-effects-celebrate>xjs evaluation</button>
+        <button type="button" wire:click="mount_child" data-effects-show-child>Mount a child</button>
+    </p>
+
+    {% if show_child %}
+        <livewire:nested-child :step="1" wire:key="late-child" />
+    {% endif %}
+
+    <pre class="muted" data-effects-json x-text="report">no report yet</pre>
+
+    @script
+        <script>window.__labScripts = (window.__labScripts || 0) + 1;</script>
+    @endscript
+
+    @assets
+        <script>window.__labAssets = (window.__labAssets || 0) + 1;</script>
+    @endassets
+</div>

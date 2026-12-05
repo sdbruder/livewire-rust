@@ -1,0 +1,13 @@
+{% extends "layouts.app" %}
+
+{% block title %}Lazy{% endblock %}
+
+{% block content %}
+    <h1>Livewire lazy component</h1>
+    <p class="muted">
+        The first render is a placeholder carrying <code>wire:init="__lazyLoad"</code>; the update it
+        triggers renders the component's own view.
+    </p>
+
+    {{ livewire("deferred", {"title": "Late"}, "deferred-main") }}
+{% endblock %}

@@ -1,0 +1,13 @@
+<div class="card" data-upload>
+    <h2>Upload a file</h2>
+
+    <p class="muted">
+        The browser asks for a signed URL, posts the file there, and names the temporary file back.
+    </p>
+
+    <input type="file" wire:model="photo" data-file>
+
+    <p data-photo>{{ photo }}</p>
+
+    {% if errors.photo is defined %}<p class="muted" data-error>{{ errors.photo }}</p>{% endif %}
+</div>

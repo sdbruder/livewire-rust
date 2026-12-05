@@ -1,0 +1,13 @@
+{% extends "layouts.app" %}
+
+{% block title %}Reactive child{% endblock %}
+
+{% block content %}
+    <h1>Livewire reactive child</h1>
+    <p class="muted">
+        Both components are in one request. The child answers <code>skip</code> while its prop is
+        unchanged, and renders as soon as the parent moves it.
+    </p>
+
+    {{ livewire("nested-wrapper", {}, "nested-wrapper-1") }}
+{% endblock %}

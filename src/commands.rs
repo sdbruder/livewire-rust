@@ -338,18 +338,43 @@ impl Stubs {
 
 #[laravel::console::command]
 impl ConfigureS3UploadCleanup {
-    async fn handle(self, console: &mut Console, config: Section<LivewireConfig>) -> laravel::Result<()> {
-        // Only an S3 disk has a bucket lifecycle to configure. The port ships the local disk, whose
-        // directory a scheduled `livewire::uploads::prune` empties, so a disk named `s3` is
-        // reported as unsupported instead of pretending the bucket was changed.
-        if config.temporary_file_upload.disk.as_deref() != Some("s3") {
-            console
-                .error("Configuration ['livewire.temporary_file_upload.disk'] is not set to a disk with an S3 driver.");
+    async fn handle(
+        self,
+        console: &mut Console,
+        config: Section<LivewireConfig>,
+        filesystems: Section<laravel::config::filesystems::Filesystems>,
+    ) -> laravel::Result<()> {
+        let disk = match crate::s3::s3_disk(&config, &filesystems) {
+            Ok(disk) => disk.clone(),
+            Err(message) => {
+                console.error(message);
 
-            return Ok(());
+                return Ok(());
+            }
+        };
+
+        let prefix = crate::s3::prefix(&config);
+
+        match crate::s3::configure(&config, &disk).await {
+            Ok(crate::s3::Cleanup::AlreadyConfigured) => {
+                console.line(format!(
+                    "Livewire temporary S3 upload directory [{prefix}] already set to automatically cleanup files older than 24hrs!"
+                ));
+                console.line(format!("No changes made to S3 bucket [{}] configuration.", disk.bucket));
+            }
+            Ok(crate::s3::Cleanup::Configured) => {
+                console.line(format!(
+                    "Livewire temporary S3 upload directory [{prefix}] set to automatically cleanup files older than 24hrs!"
+                ));
+            }
+            Err(message) => {
+                console.error(format!(
+                    "Failed to configure S3 bucket [{}] to automatically cleanup files older than 24hrs!",
+                    disk.bucket
+                ));
+                console.error(message);
+            }
         }
-
-        console.error("This port does not talk to S3: schedule livewire::uploads::prune for the local disk instead.");
 
         Ok(())
     }

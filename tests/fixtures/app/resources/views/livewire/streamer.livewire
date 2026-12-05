@@ -1,0 +1,9 @@
+<div class="card" data-streamer>
+    <h2>Streamed response</h2>
+
+    <p class="muted">The action writes three frames before the response's own payload.</p>
+
+    <button type="button" wire:click="run" data-run>Run</button>
+
+    <div wire:stream="log" data-log>{% for line in lines %}<div data-line>{{ line }}</div>{% endfor %}</div>
+</div>

@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
-// The browser suite runs against the demo application on an isolated database, so a run never
-// touches the development data. `scripts/e2e-db.sh` prepares that database.
+// The browser suite runs against the repository's fixture application on an isolated database, so
+// CI and a local run never touch a development database. `scripts/e2e-db.sh` prepares it.
 const port = 8123
 const database = 'sqlite:////tmp/livewire-rust-e2e.sqlite?mode=rwc'
 
@@ -15,7 +15,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: `cd ../laravel-rust && SERVER_HOST=127.0.0.1 SERVER_PORT=${port} DATABASE_URL='${database}' CACHE_STORE=memory SESSION_DRIVER=cookie cargo run --quiet`,
+    command: `cd tests/fixtures/app && SERVER_HOST=127.0.0.1 SERVER_PORT=${port} DATABASE_URL='${database}' CACHE_STORE=memory SESSION_DRIVER=cookie APP_ENV=local APP_DEBUG=true APP_URL=http://127.0.0.1:${port} APP_KEY='base64:HPSMrEiUpE2MRDa347tQgThzlb8ncoQkmab+9mmDtIM=' cargo run --quiet`,
     url: `http://127.0.0.1:${port}/up`,
     reuseExistingServer: false,
     timeout: 240_000,

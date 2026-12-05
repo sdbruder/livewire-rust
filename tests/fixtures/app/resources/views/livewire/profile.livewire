@@ -1,0 +1,23 @@
+<div class="card">
+    <h2>Profile</h2>
+
+    <p class="muted">The form object crosses the wire as one object; the browser updates it by path.</p>
+
+    <p>
+        <label>Name
+            <input type="text" wire:model.live="preferences.name" data-name>
+        </label>
+        <label>
+            <input type="checkbox" wire:model.live="preferences.newsletter" data-newsletter>
+            Newsletter
+        </label>
+    </p>
+    <p>
+        <button type="button" wire:click="reject" data-reject>Reject the name</button>
+        {% if error("preferences.name") %}
+            <span data-profile-error class="error">{{ error("preferences.name") }}</span>
+        {% endif %}
+    </p>
+
+    <p data-summary>{{ preferences.name }}{% if preferences.newsletter %} — subscribed{% endif %}</p>
+</div>

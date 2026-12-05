@@ -81,6 +81,7 @@ pub mod provider;
 pub mod registry;
 pub mod render;
 pub mod routes;
+pub mod s3;
 pub mod session;
 pub mod snapshot;
 pub mod synthesizers;

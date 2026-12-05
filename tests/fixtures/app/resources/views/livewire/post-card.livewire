@@ -1,0 +1,12 @@
+<div class="card" data-post-card>
+    <h2>Post card</h2>
+
+    {% if post %}
+        <h3 data-title>{{ post.title }}</h3>
+        <p class="muted" data-body>{{ post.body }}</p>
+    {% else %}
+        <p class="muted" data-empty>No post loaded.</p>
+    {% endif %}
+
+    <button type="button" wire:click="load(1)" data-load>Load the first post</button>
+</div>

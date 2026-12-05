@@ -1,0 +1,13 @@
+<div class="card" data-child>
+    <h3 class="muted">Nested child</h3>
+    <p>Step: <strong data-child-step>{{ step }}</strong></p>
+    <div data-slot>{{ slot }}</div>
+
+    @script
+        <script>window.__nestedScripts = (window.__nestedScripts || 0) + 1;</script>
+    @endscript
+
+    @assets
+        <script>window.__nestedAssets = (window.__nestedAssets || 0) + 1;</script>
+    @endassets
+</div>

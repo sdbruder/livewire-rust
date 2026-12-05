@@ -1,0 +1,13 @@
+{% extends "layouts.app" %}
+
+{% block title %}Islands{% endblock %}
+
+{% block content %}
+    <h1>Livewire islands</h1>
+    <p class="muted">
+        An action inside an island answers with that fragment alone, so the islands around it keep
+        their state and their scroll position.
+    </p>
+
+    {{ livewire("ticker", {}, "ticker-main") }}
+{% endblock %}

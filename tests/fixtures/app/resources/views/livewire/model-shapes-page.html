@@ -1,0 +1,13 @@
+{% extends "layouts.app" %}
+
+{% block title %}Model shapes{% endblock %}
+
+{% block content %}
+    <h1>Optional and list references</h1>
+    <p class="muted">
+        The snapshot carries a key, not a row. An optional relation crosses as
+        <code>null</code> or a key; a list crosses as its keys, fetched in order before the render.
+    </p>
+
+    {{ livewire("model-shapes", {}, "model-shapes-1") }}
+{% endblock %}

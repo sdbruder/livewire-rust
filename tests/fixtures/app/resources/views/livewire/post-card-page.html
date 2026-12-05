@@ -1,0 +1,13 @@
+{% extends "layouts.app" %}
+
+{% block title %}Model reference{% endblock %}
+
+{% block content %}
+    <h1>Livewire model reference</h1>
+    <p class="muted">
+        The component holds the post by class and key. The update that points it at a row fetches
+        that row before the response renders, and the snapshot keeps only the reference.
+    </p>
+
+    {{ livewire("post-card", {}, "post-card-1") }}
+{% endblock %}

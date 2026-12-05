@@ -94,7 +94,7 @@
     </article>
     <article class="card">
       <h3>Uploads and streams</h3>
-      <p>Signed local uploads with the configured file rules, previews, and a configured throttle, the four upload actions with their dispatch events, byte and expiry pruning, and streamed answers the unchanged client already reads.</p>
+      <p>Signed uploads on any configured disk with the configured file rules, previews, and a configured throttle, the four upload actions with their dispatch events, byte and expiry pruning, and streamed answers the unchanged client already reads.</p>
     </article>
     <article class="card">
       <h3>Commands and testing</h3>
@@ -155,8 +155,6 @@
   <div class="table-scroll"><table>
     <thead><tr><th>Gap</th><th>Return / effort</th><th>Consequence</th></tr></thead>
     <tbody>
-      <tr><td>The browser suite is not in CI</td><td>high / high</td><td>CI runs the server-side gates; Chromium tests run locally, and a CI job needs a reachable fixture app</td></tr>
-      <tr><td>S3 storage is absent</td><td>medium / high</td><td>no presigned uploads or bucket-lifecycle cleanup</td></tr>
       <tr><td><code>computed(cache, persist, seconds, key, tags)</code> is refused at compile time</td><td>medium / high</td><td>computed values memoize per request only</td></tr>
       <tr><td>The fixtures cite the pinned PHP sources; no PHP application was executed</td><td>low / high</td><td>protocol shapes are verified against source text, not against an oracle</td></tr>
     </tbody>
@@ -168,8 +166,6 @@
   <h2>What comes next, in order.</h2>
   <p class="section-lede">The same order, as work. Nothing here is a redesign; each item closes a gap the table above or <code>STATUS.md</code> names.</p>
   <ol class="steps">
-    <li><strong>The browser suite in CI</strong> — a reachable fixture app, a browser image, and the database step.</li>
-    <li><strong>S3 storage</strong> — presigning and bucket lifecycle.</li>
     <li><strong>Computed options</strong> — <code>cache</code>, <code>persist</code>, and their keys.</li>
     <li><strong>A PHP oracle run</strong> — regenerate the protocol fixtures from the pinned application, if its dependencies install.</li>
   </ol>

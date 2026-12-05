@@ -64,7 +64,7 @@
         <tr><td><code>livewire:convert &lt;name&gt;</code></td><td>Converts between the single-file and module-plus-view forms; <code>--remove-view</code> deletes the leftover view.</td></tr>
         <tr><td><code>livewire:publish [--assets]</code></td><td>Copies the runtime and stubs into <code>public/vendor/livewire</code>; the server then serves the published build.</td></tr>
         <tr><td><code>livewire:stubs</code></td><td>Writes the stubs <code>make:livewire</code> copies, so an application can change them.</td></tr>
-        <tr><td><code>livewire:configure-s3-upload-cleanup</code></td><td>Reports the upstream not-an-S3-disk error on the local disk; the bucket-lifecycle branch is unsupported here, and the local directory is pruned by the schedule instead.</td></tr>
+        <tr><td><code>livewire:configure-s3-upload-cleanup</code></td><td>Reports the upstream not-an-S3-disk error on another disk; on an S3 disk it adds a one-day lifecycle rule for <code>livewire-tmp/</code> and keeps existing rules.</td></tr>
       </tbody>
     </table></div>
 
@@ -186,7 +186,7 @@
         <tr><td>Pages, route context, origin check, persistent guards</td><td>done</td></tr>
         <tr><td>Model references, pagination, computed properties</td><td>done behind <code>database</code></td></tr>
         <tr><td>Form objects: a nested struct with <code>#[livewire(form)]</code></td><td>done; the client updates <code>field.subfield</code> paths</td></tr>
-        <tr><td>S3 storage</td><td>absent; the cleanup command says so</td></tr>
+        <tr><td>S3 storage</td><td>temporary uploads use any configured disk; previews redirect to a bucket temporary URL; lifecycle cleanup needs the <code>s3</code> feature</td></tr>
       </tbody>
     </table></div>
 

@@ -1,0 +1,13 @@
+<div data-page-demo>
+    <h1>{{ title }}</h1>
+    <p class="muted">
+        This page is one component: the layout wraps it, and the component itself renders this
+        fragment, so an update morphs the fragment and leaves the document alone.
+    </p>
+
+    <div class="card">
+        <h2>Live, like any component</h2>
+        <p>Clicks: <strong data-clicks>{{ clicks }}</strong></p>
+        <button type="button" wire:click="click" data-click>Click</button>
+    </div>
+</div>

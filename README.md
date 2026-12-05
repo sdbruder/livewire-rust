@@ -72,6 +72,9 @@ server verifies the signed snapshot, runs the component, and answers with new ma
 `database-sqlite`, `database-mysql`, or `database-postgres`. The framework's `database` feature
 alone leaves its connection enum empty, so enabling it without one cannot compile.
 
+`s3` stores temporary uploads on an S3-compatible disk, redirects previews to a bucket temporary
+URL, and enables `livewire:configure-s3-upload-cleanup` to write the one-day lifecycle rule.
+
 ## What works, and what does not
 
 [`STATUS.md`](STATUS.md) lists each area with the test or command that proves it, and each gap

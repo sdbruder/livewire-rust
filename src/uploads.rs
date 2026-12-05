@@ -5,7 +5,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use futures_util::StreamExt as _;
 use laravel::http::{Request, Response, StatusCode, UploadedFile};
+use laravel::storage::Disk;
+use laravel_core::config::filesystems::{DiskConfig, Filesystems};
+use laravel_core::context::{Context, Internals as _};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -77,6 +81,48 @@ fn now() -> Option<u64> {
         .duration_since(std::time::UNIX_EPOCH)
         .ok()
         .map(|duration| duration.as_secs())
+}
+
+/// The disk temporary uploads live on, named by the configuration or the application default.
+fn upload_disk(config: &LivewireConfig) -> Result<Disk, LivewireError> {
+    let name = config.temporary_file_upload.disk.clone();
+    let disk = match name {
+        Some(name) => laravel::storage::disk(&name),
+        None => laravel::storage::default_disk(),
+    };
+
+    disk.map_err(|error| LivewireError::Storage {
+        message: error.to_string(),
+    })
+}
+
+/// The key of a temporary file on the upload disk.
+fn upload_key(config: &LivewireConfig, filename: &str) -> String {
+    let directory = temporary_directory(config);
+
+    if directory.is_empty() {
+        filename.to_owned()
+    } else {
+        format!("{directory}/{filename}")
+    }
+}
+
+/// Whether the configured disk is S3-backed, whose previews are temporary bucket URLs.
+fn uses_s3(config: &LivewireConfig) -> bool {
+    let fallback = config.temporary_file_upload.disk.as_deref() == Some("s3");
+    let Some(context) = Context::current() else {
+        return fallback;
+    };
+    let Some(filesystems) = context.config().get::<Filesystems>() else {
+        return fallback;
+    };
+    let name = config
+        .temporary_file_upload
+        .disk
+        .as_deref()
+        .unwrap_or(&filesystems.default);
+
+    matches!(filesystems.disks.get(name), Some(DiskConfig::S3(_)))
 }
 
 /// A temporary file name that cannot leave the directory.
@@ -221,8 +267,10 @@ pub async fn remove_upload(
     let name: String = call.params.arg("name", 0)?;
     let filename: String = call.params.arg("tmpFilename", 1)?;
 
-    if filename_is_safe(&filename) {
-        let _ = tokio::fs::remove_file(temporary_path(config).join(&filename)).await;
+    if filename_is_safe(&filename)
+        && let Ok(disk) = upload_disk(config)
+    {
+        let _ = disk.delete(&upload_key(config, &filename)).await;
     }
 
     context.push_effect(
@@ -255,19 +303,120 @@ const DIRECTORY_LIMIT: u64 = 64 * 1024 * 1024;
 /// How long a temporary file may sit unused before the next upload deletes it.
 const UNUSED_LIFETIME_SECONDS: u64 = 60 * 60;
 
-/// Bounds the directory when the configuration allows it, and reports whether it ran.
-pub(crate) async fn sweep(
-    config: &LivewireConfig,
-    directory: &Path,
-    max_bytes: u64,
-    unused: std::time::Duration,
-) -> bool {
+/// Bounds `directory` on `disk` when the configuration allows it.
+async fn sweep_disk(disk: &Disk, directory: &str, max_bytes: u64, unused: std::time::Duration) -> bool {
+    let _ = trim_disk(disk, directory, max_bytes, unused).await;
+    true
+}
+
+/// Bounds a local directory when the configuration allows it, for the unit tests that pin
+/// `cleanup = false`.
+#[cfg(test)]
+async fn sweep(config: &LivewireConfig, directory: &Path, max_bytes: u64, unused: std::time::Duration) -> bool {
     if !config.temporary_file_upload.cleanup {
         return false;
     }
 
     let _ = trim(directory, max_bytes, unused).await;
     true
+}
+
+/// Deletes what an abandoned upload left, then the oldest files until the directory fits `max_bytes`.
+///
+/// On a disk this reads the listing and each file's metadata; an S3 application normally lets the
+/// bucket lifecycle expire these objects instead, which `livewire:configure-s3-upload-cleanup`
+/// sets up.
+pub async fn trim_disk(
+    disk: &Disk,
+    directory: &str,
+    max_bytes: u64,
+    unused: std::time::Duration,
+) -> Result<u64, LivewireError> {
+    struct Candidate {
+        path: String,
+        bytes: u64,
+        modified: std::time::SystemTime,
+    }
+
+    let mut files: Vec<Candidate> = Vec::new();
+    let mut total = 0u64;
+    let mut removed = 0u64;
+    let mut entries = disk.files(directory);
+
+    while let Some(entry) = entries.next().await {
+        let path = entry.map_err(|error| LivewireError::Storage {
+            message: error.to_string(),
+        })?;
+        let Ok(bytes) = disk.size(&path).await else {
+            continue;
+        };
+        let modified = disk
+            .last_modified(&path)
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+        let abandoned = modified.elapsed().is_ok_and(|age| age > unused);
+
+        if abandoned {
+            if disk.delete(&path).await.is_ok() {
+                removed += 1;
+            }
+
+            continue;
+        }
+
+        total += bytes;
+        files.push(Candidate { path, bytes, modified });
+    }
+
+    if total > max_bytes {
+        files.sort_by_key(|file| file.modified);
+
+        for file in files {
+            if total <= max_bytes {
+                break;
+            }
+
+            if disk.delete(&file.path).await.is_ok() {
+                total = total.saturating_sub(file.bytes);
+                removed += 1;
+            }
+        }
+    }
+
+    Ok(removed)
+}
+
+/// Deletes the temporary uploads older than `age` on the configured disk.
+///
+/// # Errors
+///
+/// Fails when the configured disk is unavailable or a listing fails.
+pub async fn prune_disk(config: &LivewireConfig, age: std::time::Duration) -> Result<usize, LivewireError> {
+    let disk = upload_disk(config)?;
+    let directory = temporary_directory(config);
+    let mut entries = disk.files(&directory);
+    let mut deleted = 0;
+
+    while let Some(entry) = entries.next().await {
+        let path = entry.map_err(|error| LivewireError::Storage {
+            message: error.to_string(),
+        })?;
+        let old_enough = disk
+            .last_modified(&path)
+            .await
+            .ok()
+            .flatten()
+            .and_then(|modified| modified.elapsed().ok())
+            .is_some_and(|elapsed| elapsed >= age);
+
+        if old_enough && disk.delete(&path).await.is_ok() {
+            deleted += 1;
+        }
+    }
+
+    Ok(deleted)
 }
 
 /// Deletes what an abandoned upload left, then the oldest files until the directory fits `max_bytes`.
@@ -539,7 +688,29 @@ pub async fn preview(
         return empty(StatusCode::FORBIDDEN);
     }
 
-    let Ok(bytes) = tokio::fs::read(temporary_path(config).join(&filename)).await else {
+    let Ok(disk) = upload_disk(config) else {
+        return empty(StatusCode::INTERNAL_SERVER_ERROR);
+    };
+    let path = upload_key(config, &filename);
+
+    if uses_s3(config) {
+        return match disk
+            .temporary_url(&path, std::time::Duration::from_secs(24 * 60 * 60))
+            .await
+        {
+            Ok(url) => {
+                let mut response = Response::new("").with_status(StatusCode::FOUND);
+                if let Ok(value) = url.parse() {
+                    response.headers_mut().insert("location", value);
+                }
+                response
+            }
+            Err(_) => empty(StatusCode::NOT_FOUND),
+        };
+    }
+
+    let limit = max_bytes(&config.temporary_file_upload.rules).unwrap_or(u64::MAX);
+    let Ok(bytes) = disk.get_with_limit(&path, limit).await else {
         return empty(StatusCode::NOT_FOUND);
     };
 
@@ -634,12 +805,12 @@ pub async fn store_with(request: &Request, config: &LivewireConfig) -> Response 
     };
 
     let directory = temporary_directory(config);
-    if let Err(error) = tokio::fs::create_dir_all(&directory).await {
-        return LivewireError::Database {
-            message: error.to_string(),
+    let Ok(disk) = upload_disk(config) else {
+        return LivewireError::Storage {
+            message: "the configured upload disk is unavailable".to_owned(),
         }
         .into_response(false);
-    }
+    };
 
     if let Some(message) = form
         .files
@@ -658,8 +829,8 @@ pub async fn store_with(request: &Request, config: &LivewireConfig) -> Response 
     let mut paths = Vec::with_capacity(form.files.len());
     for file in &form.files {
         let name = temporary_name(file.client_name());
-        if let Err(error) = file.store_as(directory.clone(), name.clone()).await {
-            return LivewireError::Database {
+        if let Err(error) = disk.put_file_as(&directory, file, &name).await {
+            return LivewireError::Storage {
                 message: error.to_string(),
             }
             .into_response(false);
@@ -671,13 +842,15 @@ pub async fn store_with(request: &Request, config: &LivewireConfig) -> Response 
     // The endpoint is public: each write also bounds the directory, deleting what an abandoned
     // upload left behind and the oldest files once the cap is reached. `cleanup = false` leaves
     // that to the application's schedule.
-    sweep(
-        config,
-        Path::new(&directory),
-        DIRECTORY_LIMIT,
-        std::time::Duration::from_secs(UNUSED_LIFETIME_SECONDS),
-    )
-    .await;
+    if !uses_s3(config) {
+        sweep_disk(
+            &disk,
+            &directory,
+            DIRECTORY_LIMIT,
+            std::time::Duration::from_secs(UNUSED_LIFETIME_SECONDS),
+        )
+        .await;
+    }
 
     let body = Value::Object(Map::from_iter([("paths".to_owned(), Value::Array(paths))]));
     let mut response = Response::new(body.to_string());

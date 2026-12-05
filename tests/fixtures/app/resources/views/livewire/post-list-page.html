@@ -1,0 +1,13 @@
+{% extends "layouts.app" %}
+
+{% block title %}Paged posts{% endblock %}
+
+{% block content %}
+    <h1>Livewire pagination</h1>
+    <p class="muted">
+        The first page arrives as a prop; the actions page through the framework's paginator and the
+        page number lives in the URL.
+    </p>
+
+    {{ livewire("post-list", {"page": 1, "last_page": last_page, "posts": posts}, "post-list-1") }}
+{% endblock %}

@@ -1,0 +1,28 @@
+<div class="card" data-lab-teleport>
+    <h3>Teleport and persist</h3>
+    <p class="muted">
+        The dialog leaves this card and mounts on the document body; the second input survives
+        re-renders because the client is told to keep its element.
+    </p>
+
+    <button type="button" wire:click="toggle" data-teleport-toggle>Open the dialog</button>
+
+    {% if open %}
+        @teleport('body')
+            <div data-teleport-dialog class="dialog">
+                <p><strong>Teleported on the body.</strong> This element is not inside the card.</p>
+                <input type="text" wire:model.live="draft" data-teleport-input placeholder="type, then send">
+                <button type="button" wire:click="send" data-teleport-send>Send</button>
+            </div>
+        @endteleport
+    {% endif %}
+
+    @persist('lab-kept')
+        <div>
+            <p class="muted">Persisted element: <code>x-persist</code> keeps this input across updates.</p>
+            <input type="text" wire:model.live="kept" data-persist-input placeholder="kept here">
+        </div>
+    @endpersist
+
+    <p class="muted">Sent: <strong data-teleport-sent>{{ sent }}</strong> · kept: <strong data-teleport-kept>{{ kept }}</strong></p>
+</div>

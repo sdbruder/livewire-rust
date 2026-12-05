@@ -38,6 +38,8 @@ database-postgres = [
     "laravel_http/database-postgres",
     "laravel_core/database-postgres",
 ]
+# S3-compatible storage for temporary uploads, including the bucket lifecycle command.
+s3 = ["laravel/s3", "laravel_http/s3", "dep:aws-config", "dep:aws-sdk-s3"]
 # The SQLite driver, so that `--all-features` and the test suite can run against a real database.
 database-sqlite = [
     "database",
@@ -53,6 +55,8 @@ laravel_http = { package = "laravel-rust-http", version = "=0.2.0", default-feat
 livewire-rust-macros = { version = "=0.1.1", path = "macros" }
 
 async-trait = "0.1"
+aws-config = { version = "1.13", optional = true, default-features = false, features = ["rt-tokio", "credentials-process", "sso"] }
+aws-sdk-s3 = { version = "1", optional = true, default-features = false, features = ["sigv4a", "http-1x", "rustls", "default-https-client", "rt-tokio"] }
 base64 = "0.23"
 bytes = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }

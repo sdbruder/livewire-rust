@@ -1,0 +1,11 @@
+{% extends "layouts.app" %}
+
+{% block title %}Two counters{% endblock %}
+
+{% block content %}
+    <h1>Two counters</h1>
+    <p class="muted">The component declares a <code>@script</code> block, which runs once per page.</p>
+
+    {{ livewire("counter", {"count": 1}, "pair-1") }}
+    {{ livewire("counter", {"count": 2}, "pair-2") }}
+{% endblock %}

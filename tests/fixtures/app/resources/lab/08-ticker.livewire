@@ -1,0 +1,11 @@
+<div class="card">
+    <h2>Ticker</h2>
+
+    @island(name: 'log')
+        <p data-count>{{ count }}</p>
+        <button type="button" wire:click="tick" data-tick>Tick</button>
+    @endisland
+</div>
+
+// An action from inside the island answers with `islandFragments`,
+// and the rest of the component's markup stays where it is.

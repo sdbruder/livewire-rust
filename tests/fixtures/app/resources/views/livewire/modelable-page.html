@@ -1,0 +1,10 @@
+{% extends "layouts.app" %}
+{% block title %}Modelable{% endblock %}
+{% block content %}
+    <h1>A bound child</h1>
+    <p class="muted">
+        The parent writes <code>wire:model="name"</code> on the child; the child's
+        <code>#[livewire(modelable)]</code> field takes the value, and Alpine keeps both in step.
+    </p>
+    {{ livewire("modelable", {}, "modelable-1") }}
+{% endblock %}

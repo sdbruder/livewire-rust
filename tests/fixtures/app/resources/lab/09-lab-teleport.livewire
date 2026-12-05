@@ -1,0 +1,12 @@
+{% if open %}
+    @teleport('body')
+        <div data-teleport-dialog>
+            <input type="text" wire:model.live="draft">
+            <button type="button" wire:click="send">Send</button>
+        </div>
+    @endteleport
+{% endif %}
+
+@persist('lab-kept')
+    <input type="text" wire:model.live="kept">
+@endpersist

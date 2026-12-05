@@ -1,0 +1,59 @@
+<div class="card" wire:key="counter-{{ id }}">
+    <h2>{{ label }} <span class="muted">#{{ id }}</span></h2>
+
+    <p>
+        Count: <strong data-count>{{ count }}</strong>
+        <span class="muted" data-doubled>doubled: {{ doubled }}</span>
+        <span class="muted">step {{ step }}</span>
+    </p>
+
+    <p>
+        <label>Step
+            <input type="number" min="1" wire:model.live="step" data-step>
+        </label>
+        <label>Label
+            <input type="text" wire:model.live="label" data-label>
+        </label>
+        {% if error("label") %}
+            <span data-label-error class="error">{{ error("label") }}</span>
+        {% endif %}
+    </p>
+
+    <p>
+        <button type="button" wire:click="increment" data-increment>+</button>
+        <button type="button" wire:click="decrement" data-decrement>-</button>
+        <button type="button" wire:click="add(10)" data-add>+10</button>
+        <button type="button" wire:click="reset" data-reset>Reset</button>
+        <button type="button" wire:click="announce" data-announce>Announce</button>
+        <button type="button" wire:click="celebrate" data-celebrate>Celebrate</button>
+        <button type="button" wire:click="quietly" data-quietly>Quietly</button>
+        <button type="button" wire:click="save" data-save>Save the label</button>
+        <a href="/" wire:click.prevent="leave" data-leave>Leave</a>
+    </p>
+
+    <p class="muted">
+        Search: <strong data-search>{{ search }}</strong>
+        <input type="text" wire:model.live="search" data-search-input>
+    </p>
+
+    <p class="muted" data-page>page {{ page }}</p>
+
+    <p class="muted">
+        Selection: <strong data-selection>{{ selection }}</strong>
+        <button type="button" wire:click="select(3)" data-select>Choose 3</button>
+        <button type="button" wire:click="export" data-export>Export</button>
+    </p>
+
+    <p class="muted" data-announced hidden>Announced!</p>
+
+    @script
+        <script>
+            window.__counterScripts = (window.__counterScripts || 0) + 1;
+        </script>
+    @endscript
+
+    <div
+        x-data="{ announced: null }"
+        x-on:counter-announced.window="announced = $event.detail.count; document.querySelector('[data-announced]').hidden = false"
+    ></div>
+</div>

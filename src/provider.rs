@@ -142,6 +142,19 @@ where
             .check_disk()
             .map_err(laravel::Error::msg)?;
 
+        let filesystems = &app.config().filesystems;
+        let disk = registry
+            .config()
+            .temporary_file_upload
+            .disk
+            .as_deref()
+            .unwrap_or(&filesystems.default);
+        if !filesystems.disks.contains_key(disk) {
+            return Err(laravel::Error::msg(format!(
+                "Livewire stores temporary uploads on `{disk}`, but the application has no disk with that name"
+            )));
+        }
+
         for location in &registry.config().component_locations {
             let path = app.config().app.base_path.join(location);
             if !path.exists() {
