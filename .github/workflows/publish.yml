@@ -1,0 +1,76 @@
+name: Publish
+
+# Every GitHub release publishes the crates it names. The run is idempotent: a version already on
+# crates.io is reported and skipped, so re-publishing a release or dispatching this workflow by
+# hand never fails on the registry's immutability.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish, without the leading v (defaults to the manifest)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.event.release.tag_name || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to crates.io
+    runs-on: ubuntu-latest
+    env:
+      CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.sha }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Check the release names the manifest version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          INPUT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          crate=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          tag="${TAG#v}"
+          [ -n "$tag" ] || tag="${INPUT#v}"
+          [ -n "$tag" ] || tag="$crate"
+          if [ "$tag" != "$crate" ]; then
+            echo "::error::the release names v$tag but Cargo.toml is $crate; bump and retag"
+            exit 1
+          fi
+          echo "publishing $crate"
+
+      - name: Publish the macros crate, wait for the index, then the library
+        run: |
+          set -euo pipefail
+          exists() {
+            curl -fsS -A "livewire-rust-publish" "https://crates.io/api/v1/crates/$1/$2" >/dev/null 2>&1
+          }
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          macros=$(sed -n 's/^version = "\(.*\)"/\1/p' macros/Cargo.toml | head -1)
+
+          if exists livewire-rust-macros "$macros"; then
+            echo "livewire-rust-macros $macros is already on crates.io; skipping"
+          else
+            cargo publish --locked -p livewire-rust-macros
+            for _ in $(seq 1 60); do
+              exists livewire-rust-macros "$macros" && break
+              sleep 5
+            done
+            exists livewire-rust-macros "$macros" || { echo "::error::the macros crate never reached the index"; exit 1; }
+          fi
+
+          if exists livewire-rust "$version"; then
+            echo "livewire-rust $version is already on crates.io; skipping"
+          else
+            cargo publish --locked -p livewire-rust
+          fi
