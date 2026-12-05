@@ -9,7 +9,7 @@ This document fixes that design before any code is written.
 
 ## What the framework offers
 
-Read from `laravel-rust-database =0.1.4`:
+Read from `laravel-rust-database`, at the version the crate pins:
 
 | Item | Use |
 | --- | --- |
@@ -101,12 +101,12 @@ Dehydrate (synchronous) writes `T::META.morph` and the key. Hydrate rebuilds an 
 (419). The field's Rust type is the allowlist, which is stronger than upstream's runtime registry:
 an unknown class cannot even name a type to instantiate.
 
-### 5. Only `ModelRef<T>` in phase 1
+### 5. The three model shapes
 
-`Option<ModelRef<T>>` and `Vec<ModelRef<T>>` are refused by the macro with the message
-`a 'model' field is declared as ModelRef<Model>, as in pub post: ModelRef<Post>`, rather than
-silently hydrating to the wrong thing. A nullable relation is written as an empty
-reference (`Default`), which `unresolved()` reports as `None`.
+A `#[livewire(model)]` field may declare `ModelRef<T>`, `Option<ModelRef<T>>`, or
+`Vec<ModelRef<T>>`. An absent optional relation crosses as `null` with the model's class; a list
+crosses as its keys. The macro refuses any other shape rather than silently hydrating to the wrong
+thing.
 
 ### 6. The hook's name
 
@@ -173,7 +173,7 @@ impl<T: Model> ModelRef<T> {
 ## Deviations, stated
 
 - No PHP ↔ Rust snapshot exchange, so the array envelope is not reproduced.
-- One query per reference in phase 1; a list of references does not batch yet.
+- A list of references fetches one row per reference; it does not batch yet.
 - `Model::route_key` is not used: a synth fetches by the primary key, as upstream's `mdl` synth does.
 
 ## Tests

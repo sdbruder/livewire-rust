@@ -171,7 +171,7 @@
 <pre><code class="language-bash">cargo<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>livewire:configure-s3-upload-cleanup</code></pre>
     <p>On any disk whose name is not <code>s3</code>, it prints upstream's own error, <code>Configuration ['livewire.temporary_file_upload.disk'] is not set to a disk with an S3 driver.</code>, and exits zero. With <code>disk = "s3"</code> it reports that this port does not talk to S3 and names the scheduled prune instead. No bucket lifecycle is ever changed.</p>
     <div class="callout warn">
-      <p><strong>There is no S3 disk.</strong> The <code>disk</code> key is not read, the upload URL is always a local path, and <code>upload:generatedSignedUrlForS3</code> is never dispatched. Everything on this page is the local disk.</p>
+      <p><strong>There is no S3 disk.</strong> The <code>disk</code> key accepts only <code>local</code>; naming <code>s3</code> stops boot with a clear error. The upload URL is always a local path, and <code>upload:generatedSignedUrlForS3</code> is never dispatched. Everything on this page is the local disk.</p>
     </div>
   </article>
 </div>

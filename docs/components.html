@@ -175,7 +175,7 @@
       <tbody>
         <tr><td><code>skip</code></td><td>no</td><td>Never serialized and never accepted from the browser. The field keeps its default from one render to the next in one request.</td></tr>
         <tr><td><code>locked</code></td><td>yes</td><td>The browser may read it, never change it: an update or a <code>$set</code> answers <code>419</code>. <code>mount</code> does not read a locked field from a prop either.</td></tr>
-        <tr><td><code>modelable</code></td><td>yes</td><td>Recorded in the field table as bindable. Parent-to-child binding (<code>memo.bindings</code>) is not implemented, so nothing reads the flag yet.</td></tr>
+        <tr><td><code>modelable</code></td><td>yes</td><td>Bindable from a parent: <code>wire:model</code> on the child tag records <code>memo.bindings</code> and <code>bindingsDirectives</code>, injects <code>x-model</code>/<code>x-modelable</code> into the child root, and seeds the field from the parent.</td></tr>
         <tr><td><code>reactive</code></td><td>yes</td><td>A value the parent passed in this request replaces the field before the child renders, and an unchanged child answers <code>{"skip":true}</code>.</td></tr>
         <tr><td><code>synth(path::to::Synth)</code></td><td>yes</td><td>The field's value goes through that synthesizer, whose <code>KEY</code> the snapshot records. The field declares the adapter's own type.</td></tr>
         <tr><td><code>model</code></td><td>yes</td><td>Shorthand for the model reference: declare <code>ModelRef&lt;Post&gt;</code>, the snapshot keeps a key, and the row is fetched before the hooks and the render.</td></tr>

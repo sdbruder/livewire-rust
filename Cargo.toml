@@ -45,9 +45,6 @@ database-sqlite = [
     "laravel_http/database-sqlite",
     "laravel_core/database-sqlite",
 ]
-# S3 temporary uploads, behind the framework's own S3 feature.
-s3 = ["laravel/s3", "laravel_http/s3"]
-
 [dependencies]
 # Every framework crate's library is named `laravel`, so each dependency is renamed here.
 laravel = { package = "laravel-rust", version = "=0.2.0", default-features = false, features = ["minijinja"] }

@@ -5,6 +5,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The unused `s3` Cargo feature is gone. It enabled the framework's S3 dependencies but the crate
+  has no S3 upload path, so enabling it only changed the dependency graph.
+
 ## [0.1.11] 2026-12-05
 
 A child mounted without slot content renders.

@@ -359,6 +359,18 @@ mod tests {
     }
 
     #[test]
+    fn the_debug_page_lets_hyper_set_the_length() {
+        let response = framework_error_page(LivewireError::MethodNotFound {
+            method: "missing".to_owned(),
+        });
+
+        assert!(
+            response.headers().get("content-length").is_none(),
+            "a body hyper measures carries no stale length"
+        );
+    }
+
+    #[test]
     fn repeats_the_upstream_guard_messages() {
         assert_eq!(
             LivewireError::PayloadTooLarge {

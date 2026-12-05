@@ -61,7 +61,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `livewire:publish` copies the embedded runtime into `public/vendor/livewire` | done | `cargo test --lib commands`, `tests/commands.rs` |
 | `livewire:stubs` publishes the templates `make:livewire` then copies | done | `cargo test --lib commands`, `tests/commands.rs` |
 | Component modules: `/js/{file}`, `/css/{file}` and `.global.css` routes; `scriptModule`, `childScriptModules`, `styleModule`, `globalStyleModule`; scoped CSS | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/browser/lab.spec.ts` |
-| `@script`/`@assets` run once per component type and land in `memo.scripts`/`memo.assets` | done | `tests/livewire.rs` |
+| `@script`/`@assets` run once per component type on the initial page and land in `memo.scripts`/`memo.assets` as keys | partial | `tests/livewire.rs` (memo shape); the effects are the first gap below |
 | Protocol fixtures: the envelope, effects, and memo shapes, each citing its pinned PHP source | done | `tests/protocol.rs` in both crates |
 | Hydration: dotted paths, session fields, and `#[livewire(form)]` objects updated by path | done | `tests/forms.rs`, `tests/livewire.rs` |
 | `testing::Testable`: mount, set, call, and assert without HTTP, with marker-aware text assertions | done | `src/testing.rs`, `tests/testing.rs` |
@@ -77,7 +77,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Reactive props: a child takes its parent's value, and an unchanged child answers `{skip:true}` | done | `tests/livewire.rs` |
 | Modelable bindings: `wire:model` on a child records `memo.bindings`/`bindingsDirectives`, injects `x-model`/`x-modelable`, seeds on mount, and honours a parent value committed in the same batch | done | `tests/lab.rs` |
 | An update keeps the children its snapshot recorded, so a parent's render stubs them instead of remounting | done | `tests/livewire.rs` |
-| A slot renders as safe markup, out of the snapshot's `data`, and survives the child's later renders | done | `tests/livewire.rs`, `cargo test --lib render` |
+| A slot renders as safe markup, out of the snapshot's `data`, and survives the child's later renders; a tag with no content still defines an empty default slot | done | `tests/livewire.rs`, `tests/lab.rs`, `cargo test --lib render` |
 | A slot is a fragment of its child, and a parent that stubs the child sends `effects.slotFragments` | done | `tests/livewire.rs`, `cargo test --lib render` |
 | `#[livewire(validate(..))]` rules run against the component, and a failure renders with `memo.errors` | done | `tests/validation.rs`, `tests/livewire.rs` |
 | An `async fn` action is awaited, so its body runs rather than being dropped | done | `tests/async_actions.rs` |
@@ -86,7 +86,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | A `wire:model` form string reads into a typed field, so `"4"` reaches an `i32` | done | `cargo test --lib coerce`, `tests/browser` |
 | An update's markup carries `wire:id`, `wire:snapshot`, and `wire:effects`, so the client keeps the component | done | `tests/browser` |
 | The client's `__lazyLoad` and `__lazyLoadIsland` reach the dispatcher | done | `tests/browser` |
-| A debug error page no longer ships a stale `content-length` | done | `tests/browser` |
+| A debug error page no longer ships a stale `content-length` | done | `cargo test --lib the_debug_page_lets_hyper_set_the_length` |
 | Local uploads: a signed URL, a stored file, and the field holding it | done | `tests/livewire.rs`, `tests/browser` |
 | A preview is served only for an extension the configuration allows | done | `tests/livewire.rs` |
 | A streamed answer sends its frames before the payload, with the stream headers | done | `tests/livewire.rs`, `tests/browser` |
@@ -110,22 +110,13 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
   with `registry.persistent(..)`. Upstream keys middleware by route and replays the framework's
   pipeline; this port runs the registered guards, in order, with the update's request and the
   page's recorded context.
-
-
-- **`WithPagination` is not a trait here.** Actions are inherent methods that the `#[component]`
-  macro publishes, so a trait cannot add `nextPage`/`previousPage` to the browser's reach. A
-  component declares `next`, `previous`, and `go` itself, each one line over the framework's
-  paginator.
-
-## Known divergences
-
-These are accepted gaps inside features the matrix calls done. Each is visible in the source rather
-than hidden:
-
-- `component_layout` and the `layout`/`title` class options are accepted and inert: a page
-  component extends its layout in its own view, as `page::render_page` documents.
-- `Option<ModelRef<T>>` and `Vec<ModelRef<T>>` are refused by the macro, with the message named in
-  `docs/model-synths.md`.
+- **Forwarded HTML attributes are recorded, not merged.** An attribute on a `<livewire:…>` tag that
+  is not a mount prop lands in the request metadata; it is not written onto the child's root
+  element. Write the attribute in the child's own markup.
+- **Only the wire forms that need a tag carry one.** The synthesizers are `arr`, `std`, `str`,
+  `int`, `float`, and `mdl`; form objects, uploaded files, and paginators cross as plain JSON and
+  strings, with the Rust field type as the allowlist. There are no `form`, `fil`, `wrbl`, or
+  paginator synth keys.
 
 ## Not implemented yet
 
@@ -133,23 +124,30 @@ Ordered by relevance: a feature people hit first comes first, tooling last. Thes
 placeholders; nothing below is faked or stubbed. Proof paths written `tests/…` are the demo
 application's suite in `../laravel-rust/tests/…`.
 
-1. **Upload storage breadth.** S3 is absent: no presigned uploads and no bucket-lifecycle branch.
+1. **Script and asset effects.** An `@script` or `@assets` block renders inline where it appears and
+   is recorded in `memo.scripts`/`memo.assets` as a key. No `effects.scripts` object and no
+   response-level `assets` object are sent, so a component mounted during an update, or by a lazy
+   load, inserts its block into the DOM without executing it. Upstream captures the block and lets
+   the client run or inject it after the morph.
+2. **Upload storage breadth.** S3 is absent: no presigned uploads and no bucket-lifecycle branch.
    Of the configured upload rules, only `max:<kilobytes>` is read.
-2. **`component_layout` and the `layout`/`title` options.** Accepted and inert: a page component
+3. **`component_layout` and the `layout`/`title` options.** Accepted and inert: a page component
    extends its layout in its own view instead of declaring one.
-3. **Computed property options.** `#[livewire(computed)]` memoizes per request, but
+4. **Computed property options.** `#[livewire(computed)]` memoizes per request, but
    `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at compile time.
-4. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`);
+5. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`);
    there is no gate or policy object registered once and reused across actions.
-5. **Generator commands.** Form objects themselves work (`tests/forms.rs`); `livewire:form` would
-   write the struct, and `livewire:attribute` has no analogue because behaviour is a macro.
-6. **Placeholder slots for a lazy child.** A lazy child that receives a slot renders that content
-   immediately instead of with the lazy load, which upstream defers.
-7. **`WithPagination` as a trait.** Actions are inherent methods the macro publishes, so a trait
+6. **The form generator.** Form objects themselves work (`tests/forms.rs`); `livewire:form` would
+   write the struct an `#[livewire(form)]` field expects. There is no `livewire:attribute` analogue
+   because behaviour is a macro, which the site's by-design section states.
+7. **Placeholder slots for a lazy child.** A lazy child's slot content is evaluated on the first
+   request and stored in its snapshot; the placeholder shows none of it, and it appears with the
+   loaded view. Upstream defers the evaluation and renders the slot on the placeholder.
+8. **`WithPagination` as a trait.** Actions are inherent methods the macro publishes, so a trait
    cannot add `nextPage`/`previousPage`; each component declares its one-line wrappers.
-8. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
+9. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
     no PHP application was executed.
-9. **The browser suite is not in CI.** Two spec files with nineteen tests drive Chromium against an
+10. **The browser suite is not in CI.** Two spec files with nineteen tests drive Chromium against an
     isolated SQLite database and pass; CI runs only the server-side gates.
 
 

@@ -51,7 +51,7 @@
 <span class="k">pub</span><span class="w"> </span><span class="n">post</span><span class="p">:</span><span class="w"> </span><span class="nc">ModelRef</span><span class="o">&lt;</span><span class="n">Post</span><span class="o">&gt;</span><span class="p">,</span></code></pre></div>
   <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/counter" target="_blank" rel="noopener">open ↗</a></header><iframe title="A live component" src="https://livewire-rust-example.bruder.com.br/examples/counter" height="460" loading="lazy"></iframe></div>
 </div>
-<p class="muted">Every attribute in the tables has a working example on this site; this frame renders one of them.</p>
+<p class="muted">The tables name each attribute and what it does; the live lab renders the common ones below.</p>
 <h2 id="commands">Commands</h2>
     <div class="table-scroll"><table>
       <thead><tr><th>Command</th><th>What it does</th></tr></thead>
@@ -185,7 +185,8 @@
         <tr><td>Pages, route context, origin check, persistent guards</td><td>done</td></tr>
         <tr><td>Model references, pagination, computed properties</td><td>done behind <code>database</code></td></tr>
         <tr><td>Form objects: a nested struct with <code>#[livewire(form)]</code></td><td>done; the client updates <code>field.subfield</code> paths</td></tr>
-        <tr><td><code>livewire:form</code> and <code>livewire:attribute</code> generators</td><td>absent; see <code>STATUS.md</code></td></tr>
+        <tr><td>Scripts and assets for a component mounted by an update or lazy load</td><td>absent; initial page only, see <code>STATUS.md</code></td></tr>
+        <tr><td><code>livewire:form</code> generator</td><td>absent; <code>livewire:attribute</code> has no analogue because behaviour is a macro</td></tr>
         <tr><td>S3 storage</td><td>absent; the cleanup command says so</td></tr>
       </tbody>
     </table></div>

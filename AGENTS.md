@@ -31,13 +31,15 @@ This is a library crate (lib name `livewire`) and its proc-macro crate, consumed
 ## Conventions
 
 - Read the pinned sources before changing behavior: the PHP at `~/src/livewire-php` (commit `e8ffabe`) for the server rule, and `js/**` for what the client actually reads. Never guess a wire shape from memory or from a later Livewire version.
-- Verify framework APIs against the installed `laravel-rust` crates (`=0.1.4`) in the cargo registry. Every framework dependency is renamed to `laravel`; without `package = "..."` a second copy collides with E0464.
+- Verify framework APIs against the installed `laravel-rust` crates, at the exact version pinned in `Cargo.toml`, in the cargo registry. Every framework dependency is renamed to `laravel`; without `package = "..."` a second copy collides with E0464.
 - Match sibling files. Group related types where they are used: an error variant lives in `src/error.rs` with its status, a field option lives with the other options in the macro. No speculative abstraction, no repository or service layers.
 - Write direct, idiomatic Rust. Short cohesive functions, shallow structure, no narration in comments — comment the non-obvious *why* only.
 - The public surface is documented and `unsafe` is forbidden; both are enforced by `[lints]` in `Cargo.toml`. Every public item carries a doc comment, and an example that needs a request context is marked `no_run`.
 - Generated code qualifies everything: `::livewire::__private::…` inside the crate, `<Self as ::livewire::component::LivewireState>::…` for trait calls, because the consuming file has not imported our traits.
 - A behavior change lands in both repositories: the crate, then the demo application's component, view, and `tests/livewire.rs` (use `Testable` for component-level assertions). Commands and protocol shapes get their own focused tests.
 - Missing behavior is recorded in `STATUS.md` in user terms; it is never stubbed, faked, or hidden behind a placeholder that pretends to work.
+- Documentation lands with the change: `STATUS.md`, the pages it names, the README, and the live-lab text are updated in the same task that alters a feature or a gap. Never leave the site describing an old behavior for a later pass.
+- Releases are grouped. Do not cut a version for each task: keep the change under `CHANGELOG.md`'s `Unreleased` section and cut when the user asks or a meaningful batch is complete.
 
 - **Scripted patches fail loudly.** `cargo fmt` reflows text, so a search-and-replace anchor copied from an older read can miss and the patch silently does nothing. Assert each anchor matched (`assert old in text`) before writing, or grep the result after; a no-op must fail the run, not the next test.
 
