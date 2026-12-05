@@ -134,7 +134,7 @@ fn mount_with(
     // snapshot and the render turns into Alpine directives.
     if let Some(binding) = &binding {
         let mut bindings = Map::new();
-        bindings.insert(binding.inner.clone(), Value::from(binding.outer.clone()));
+        bindings.insert(binding.outer.clone(), Value::from(binding.inner.clone()));
         let mut directives = Map::new();
         directives.insert(
             binding.directive.clone(),

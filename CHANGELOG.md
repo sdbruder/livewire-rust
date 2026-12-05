@@ -5,6 +5,19 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.8] 2026-12-05
+
+The binding's wire shape matches upstream.
+
+### Fixed
+
+- `memo.bindings` maps the parent path to the child field (`{"name": "value"}`), as upstream writes
+  it, and `bindingsDirectives` still names the directive and its `$parent` expression. The demo's
+  parent now carries a `wire:model` input, so the two-way Alpine sync is visible beside the server
+  value.
+
+## [0.1.7] 2026-12-05
+
 ## [0.1.7] 2026-12-05
 
 A child field binds to its parent's value.
