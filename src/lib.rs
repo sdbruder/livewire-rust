@@ -75,6 +75,7 @@ pub mod jinja_helpers;
 pub mod models;
 mod modules;
 pub mod page;
+pub mod pagination;
 pub mod persistent;
 pub mod provider;
 pub mod registry;
@@ -91,6 +92,8 @@ pub use self::config::LivewireConfig;
 pub use self::provider::LivewireServiceProvider;
 pub use self::registry::ComponentRegistry;
 pub use livewire_rust_macros::{LivewireComponent, component};
+
+pub use pagination::WithPagination;
 
 /// The items generated code names, which an application never writes.
 #[doc(hidden)]

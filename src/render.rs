@@ -216,8 +216,11 @@ fn mount_with(
 
         if lazy {
             // The placeholder must be one root element, because the wire attributes are injected
-            // into it; the browser replaces its contents when the component loads.
-            String::from("<div></div>")
+            // into it; the browser replaces its contents when the component loads. Upstream's
+            // default placeholder is the same empty root: slot content is stored in the snapshot
+            // at mount and printed by the real view, not by the placeholder. A configured
+            // `component_placeholder` view replaces it, with no component data, as upstream does.
+            render_placeholder(registry)?
         } else {
             render_component(registry, &*component, &context.id, name, request, &slots)?
         }
@@ -540,6 +543,20 @@ pub fn mount_child(
     }
 
     Ok(rendered.html)
+}
+
+/// The markup a lazy component shows before it loads.
+fn render_placeholder(registry: &Arc<ComponentRegistry>) -> Result<String, LivewireError> {
+    let Some(name) = registry.config().component_placeholder.as_deref() else {
+        return Ok(String::from("<div></div>"));
+    };
+
+    laravel::view::view(name.to_owned(), Value::Object(Map::new()))
+        .render()
+        .map(|html| html.into_string())
+        .map_err(|error| LivewireError::ViewNotFound {
+            view: format!("{name}: {error}"),
+        })
 }
 
 /// A key for a child the template did not give one, stable for the child's position.

@@ -1206,6 +1206,7 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
 struct ClassOptions {
     layout: Option<String>,
     title: Option<String>,
+    paginate: bool,
     lazy: bool,
     defer: bool,
     isolate: bool,
@@ -1232,6 +1233,7 @@ impl Parse for ClassOptions {
                     input.parse::<Token![=]>()?;
                     options.transition = Some(input.parse::<LitStr>()?.value());
                 }
+                "paginate" => options.paginate = true,
                 "lazy" => options.lazy = true,
                 "defer" => options.defer = true,
                 "isolate" => options.isolate = true,
@@ -1240,7 +1242,7 @@ impl Parse for ClassOptions {
                         key,
                         format!(
                             "unknown `#[component(..)]` option `{other}`: expected layout, title, \
-                             transition, lazy, defer, or isolate"
+                             transition, lazy, defer, isolate, or paginate"
                         ),
                     ));
                 }
@@ -1786,6 +1788,30 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
     let lazy = options.lazy;
     let defer = options.defer;
     let isolate = options.isolate;
+    let paginate = options.paginate;
+    let pagination = if options.paginate {
+        quote! {
+            "nextPage" => {
+                <Self as ::livewire::WithPagination>::next_page(self).await?;
+                ::core::result::Result::Ok(::core::option::Option::None)
+            }
+            "previousPage" => {
+                <Self as ::livewire::WithPagination>::previous_page(self).await?;
+                ::core::result::Result::Ok(::core::option::Option::None)
+            }
+            "resetPage" => {
+                <Self as ::livewire::WithPagination>::reset_page(self).await?;
+                ::core::result::Result::Ok(::core::option::Option::None)
+            }
+            "gotoPage" => {
+                let page: i64 = call.params.arg("page", 0)?;
+                <Self as ::livewire::WithPagination>::goto_page(self, page).await?;
+                ::core::result::Result::Ok(::core::option::Option::None)
+            }
+        }
+    } else {
+        quote!()
+    };
 
     // The component's own implementation stays, minus the helper attributes this macro consumed:
     // Rust has no helper attributes of its own for an attribute macro.
@@ -1821,6 +1847,7 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
             ) -> ::livewire::component::Result<::core::option::Option<::livewire::__private::serde_json::Value>> {
                 match call.method.as_str() {
                     #(#arms)*
+                    #pagination
                     "$refresh" | "$commit" | "$sync" | "__dispatch" | "__lazyLoad" | "__lazyLoadIsland" => ::core::result::Result::Ok(::core::option::Option::None),
                     "$set" => {
                         let property: ::std::string::String = call.params.arg("property", 0)?;
@@ -1849,6 +1876,7 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
                 ::livewire::component::ClassOptions {
                     layout: #layout,
                     title: #title,
+                    paginate: #paginate,
                     transition: #transition,
                     lazy: #lazy,
                     defer: #defer,

@@ -83,7 +83,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | A slot is a fragment of its child, and a parent that stubs the child sends `effects.slotFragments` | done | `tests/livewire.rs`, `cargo test --lib render` |
 | `#[livewire(validate(..))]` rules run against the component, and a failure renders with `memo.errors` | done | `tests/validation.rs`, `tests/livewire.rs` |
 | An `async fn` action is awaited, so its body runs rather than being dropped | done | `tests/async_actions.rs` |
-| Pagination: a component pages with the framework's `paginate`, and a page past the end clamps | done | `tests/livewire.rs` |
+| Pagination: a component pages with the framework's `paginate`, and a page past the end clamps; `#[component(paginate)]` plus `WithPagination` publishes the four page actions | done | `tests/livewire.rs` |
 | Model synths: `#[livewire(model)]` sends a reference, fetches the row before render, and 404s a missing row; `Option<ModelRef<T>>` crosses as `null` or a key, and `Vec<ModelRef<T>>` as its keys | done | `tests/models.rs`, `tests/lab.rs`, `tests/livewire.rs` |
 | A `wire:model` form string reads into a typed field, so `"4"` reaches an `i32` | done | `cargo test --lib coerce`, `tests/browser` |
 | An update's markup carries `wire:id`, `wire:snapshot`, and `wire:effects`, so the client keeps the component | done | `tests/browser` |
@@ -129,19 +129,12 @@ demo application's suite in `../laravel-rust/tests/…`.
 1. **The browser suite in CI.** (return high / effort high) Two spec files with nineteen tests pass
    locally, but CI runs only the server-side gates. A CI job needs the demo application reachable
    from the workflow; it is not a hosted repository, so this needs a fixture app or a hosted copy.
-2. **`WithPagination` as a trait.** (return low-medium / effort medium) Actions are inherent methods
-   the macro publishes, so a trait cannot add `nextPage`/`previousPage`; each component declares its
-   one-line wrappers.
-3. **S3 storage.** (return medium / effort high) No presigned uploads and no bucket-lifecycle
+2. **S3 storage.** (return medium / effort high) No presigned uploads and no bucket-lifecycle
    branch; the upload URL is always the local disk.
-4. **Computed property options.** (return medium / effort high) `#[livewire(computed)]` memoizes per
+3. **Computed property options.** (return medium / effort high) `#[livewire(computed)]` memoizes per
    request, but `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at
    compile time.
-5. **Placeholder slots for a lazy child.** (return low-medium / effort medium) A lazy child's slot
-   content is evaluated on the first request and stored in its snapshot; the placeholder shows none
-   of it, and it appears with the loaded view. Upstream defers the evaluation and renders the slot
-   on the placeholder.
-6. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
+4. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
    sources, cited per field; no PHP application was executed.
 
 ## Running it

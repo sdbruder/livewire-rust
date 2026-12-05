@@ -7,6 +7,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A configured `component_placeholder` view now renders the lazy placeholder, instead of the
+  value being ignored.
+- `#[component(paginate)]` plus the `WithPagination` trait publishes `nextPage`, `previousPage`,
+  `gotoPage`, and `resetPage`, so a paging component no longer writes those wrappers.
 - Uploads enforce the configured file rules: `required`, `file`, `image`, `mimes`, `mimetypes`,
   `max`, `min`, and `between`.
 - An authorization gate is registered once on `ComponentRegistry` and reused by any action with

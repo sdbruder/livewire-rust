@@ -498,6 +498,8 @@ pub struct ClassOptions {
     pub layout: Option<&'static str>,
     /// The page title a page component sets.
     pub title: Option<&'static str>,
+    /// Whether the macro publishes the `WithPagination` actions.
+    pub paginate: bool,
     /// The Alpine transition the component's updates use.
     pub transition: Option<&'static str>,
     /// Whether the component renders a placeholder first and loads itself afterwards.

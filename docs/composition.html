@@ -116,7 +116,7 @@
     <div class="callout">
       <p><strong>The placeholder is the only lazy path.</strong> This port does not force it for state that needs an await. A model reference is fetched in the update pipeline, before the update's actions and render, and a page route fetches its data before it mounts the component. Pass already-fetched rows to a component as props, or hold a <code>ModelRef</code> and let the update resolve it.</p>
     </div>
-    <p>A lazy child that receives a slot renders its placeholder without that slot content, which appears with the real view. Upstream's placeholder slot is not implemented.</p>
+    <p>A lazy child that receives a slot stores it at mount and prints it when the real view loads; the placeholder itself is the empty root element, which is upstream's default too. A custom placeholder view that prints <code>{{ slot }}</code> is not supported.</p>
 
     <h2 id="islands">Islands</h2>
     <p>An island is a region of a component that can be re-rendered alone. Write <code>@island</code> around it; the compiler turns the block into the fragment pair that the browser's island code parses.</p>

@@ -156,10 +156,8 @@
     <thead><tr><th>Gap</th><th>Return / effort</th><th>Consequence</th></tr></thead>
     <tbody>
       <tr><td>The browser suite is not in CI</td><td>high / high</td><td>CI runs the server-side gates; Chromium tests run locally, and a CI job needs a reachable fixture app</td></tr>
-      <tr><td>There is no <code>WithPagination</code> trait</td><td>low-medium / medium</td><td>each component declares its own <code>next</code>/<code>previous</code>/<code>go</code> wrappers</td></tr>
       <tr><td>S3 storage is absent</td><td>medium / high</td><td>no presigned uploads or bucket-lifecycle cleanup</td></tr>
       <tr><td><code>computed(cache, persist, seconds, key, tags)</code> is refused at compile time</td><td>medium / high</td><td>computed values memoize per request only</td></tr>
-      <tr><td>A lazy child that receives a slot shows no slot content until the loaded view arrives</td><td>low-medium / medium</td><td>the slot is evaluated on the first request and appears with the lazy load</td></tr>
       <tr><td>The fixtures cite the pinned PHP sources; no PHP application was executed</td><td>low / high</td><td>protocol shapes are verified against source text, not against an oracle</td></tr>
     </tbody>
   </table></div>
@@ -171,10 +169,8 @@
   <p class="section-lede">The same order, as work. Nothing here is a redesign; each item closes a gap the table above or <code>STATUS.md</code> names.</p>
   <ol class="steps">
     <li><strong>The browser suite in CI</strong> — a reachable fixture app, a browser image, and the database step.</li>
-    <li><strong><code>WithPagination</code></strong> — one trait for the page actions.</li>
     <li><strong>S3 storage</strong> — presigning and bucket lifecycle.</li>
     <li><strong>Computed options</strong> — <code>cache</code>, <code>persist</code>, and their keys.</li>
-    <li><strong>Placeholder slots</strong> — defer a lazy child's slot with its load.</li>
     <li><strong>A PHP oracle run</strong> — regenerate the protocol fixtures from the pinned application, if its dependencies install.</li>
   </ol>
 </div></section>

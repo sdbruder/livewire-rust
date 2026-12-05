@@ -186,7 +186,7 @@
     <p>The page number is a query-string field, so its URL descriptor is sent at mount and the browser keeps <code>?page=</code> in the address as it changes. The initial page comes from the page that mounts the component: the route handler awaits the first paginator and passes <code>posts</code>, <code>last_page</code>, and <code>page</code> as props.</p>
     <p>A page past the end is clamped, not empty. <code>go(99)</code> on a two-page list answers with page <code>2</code>.</p>
     <div class="callout warn">
-      <p><strong>There is no <code>WithPagination</code> trait.</strong> Actions are inherent methods that <code>#[component]</code> publishes, so a trait cannot add <code>nextPage</code>, <code>previousPage</code>, <code>gotoPage</code>, or <code>resetPage</code> to the browser's reach. Declare each action yourself, as above. The <code>pagination_theme</code> setting exists but the port ships no paginator views; write the controls in the component's template.</p>
+      <p>A component opts in with <code>#[component(paginate)]</code> and implements <code>WithPagination</code>: <code>page()</code>, <code>last_page()</code>, <code>set_page()</code>, and an async <code>load_page()</code> that fetches the rows. The macro then publishes <code>nextPage</code>, <code>previousPage</code>, <code>gotoPage(page)</code>, and <code>resetPage</code> from the trait, with the same clamping. The <code>pagination_theme</code> setting exists but the port ships no paginator views; write the controls in the component's template (<code>wire:click="nextPage"</code>).</p>
     </div>
 
     <h2>Computed properties</h2>
