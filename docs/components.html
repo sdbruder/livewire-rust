@@ -207,7 +207,7 @@
         <tr><td><code>lazy</code>, <code>defer</code></td><td>The first render is a placeholder with <code>wire:init="__lazyLoad"</code>; the update that follows renders the view and sets <code>memo.lazyLoaded</code>.</td></tr>
         <tr><td><code>isolate</code></td><td>The snapshot records <code>memo.isolate</code>, so the client sends this component's requests alone.</td></tr>
         <tr><td><code>transition = "fade"</code></td><td>Every render adds <code>effects.transition = {"type": "fade"}</code>.</td></tr>
-        <tr><td><code>layout = "layouts.app"</code>, <code>title = "Posts"</code></td><td>Accepted and recorded, but not read yet: a page component names its layout in its own view with <code>{% extends "layouts.app" %}</code>.</td></tr>
+        <tr><td><code>layout = "layouts.app"</code>, <code>title = "Posts"</code></td><td>A page component wraps its fragment in this layout, with this title; <code>component_layout</code> is the fallback.</td></tr>
       </tbody>
     </table></div>
     <div class="table-scroll"><table>

@@ -116,6 +116,22 @@ pub struct LivewireConfigCommand;
 )]
 pub struct ConfigureS3UploadCleanup;
 
+/// Writes a form object: a struct of wire-public fields a component can own.
+#[derive(Debug, clap::Parser)]
+#[command(name = "livewire:form", about = "Create a new Livewire form object")]
+pub struct LivewireForm {
+    /// The form's name, such as `SampleForm` or `Auth/SampleForm`.
+    pub name: String,
+
+    /// Replace a file that already exists.
+    #[arg(long)]
+    pub force: bool,
+
+    /// Write into this directory instead of the application's own.
+    #[arg(long)]
+    pub path: Option<PathBuf>,
+}
+
 /// Writes a layout a page component can render inside.
 #[derive(Debug, clap::Parser)]
 #[command(name = "livewire:layout", about = "Create a layout view for page components")]
@@ -232,6 +248,20 @@ impl LivewireMake {
         };
 
         MakeLivewire::handle(command, console, config).await
+    }
+}
+
+#[laravel::console::command]
+impl LivewireForm {
+    async fn handle(self, console: &mut Console, config: Section<LivewireConfig>) -> laravel::Result<()> {
+        let plan = plan_form(&self.name, self.path.as_deref(), &config)?;
+        let written = write(&plan, self.force)?;
+
+        for path in &written {
+            console.line(format!("created {}", path.display()));
+        }
+
+        Ok(())
     }
 }
 
@@ -648,6 +678,59 @@ fn unescape_literal(literal: &str) -> String {
     out
 }
 
+/// The files `livewire:form` writes: the form struct, under the component path.
+///
+/// The module still has to be declared in the application's module tree, as a generated component
+/// does; this command writes the struct only.
+pub fn plan_form(name: &str, base: Option<&Path>, config: &LivewireConfig) -> laravel::Result<Vec<Planned>> {
+    let parts: Vec<&str> = name.split(['.', '/']).filter(|part| !part.is_empty()).collect();
+    let Some(leaf) = parts.last() else {
+        return Err(laravel::Error::msg("the form name is empty"));
+    };
+
+    let struct_name = pascal_case(leaf);
+    let module = kebab_case(leaf);
+    let dotted = parts.join(".");
+    let relative: PathBuf = parts.iter().map(|part| snake_case(part)).collect();
+
+    let root = |path: &str| -> PathBuf {
+        match base {
+            Some(base) => base.join(path),
+            None => PathBuf::from(path),
+        }
+    };
+
+    let path = root(&config.component_path)
+        .join("forms")
+        .join(&relative)
+        .with_extension("rs");
+
+    let contents = match read_stub(&root("stubs/livewire/form.rs.stub")) {
+        Some(stub) => substitute(&stub, &struct_name, &module, &dotted),
+        None => form_source(&struct_name, &module, &dotted),
+    };
+
+    Ok(vec![Planned { path, contents }])
+}
+
+/// The form object a new command writes when the application has no published stub.
+fn form_source(struct_name: &str, module: &str, dotted: &str) -> String {
+    format!(
+        r#"//! The fields the `{dotted}` form object edits.
+
+use livewire::LivewireComponent;
+
+/// A struct of wire-public fields a component can own with `#[livewire(form)]`.
+#[derive(Default, LivewireComponent)]
+#[livewire(inline = "<div></div>")]
+pub struct {struct_name} {{
+    // Fields are wire-public by default; add the ones the browser edits.
+    // `{module}` is the module name this file should be declared under.
+}}
+"#
+    )
+}
+
 /// The files `livewire:publish` writes: the runtime, from the copy embedded in this crate.
 pub fn plan_publish(base: Option<&Path>) -> Vec<Planned> {
     use laravel_core::embed::EmbeddedInternals as _;
@@ -682,6 +765,10 @@ pub fn plan_stubs(base: Option<&Path>) -> Vec<Planned> {
         Planned {
             path: root.join("view.livewire.stub"),
             contents: "<div>\n    <h2>Dummy</h2>\n</div>\n".to_owned(),
+        },
+        Planned {
+            path: root.join("form.rs.stub"),
+            contents: form_source("Dummy", "dummy", "dummy"),
         },
     ]
 }

@@ -59,6 +59,7 @@
         <tr><td><code>make:livewire &lt;name&gt;</code></td><td>Writes a component and its view. Options: <code>--class</code>, <code>--sfc</code> (default), <code>--mfc</code>, <code>--inline</code>, <code>--js</code>, <code>--css</code>, <code>--test</code>, <code>--force</code>, <code>--path</code>.</td></tr>
         <tr><td><code>livewire:make &lt;name&gt;</code></td><td>Alias of <code>make:livewire</code>, same options.</td></tr>
         <tr><td><code>livewire:config</code></td><td>Prints the resolved <code>LivewireConfig</code>.</td></tr>
+        <tr><td><code>livewire:form &lt;name&gt;</code></td><td>Writes <code>src/livewire/forms/&lt;name&gt;.rs</code>, a struct ready for <code>#[livewire(form)]</code>; a published <code>stubs/livewire/form.rs.stub</code> is filled in instead. Options: <code>--force</code>, <code>--path</code>.</td></tr>
         <tr><td><code>livewire:layout &lt;name&gt;</code></td><td>Writes a layout a page component can extend.</td></tr>
         <tr><td><code>livewire:convert &lt;name&gt;</code></td><td>Converts between the single-file and module-plus-view forms; <code>--remove-view</code> deletes the leftover view.</td></tr>
         <tr><td><code>livewire:publish [--assets]</code></td><td>Copies the runtime and stubs into <code>public/vendor/livewire</code>; the server then serves the published build.</td></tr>
@@ -180,13 +181,11 @@
       <tbody>
         <tr><td>Protocol: snapshots, checksum, release tokens, limits, error statuses</td><td>done</td></tr>
         <tr><td>Components: derive, attributes, lifecycle, actions, validation, events, effects</td><td>done</td></tr>
-        <tr><td>Composition: nesting, slots, reactive props, modelable bindings, lazy, islands, SFC, component modules</td><td>done</td></tr>
+        <tr><td>Composition: nesting, slots, reactive props, modelable bindings, lazy, islands, SFC, component modules, script and asset effects</td><td>done</td></tr>
         <tr><td>Uploads, previews, streaming, cleanup schedule</td><td>done</td></tr>
         <tr><td>Pages, route context, origin check, persistent guards</td><td>done</td></tr>
         <tr><td>Model references, pagination, computed properties</td><td>done behind <code>database</code></td></tr>
         <tr><td>Form objects: a nested struct with <code>#[livewire(form)]</code></td><td>done; the client updates <code>field.subfield</code> paths</td></tr>
-        <tr><td>Scripts and assets for a component mounted by an update or lazy load</td><td>absent; initial page only, see <code>STATUS.md</code></td></tr>
-        <tr><td><code>livewire:form</code> generator</td><td>absent; <code>livewire:attribute</code> has no analogue because behaviour is a macro</td></tr>
         <tr><td>S3 storage</td><td>absent; the cleanup command says so</td></tr>
       </tbody>
     </table></div>

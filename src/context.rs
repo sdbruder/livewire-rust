@@ -85,10 +85,15 @@ pub struct ComponentState {
     pub slot_fragments: Vec<String>,
     /// The nested components the component rendered, in render order.
     pub children: Vec<Child>,
-    /// The `@script` blocks this render ran, keyed by component name and template position.
-    pub scripts: Vec<String>,
-    /// The `@assets` blocks this render ran, keyed the same way.
-    pub assets: Vec<String>,
+    /// The `@script` blocks this render ran, keyed by component name and template position, with
+    /// the markup the browser executes.
+    pub scripts: Vec<(String, String)>,
+    /// The `@assets` blocks this render ran, with the markup the browser injects.
+    pub assets: Vec<(String, String)>,
+    /// The script keys the previous snapshot already ran, so they are not sent again.
+    pub seen_scripts: Vec<String>,
+    /// The asset keys the previous snapshot already ran.
+    pub seen_assets: Vec<String>,
     /// The island fragments the component rendered, keyed by island name.
     pub islands: Map<String, Value>,
     /// The slot fragments the component rendered for its parent, keyed by slot name.
@@ -139,12 +144,10 @@ pub struct LivewireRequest {
     /// Whether the page rendered the styles or scripts itself.
     styles_rendered: AtomicBool,
     scripts_rendered: AtomicBool,
-    /// Assets already rendered in this request, so `@assets` renders once.
+    /// Asset keys rendered in this request, so an `@assets` block renders once page-wide.
     rendered_assets: Mutex<BTreeSet<String>>,
-    /// Scripts already rendered in this request, so `@script` renders once.
-    rendered_scripts: Mutex<BTreeSet<String>>,
-    /// Assets the response reports, so the browser can load them.
-    response_assets: Mutex<BTreeSet<String>>,
+    /// Asset markup the response reports, in render order, so the browser can inject it.
+    response_assets: Mutex<Vec<(String, String)>>,
     /// Components mounted during this request that ship a script module, so the updating root
     /// component can announce them as `childScriptModules`.
     mounted_modules: Mutex<Vec<(String, u32)>>,
@@ -281,16 +284,32 @@ impl LivewireRequest {
         self.read(parent, |state| state.children.clone()).unwrap_or_default()
     }
 
-    /// Records an asset the response reports, returning whether it is new.
-    pub fn add_asset(&self, asset: &str) -> bool {
-        Self::lock(&self.response_assets).insert(asset.to_owned())
+    /// Records an asset and its markup once per request, returning whether it is new.
+    pub fn add_asset(&self, asset: &str, html: &str) -> bool {
+        if !self.first_asset_render(asset) {
+            return false;
+        }
+
+        Self::lock(&self.response_assets).push((asset.to_owned(), html.to_owned()));
+        true
     }
 
-    /// Takes the assets the response reports, in the order they were added.
+    /// Takes the assets the response reports, in the order they were rendered.
     #[must_use]
-    pub fn take_assets(&self) -> Vec<String> {
+    pub fn take_assets(&self) -> Vec<(String, String)> {
         let mut assets = Self::lock(&self.response_assets);
-        std::mem::take(&mut *assets).into_iter().collect()
+        std::mem::take(&mut *assets)
+    }
+
+    /// The asset markup a page response injects into its head, in render order.
+    #[must_use]
+    pub fn assets_html(&self) -> String {
+        let assets = Self::lock(&self.response_assets);
+        assets
+            .iter()
+            .map(|(_, html)| html.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     /// Records that a component with a script module mounted in this request, so an updating root
@@ -338,11 +357,6 @@ impl LivewireRequest {
     /// Marks an asset as rendered in this request, returning `false` when it already was.
     pub fn first_asset_render(&self, asset: &str) -> bool {
         Self::lock(&self.rendered_assets).insert(asset.to_owned())
-    }
-
-    /// Marks a script as rendered in this request, returning `false` when it already was.
-    pub fn first_script_render(&self, script: &str) -> bool {
-        Self::lock(&self.rendered_scripts).insert(script.to_owned())
     }
 
     /// Records a streamed chunk.
@@ -497,13 +511,15 @@ mod tests {
     fn assets_and_scripts_render_once_per_request() {
         let request = LivewireRequest::default();
 
-        assert!(request.first_asset_render("chart.js"));
-        assert!(!request.first_asset_render("chart.js"));
-        assert!(request.first_script_render("counter"));
+        assert!(request.first_asset_render("inline.css"));
+        assert!(!request.first_asset_render("inline.css"));
 
-        assert!(request.add_asset("chart.js"));
-        assert!(!request.add_asset("chart.js"));
-        assert_eq!(request.take_assets(), ["chart.js"]);
+        assert!(request.add_asset("chart.js", "<script></script>"));
+        assert!(!request.add_asset("chart.js", "<script>other</script>"));
+        assert_eq!(
+            request.take_assets(),
+            [("chart.js".to_owned(), "<script></script>".to_owned())]
+        );
         assert!(request.take_assets().is_empty());
     }
 

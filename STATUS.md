@@ -56,12 +56,13 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `memo.async`, `memo.isolate`, and the `transition` effect | done | `tests/livewire.rs` |
 | `make:livewire` (and `livewire:make`): module, inline view, optional js/css/test, `--force` | done | `cargo test --lib commands`, `tests/commands.rs` |
 | `livewire:config` prints the resolved section | done | `tests/commands.rs` |
+| `livewire:form` writes a form struct under `component_path/forms`, filling a published stub when present | done | `tests/commands.rs` |
 | `livewire:layout` writes a page layout that loads the runtime | done | `cargo test --lib commands`, `tests/commands.rs` |
 | `livewire:convert` moves a component between single-file and module-and-view | done | `cargo test --lib commands`, `tests/commands.rs` |
 | `livewire:publish` copies the embedded runtime into `public/vendor/livewire` | done | `cargo test --lib commands`, `tests/commands.rs` |
 | `livewire:stubs` publishes the templates `make:livewire` then copies | done | `cargo test --lib commands`, `tests/commands.rs` |
 | Component modules: `/js/{file}`, `/css/{file}` and `.global.css` routes; `scriptModule`, `childScriptModules`, `styleModule`, `globalStyleModule`; scoped CSS | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/browser/lab.spec.ts` |
-| `@script`/`@assets` run once per component type on the initial page and land in `memo.scripts`/`memo.assets` as keys | partial | `tests/livewire.rs` (memo shape); the effects are the first gap below |
+| `@script` blocks are captured into `effects.scripts` per component instance; `@assets` into the response `assets` object once per page; `memo.scripts`/`memo.assets` accumulate the keys | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/browser/lab.spec.ts` |
 | Protocol fixtures: the envelope, effects, and memo shapes, each citing its pinned PHP source | done | `tests/protocol.rs` in both crates |
 | Hydration: dotted paths, session fields, and `#[livewire(form)]` objects updated by path | done | `tests/forms.rs`, `tests/livewire.rs` |
 | `testing::Testable`: mount, set, call, and assert without HTTP, with marker-aware text assertions | done | `src/testing.rs`, `tests/testing.rs` |
@@ -72,7 +73,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Upload settings: `disk` is validated at boot (local only), and `cleanup = false` skips the per-upload trim | done | `cargo test --lib disk_tests`, `cargo test --lib sweep_tests` |
 | Lazy and deferred components render a placeholder with `wire:init="__lazyLoad"`, then their view | done | `tests/livewire.rs` |
 | Island actions answer with `effects.islandFragments` instead of `effects.html`, in the action's mode | done | `tests/livewire.rs`, `cargo test --lib render` |
-| Page components: `page::render_page` mounts a component whose view extends the layout, and it stays live | done | `tests/livewire.rs` |
+| Page components: `page::render_page` mounts the fragment and wraps it in the class `layout` or `component_layout`, passing `title` | done | `tests/livewire.rs` |
 | `@script`/`@assets` block preprocessing: numbering, both counters apart, and ordinary Jinja untouched | done | `cargo test --lib engine` |
 | Reactive props: a child takes its parent's value, and an unchanged child answers `{skip:true}` | done | `tests/livewire.rs` |
 | Modelable bindings: `wire:model` on a child records `memo.bindings`/`bindingsDirectives`, injects `x-model`/`x-modelable`, seeds on mount, and honours a parent value committed in the same batch | done | `tests/lab.rs` |
@@ -100,10 +101,10 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 
 ## Deviations from upstream
 
-- **A page component renders a fragment.** `page::render_page` returns the component's markup, and
-  the route wraps it in the layout (`view("layouts.app", {"title", "content"})`). The component's
-  root is an element, not `<html>`, so an update morphs the fragment the way upstream's layout
-  wrapping does; a document morphed onto `<html>` would remove head and body.
+- **A page component's document is composed by the crate.** `page::render_page` mounts the
+  fragment and wraps it in the class `layout` (or `component_layout`), then the route answers with
+  that document. The component's root stays an element, not `<html>`, so an update morphs the
+  fragment and never the document.
 - **`wire:navigate` is the client's.** The links swap the body of a plain GET response; the server
   answers an ordinary page, as upstream does. There is no separate navigation endpoint to port.
 - **A persistent guard is a Rust trait**, `PersistentMiddleware::handle(request, page)`, registered
@@ -120,36 +121,33 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 
 ## Not implemented yet
 
-Ordered by relevance: a feature people hit first comes first, tooling last. These are gaps, not
-placeholders; nothing below is faked or stubbed. Proof paths written `tests/…` are the demo
-application's suite in `../laravel-rust/tests/…`.
+Ordered by return over effort: the first item buys the most parity for the least work. Each is a
+gap, not a placeholder; nothing below is faked or stubbed. Proof paths written `tests/…` are the
+demo application's suite in `../laravel-rust/tests/…`.
 
-1. **Script and asset effects.** An `@script` or `@assets` block renders inline where it appears and
-   is recorded in `memo.scripts`/`memo.assets` as a key. No `effects.scripts` object and no
-   response-level `assets` object are sent, so a component mounted during an update, or by a lazy
-   load, inserts its block into the DOM without executing it. Upstream captures the block and lets
-   the client run or inject it after the morph.
-2. **Upload storage breadth.** S3 is absent: no presigned uploads and no bucket-lifecycle branch.
-   Of the configured upload rules, only `max:<kilobytes>` is read.
-3. **`component_layout` and the `layout`/`title` options.** Accepted and inert: a page component
-   extends its layout in its own view instead of declaring one.
-4. **Computed property options.** `#[livewire(computed)]` memoizes per request, but
-   `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at compile time.
-5. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`);
-   there is no gate or policy object registered once and reused across actions.
-6. **The form generator.** Form objects themselves work (`tests/forms.rs`); `livewire:form` would
-   write the struct an `#[livewire(form)]` field expects. There is no `livewire:attribute` analogue
-   because behaviour is a macro, which the site's by-design section states.
-7. **Placeholder slots for a lazy child.** A lazy child's slot content is evaluated on the first
-   request and stored in its snapshot; the placeholder shows none of it, and it appears with the
-   loaded view. Upstream defers the evaluation and renders the slot on the placeholder.
-8. **`WithPagination` as a trait.** Actions are inherent methods the macro publishes, so a trait
-   cannot add `nextPage`/`previousPage`; each component declares its one-line wrappers.
-9. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
-    no PHP application was executed.
-10. **The browser suite is not in CI.** Two spec files with nineteen tests drive Chromium against an
-    isolated SQLite database and pass; CI runs only the server-side gates.
-
+1. **Upload validation breadth.** (return medium / effort medium) Only `max:<kilobytes>` of
+   `temporary_file_upload.rules` is interpreted; `mimes`, `mimetypes`, `image`, `min`, and
+   `between` are recorded but not enforced.
+2. **Authorization gates.** (return medium / effort medium) A policy is a per-action function
+   (`#[livewire(authorize(path))]`); there is no gate or policy object registered once and reused
+   across actions.
+3. **The browser suite in CI.** (return high / effort high) Two spec files with nineteen tests pass
+   locally, but CI runs only the server-side gates. A CI job needs the demo application reachable
+   from the workflow; it is not a hosted repository, so this needs a fixture app or a hosted copy.
+4. **`WithPagination` as a trait.** (return low-medium / effort medium) Actions are inherent methods
+   the macro publishes, so a trait cannot add `nextPage`/`previousPage`; each component declares its
+   one-line wrappers.
+5. **S3 storage.** (return medium / effort high) No presigned uploads and no bucket-lifecycle
+   branch; the upload URL is always the local disk.
+6. **Computed property options.** (return medium / effort high) `#[livewire(computed)]` memoizes per
+   request, but `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at
+   compile time.
+7. **Placeholder slots for a lazy child.** (return low-medium / effort medium) A lazy child's slot
+   content is evaluated on the first request and stored in its snapshot; the placeholder shows none
+   of it, and it appears with the loaded view. Upstream defers the evaluation and renders the slot
+   on the placeholder.
+8. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
+   sources, cited per field; no PHP application was executed.
 
 ## Running it
 

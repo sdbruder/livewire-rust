@@ -100,6 +100,7 @@ where
         app.commands().add::<crate::commands::LivewireMake>();
         app.commands().add::<crate::commands::LivewireConfigCommand>();
         app.commands().add::<crate::commands::ConfigureS3UploadCleanup>();
+        app.commands().add::<crate::commands::LivewireForm>();
         app.commands().add::<crate::commands::Layout>();
         app.commands().add::<crate::commands::Convert>();
         app.commands().add::<crate::commands::Publish>();
@@ -212,7 +213,7 @@ impl Middleware for InjectAssets {
 
         use http_body_util::BodyExt as _;
 
-        let (parts, body) = response.into_http().into_parts();
+        let (mut parts, body) = response.into_http().into_parts();
         let Ok(collected) = body.collect().await else {
             return Ok(Response::new("").with_status(laravel::http::StatusCode::INTERNAL_SERVER_ERROR));
         };
@@ -223,6 +224,9 @@ impl Middleware for InjectAssets {
         let rendered = LivewireRequest::current();
 
         let html = inject(&html, &self.assets, &csrf, nonce.as_deref(), rendered.as_deref());
+
+        // The body changed: a length copied from the original would make hyper abort the response.
+        parts.headers.remove("content-length");
 
         Ok(Response::from_http(laravel::axum::http::Response::from_parts(
             parts,
@@ -244,9 +248,19 @@ fn inject(
     let styles_done = rendered.is_some_and(LivewireRequest::styles_rendered);
     let scripts_done = rendered.is_some_and(LivewireRequest::scripts_rendered);
 
-    if !styles_done && let Some(index) = html.rfind("</head>") {
-        let styles = assets.styles().into_string();
-        html.insert_str(index, &styles);
+    // Captured `@assets` blocks go into the head before the Livewire styles, whether or not the
+    // page printed them itself; an explicit `livewire_styles()` only suppresses the styles.
+    let captured = rendered.map(LivewireRequest::assets_html).unwrap_or_default();
+    let styles = if styles_done {
+        String::new()
+    } else {
+        assets.styles().into_string()
+    };
+
+    if let Some(index) = html.rfind("</head>")
+        && (!captured.is_empty() || !styles.is_empty())
+    {
+        html.insert_str(index, &format!("{captured}{styles}"));
     }
 
     if !scripts_done && let Some(index) = html.rfind("</body>") {

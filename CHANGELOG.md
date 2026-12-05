@@ -5,6 +5,19 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Page components wrap themselves: `page::render_page` honors `#[component(layout = "...", title = "...")]` with `component_layout` as the fallback, and passes the fragment as the layout's `content`.
+- `livewire:form <name>` writes a form struct under the component path, filling a published
+  `stubs/livewire/form.rs.stub` when one exists.
+
+### Fixed
+
+- `@script` and `@assets` blocks are captured instead of printed inline: a component mounted by an
+  update, or by a lazy load, now runs its script and loads its asset. Scripts travel in
+  `effects.scripts` once per component instance, assets in the response-level `assets` object once
+  per page, and the memo carries the keys forward.
+
 ### Changed
 
 - The unused `s3` Cargo feature is gone. It enabled the framework's S3 dependencies but the crate

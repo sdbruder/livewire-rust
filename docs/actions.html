@@ -176,6 +176,7 @@
         <tr><td><code>url</code></td><td>the <code>url</code> fields at mount</td><td>Describes the query-string bindings, as <code>{as, use, alwaysShow, except}</code>.</td></tr>
         <tr><td><code>transition</code></td><td>the class <code>transition</code> option</td><td>Runs the named Alpine transition around the change.</td></tr>
         <tr><td><code>xjs</code></td><td><code>add_effect("xjs", "js")</code></td><td>Evaluates the string in the browser. The legacy <code>js</code> key is read by the same client code and is not written by the server.</td></tr>
+        <tr><td><code>scripts</code></td><td>a rendered <code>@script</code> block</td><td>Runs the block once for the component, after the morph. The key is component name and template position.</td></tr>
         <tr><td><code>returns</code></td><td>every update with calls</td><td>One entry per call, aligned with the order the calls were sent.</td></tr>
         <tr><td><code>returnsMeta</code></td><td>a JSON call that failed or was denied</td><td>Per-call metadata keyed by call index, such as <code>{"status": 403}</code>.</td></tr>
       </tbody>
@@ -192,6 +193,8 @@
 <span class="w">    </span><span class="n">context</span><span class="p">.</span><span class="n">download</span><span class="p">(</span><span class="s">"counter.csv"</span><span class="p">,</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">"count,{}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">count</span><span class="p">),</span><span class="w"> </span><span class="s">"text/csv"</span><span class="p">);</span>
 <span class="p">}</span></code></pre>
     <p><code>context.stream(name, content)</code> is the one effect that leaves through a different transport: it becomes a frame sent before the response body. <a href="streaming.html">Streaming</a> covers it.</p>
+
+    <p>The response also carries an <code>assets</code> object next to <code>components</code>: the <code>@assets</code> blocks the request rendered, keyed the same way, for the client to inject into the head. It is not a component effect.</p>
 
     <h2>Properties the browser may not set</h2>
     <p>A locked field is in the snapshot, so the page can print it, but an update that names it answers <code>419</code>. A field with <code>session</code> is written to the session and removed from <code>data</code> before signing, so nothing about it crosses the wire; it is read back from the session on the next request. A field with <code>url</code> is ordinary wire state whose first value comes from the page's query string.</p>

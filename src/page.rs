@@ -44,9 +44,40 @@ use crate::registry::ComponentRegistry;
 /// Fails when the component is not registered, when its mount fails, or when its view renders no
 /// single root element — the same failures an embedded mount reports.
 pub fn render_page(registry: &Arc<ComponentRegistry>, name: &str, params: Params) -> Result<String, LivewireError> {
+    let options = registry
+        .instantiate(name)
+        .map(|component| component.class_options())
+        .ok_or_else(|| LivewireError::ComponentNotFound { name: name.to_owned() })?;
+
     let rendered = crate::render::mount(registry, name, params, None, Map::new())?;
 
-    Ok(rendered.html)
+    let config = registry.config();
+    let layout = options
+        .layout
+        .map(str::to_owned)
+        .or_else(|| config.component_layout.clone());
+
+    let Some(layout) = layout else {
+        return Ok(rendered.html);
+    };
+
+    // The configured name uses the registry's `::` separators; a view name is dotted.
+    let layout = layout.replace("::", ".");
+    let title = options.title.unwrap_or(name);
+
+    let rendered = laravel::view::view(
+        layout.clone(),
+        serde_json::json!({
+            "title": title,
+            "content": laravel::view::Html::raw(rendered.html),
+        }),
+    )
+    .render()
+    .map_err(|error| LivewireError::ViewNotFound {
+        view: format!("{layout}: {error}"),
+    })?;
+
+    Ok(rendered.into_string())
 }
 
 #[cfg(test)]

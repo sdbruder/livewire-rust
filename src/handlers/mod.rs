@@ -122,7 +122,9 @@ pub async fn update(registry: Inject<Arc<ComponentRegistry>>, request: Request) 
 
     // One request holds the whole batch's Livewire state, so the components share their render
     // stack and their response-level assets.
-    let state = Arc::new(LivewireRequest::default());
+    // Rendering and the template helpers read the request-local state; the handler must use the
+    // same instance, or the assets and checksums it reports come from a different request.
+    let state = LivewireRequest::current().unwrap_or_default();
     state.set_http_request(Arc::new(request));
 
     let mut responses = Vec::with_capacity(parsed.len());
@@ -146,9 +148,15 @@ pub async fn update(registry: Inject<Arc<ComponentRegistry>>, request: Request) 
         }
     }
 
+    let assets: serde_json::Map<String, Value> = state
+        .take_assets()
+        .into_iter()
+        .map(|(key, html)| (key, Value::from(html)))
+        .collect();
+
     let body = serde_json::json!({
         "components": responses,
-        "assets": state.take_assets(),
+        "assets": Value::Object(assets),
     });
 
     let payload = match serde_json::to_vec(&body) {

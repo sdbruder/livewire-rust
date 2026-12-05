@@ -142,14 +142,13 @@
     <p>The first becomes <code>&lt;template x-teleport="#modal"&gt;...&lt;/template&gt;</code>, the second <code>&lt;div x-persist="player"&gt;...&lt;/div&gt;</code>, because Alpine requires a wrapper element there. Neither is a server feature, so neither survives if Alpine is not on the page.</p>
 
     <h2 id="assets">Scripts and assets</h2>
-    <p>A component's <code>@script</code> and <code>@assets</code> blocks render once per component type and template position in a request, not once per instance. They are emitted inline, so the browser runs them on the initial page, and the snapshot records their keys in <code>memo.scripts</code> and <code>memo.assets</code>. A component mounted by an update, or by a lazy load, does not run them yet: that missing effect is the first gap in <code>STATUS.md</code> and on the overview page.</p>
+    <p>A <code>@script</code> block is captured while the view renders and sent as <code>effects.scripts</code>, keyed by component name and template position. The browser runs it once per component instance, so two counters run the block twice; <code>memo.scripts</code> accumulates the keys and a later render does not resend a block the browser already ran.</p>
 <pre><code class="language-html">@script
     <span class="p">&lt;</span><span class="nt">script</span><span class="p">&gt;</span>
 <span class="w">        </span><span class="nb">window</span><span class="p">.</span><span class="nx">__counterScripts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nb">window</span><span class="p">.</span><span class="nx">__counterScripts</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
 <span class="w">    </span><span class="p">&lt;/</span><span class="nt">script</span><span class="p">&gt;</span>
 @endscript</code></pre>
-    <p>Two counters on one page emit that block once, and their snapshots carry <code>"scripts": ["counter:script:0"]</code>. An <code>@assets</code> block is recorded the same way in <code>memo.assets</code>, with its own counter.</p>
-    <p>The update response also carries an <code>assets</code> list next to <code>components</code>. Nothing fills it today, so it is empty; upstream sends an object of key → HTML there, which belongs to the same gap.</p>
+    <p>Two counter instances each carry the block in their effects, and their snapshots carry <code>"scripts": ["counter:script:0"]</code>. An <code>@assets</code> block is captured into the response-level <code>assets</code> object instead: it is injected into the head once per page, before the Livewire styles on a page load, and by the client on an update. <code>memo.assets</code> records its keys.</p>
 
     <h2 id="modules">Single-file components and modules</h2>
     <p>A component names its view with <code>#[livewire(view = "livewire.counter")]</code>, which loads <code>resources/views/livewire/counter.livewire</code>, or carries the markup itself:</p>

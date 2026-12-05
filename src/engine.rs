@@ -246,33 +246,49 @@ pub fn register_functions(environment: &mut Environment<'static>, registry: &Arc
             .map_err(|error| Error::new(ErrorKind::InvalidOperation, error.to_string()))
     });
 
-    // A `@script` or `@assets` block runs once per request for a given component type and template
-    // position, and the component's snapshot remembers that it ran, which the browser reads back.
-    environment.add_function("livewire_begin_asset", |token: &str| -> bool {
+    // A `@script` block is captured, not printed: the browser runs it from `effects.scripts`, once
+    // per component instance. An `@assets` block is captured into the response-level assets, once
+    // per page.
+    environment.add_function("livewire_script_block", |token: &str, html: &str| -> String {
         let Some(request) = LivewireRequest::current() else {
-            return true;
+            return String::new();
         };
-
         let Some(id) = request.rendering() else {
-            return true;
+            return String::new();
         };
 
         let name = request.read(&id, |state| state.name.clone()).unwrap_or_default();
         let key = format!("{name}:{token}");
-
-        if !request.first_asset_render(&key) {
-            return false;
-        }
+        let html = html.to_owned();
 
         request.change(&id, |state| {
-            if token.starts_with("script:") {
-                state.scripts.push(key);
-            } else {
-                state.assets.push(key);
+            if !state.scripts.iter().any(|(existing, _)| existing == &key) {
+                state.scripts.push((key.clone(), html.clone()));
             }
         });
 
-        true
+        String::new()
+    });
+
+    environment.add_function("livewire_asset_block", |token: &str, html: &str| -> String {
+        let Some(request) = LivewireRequest::current() else {
+            return String::new();
+        };
+        let Some(id) = request.rendering() else {
+            return String::new();
+        };
+
+        let name = request.read(&id, |state| state.name.clone()).unwrap_or_default();
+        let key = format!("{name}:{token}");
+        let html = html.to_owned();
+
+        if request.add_asset(&key, &html) {
+            request.change(&id, |state| {
+                state.assets.push((key.clone(), html.clone()));
+            });
+        }
+
+        String::new()
     });
 
     let styles = registry.config().clone();
@@ -359,24 +375,36 @@ fn preprocess_blocks(source: &str) -> String {
     let mut rest = source;
     let mut assets = 0usize;
     let mut scripts = 0usize;
+    let mut asset_blocks: Vec<usize> = Vec::new();
+    let mut script_blocks: Vec<usize> = Vec::new();
 
     while let Some(start) = rest.find("{%") {
         out.push_str(&rest[..start]);
         let tail = &rest[start..];
 
         if let Some(length) = directive(tail, "livewire_assets") {
-            let _ = write!(out, "{{% if livewire_begin_asset(\"assets:{assets}\") %}}");
+            asset_blocks.push(assets);
+            let _ = write!(out, "{{% set lw_assets_{assets} %}}");
             assets += 1;
             rest = &tail[length..];
         } else if let Some(length) = directive(tail, "endlivewire_assets") {
-            out.push_str("{% endif %}");
+            let block = asset_blocks.pop().unwrap_or(0);
+            let _ = write!(
+                out,
+                "{{% endset %}}{{{{ livewire_asset_block(\"assets:{block}\", lw_assets_{block}) }}}}"
+            );
             rest = &tail[length..];
         } else if let Some(length) = directive(tail, "livewire_script") {
-            let _ = write!(out, "{{% if livewire_begin_asset(\"script:{scripts}\") %}}");
+            script_blocks.push(scripts);
+            let _ = write!(out, "{{% set lw_script_{scripts} %}}");
             scripts += 1;
             rest = &tail[length..];
         } else if let Some(length) = directive(tail, "endlivewire_script") {
-            out.push_str("{% endif %}");
+            let block = script_blocks.pop().unwrap_or(0);
+            let _ = write!(
+                out,
+                "{{% endset %}}{{{{ livewire_script_block(\"script:{block}\", lw_script_{block}) }}}}"
+            );
             rest = &tail[length..];
         } else {
             out.push_str("{%");
@@ -441,17 +469,17 @@ mod tests {
     use super::{directive, preprocess_blocks};
 
     #[test]
-    fn a_script_block_becomes_a_guarded_if_numbered_from_zero() {
+    fn a_script_block_is_captured_and_numbered_from_zero() {
         let source = "<div>{% livewire_script %}window.run = 1;{% endlivewire_script %}{% livewire_script %}two{% endlivewire_script %}</div>";
 
         let out = preprocess_blocks(source);
 
         assert_eq!(
             out,
-            "<div>{% if livewire_begin_asset(\"script:0\") %}window.run = 1;{% endif %}\
-             {% if livewire_begin_asset(\"script:1\") %}two{% endif %}</div>"
+            "<div>{% set lw_script_0 %}window.run = 1;{% endset %}{{ livewire_script_block(\"script:0\", lw_script_0) }}\
+             {% set lw_script_1 %}two{% endset %}{{ livewire_script_block(\"script:1\", lw_script_1) }}</div>"
         );
-        assert!(!out.contains("livewire_script"), "no block marker is left: {out}");
+        assert!(!out.contains("{% livewire_script %}"), "no block marker is left: {out}");
     }
 
     #[test]
@@ -462,7 +490,8 @@ mod tests {
 
         assert_eq!(
             out,
-            "{% if livewire_begin_asset(\"assets:0\") %}a{% endif %}{% if livewire_begin_asset(\"script:0\") %}s{% endif %}"
+            "{% set lw_assets_0 %}a{% endset %}{{ livewire_asset_block(\"assets:0\", lw_assets_0) }}\
+             {% set lw_script_0 %}s{% endset %}{{ livewire_script_block(\"script:0\", lw_script_0) }}"
         );
     }
 

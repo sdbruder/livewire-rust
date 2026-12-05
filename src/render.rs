@@ -223,6 +223,8 @@ fn mount_with(
     };
 
     component.dehydrate(&mut context)?;
+    let mount_id = context.id.clone();
+    script_effects(request, &mount_id, &mut context);
 
     if let Some(url) = query_effect(fields) {
         context.add_effect("url", Value::Object(url));
@@ -771,6 +773,32 @@ fn resolve_event_call(component: &dyn Component, call: Call) -> Result<Call, Liv
     })
 }
 
+/// The keys a memo array carries, as strings.
+fn string_list(value: Option<&Value>) -> Vec<String> {
+    value
+        .and_then(Value::as_array)
+        .map(|values| values.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+        .unwrap_or_default()
+}
+
+/// Queues the component's `@script` blocks the browser has not run yet.
+fn script_effects(request: &Arc<LivewireRequest>, id: &str, context: &mut ComponentContext) {
+    let (scripts, seen) = request
+        .read(id, |state| (state.scripts.clone(), state.seen_scripts.clone()))
+        .unwrap_or_default();
+
+    let mut effects = Map::new();
+    for (key, html) in scripts {
+        if !seen.contains(&key) {
+            effects.insert(key, Value::from(html));
+        }
+    }
+
+    if !effects.is_empty() {
+        context.add_effect("scripts", Value::Object(effects));
+    }
+}
+
 /// When a component's JavaScript and CSS modules are announced.
 #[derive(Clone, Copy)]
 enum ModuleMoment {
@@ -925,21 +953,42 @@ fn snapshot_for(
         memo.insert("errors".to_owned(), Value::Object(errors));
     }
 
-    // Which `@script` and `@assets` blocks this render ran, so the browser does not run them twice.
-    let (scripts, assets) = request
-        .read(id, |state| (state.scripts.clone(), state.assets.clone()))
+    // Which `@script` and `@assets` blocks this component has run, including the ones its previous
+    // snapshot recorded: the browser keeps them so a later morph never repeats them.
+    let (scripts, assets, seen_scripts, seen_assets) = request
+        .read(id, |state| {
+            (
+                state.scripts.clone(),
+                state.assets.clone(),
+                state.seen_scripts.clone(),
+                state.seen_assets.clone(),
+            )
+        })
         .unwrap_or_default();
 
-    if !scripts.is_empty() {
+    let mut script_keys = seen_scripts;
+    for (key, _) in &scripts {
+        if !script_keys.contains(key) {
+            script_keys.push(key.clone());
+        }
+    }
+    if !script_keys.is_empty() {
         memo.insert(
             "scripts".to_owned(),
-            Value::Array(scripts.iter().map(|key| Value::from(key.as_str())).collect()),
+            Value::Array(script_keys.iter().map(|key| Value::from(key.as_str())).collect()),
         );
     }
-    if !assets.is_empty() {
+
+    let mut asset_keys = seen_assets;
+    for (key, _) in &assets {
+        if !asset_keys.contains(key) {
+            asset_keys.push(key.clone());
+        }
+    }
+    if !asset_keys.is_empty() {
         memo.insert(
             "assets".to_owned(),
-            Value::Array(assets.iter().map(|key| Value::from(key.as_str())).collect()),
+            Value::Array(asset_keys.iter().map(|key| Value::from(key.as_str())).collect()),
         );
     }
 
@@ -1215,6 +1264,8 @@ pub async fn update(
     request.change(&id, |state| {
         state.name = name.clone();
         state.parent = parent.clone();
+        state.seen_scripts = string_list(snapshot.memo_value("scripts"));
+        state.seen_assets = string_list(snapshot.memo_value("assets"));
     });
 
     // A snapshot rendered on one origin may not be driven from another, even with a valid
@@ -1476,6 +1527,7 @@ pub async fn update(
         .collect();
 
     component.dehydrate(&mut context)?;
+    script_effects(&request, &id, &mut context);
     let lazy_hydrating = snapshot
         .memo_value("lazyLoaded")
         .and_then(Value::as_bool)

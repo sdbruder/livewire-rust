@@ -38,7 +38,7 @@
   </aside>
   <article class="prose">
     <h1>Page components and guards</h1>
-    <p class="lede">A page component renders a fragment, and the route wraps it in the layout. The browser then drives it through the same update endpoint as any embedded component.</p>
+    <p class="lede">A page component's view is a fragment; <code>render_page</code> mounts it and wraps it in the configured or class layout. The browser then drives it through the same update endpoint as any embedded component.</p>
 
     <div class="run">
   <div class="code"><div class="kind">page-demo.rs</div><pre><code class="language-rust"><span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">LivewireComponent</span><span class="p">;</span>
@@ -103,35 +103,35 @@
 
     <h2>Mounting the page</h2>
     <p>There is no router extension in this port. The route handler calls
-    <code>livewire::page::render_page</code> for the fragment and wraps it in the layout:</p>
-    <pre><code class="language-rust"><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">sync</span><span class="p">::</span><span class="n">Arc</span><span class="p">;</span>
+    <code>livewire::page::render_page</code> and answers with the document it returns:</p>
+    <pre><code class="language-rust">use std::sync::Arc;
 
-<span class="k">use</span><span class="w"> </span><span class="n">laravel</span><span class="p">::</span><span class="n">container</span><span class="p">::</span><span class="n">Inject</span><span class="p">;</span>
-<span class="k">use</span><span class="w"> </span><span class="n">laravel</span><span class="p">::</span><span class="n">view</span><span class="p">::{</span><span class="n">View</span><span class="p">,</span><span class="w"> </span><span class="n">view</span><span class="p">};</span>
-<span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">ComponentRegistry</span><span class="p">;</span>
-<span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">component</span><span class="p">::</span><span class="n">Params</span><span class="p">;</span>
-<span class="k">use</span><span class="w"> </span><span class="n">serde_json</span><span class="p">::{</span><span class="n">Map</span><span class="p">,</span><span class="w"> </span><span class="n">json</span><span class="p">};</span>
+use laravel::container::Inject;
+use laravel::view::Html;
+use livewire::ComponentRegistry;
+use livewire::component::Params;
+use serde_json::{Map, json};
 
-<span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">page_demo</span><span class="p">(</span><span class="n">registry</span><span class="p">:</span><span class="w"> </span><span class="nc">Inject</span><span class="o">&lt;</span><span class="n">Arc</span><span class="o">&lt;</span><span class="n">ComponentRegistry</span><span class="o">&gt;&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">View</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">params</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Params</span><span class="p">::</span><span class="n">Named</span><span class="p">(</span><span class="n">Map</span><span class="p">::</span><span class="n">from_iter</span><span class="p">([</span>
-<span class="w">        </span><span class="p">(</span><span class="s">"title"</span><span class="p">.</span><span class="n">to_owned</span><span class="p">(),</span><span class="w"> </span><span class="n">json</span><span class="o">!</span><span class="p">(</span><span class="s">"A page component"</span><span class="p">)),</span>
-<span class="w">    </span><span class="p">]));</span>
+pub async fn page_demo(registry: Inject&lt;Arc&lt;ComponentRegistry&gt;&gt;) -> Html {
+    let params = Params::Named(Map::from_iter([
+        ("title".to_owned(), json!("A page component")),
+    ]));
 
-<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">fragment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">page</span><span class="p">::</span><span class="n">render_page</span><span class="p">(</span><span class="err">®</span><span class="n">istry</span><span class="p">,</span><span class="w"> </span><span class="s">"page-demo"</span><span class="p">,</span><span class="w"> </span><span class="n">params</span><span class="p">)</span>
-<span class="w">        </span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="s">"the page component renders"</span><span class="p">);</span>
-
-<span class="w">    </span><span class="n">view</span><span class="p">(</span>
-<span class="w">        </span><span class="s">"layouts.app"</span><span class="p">,</span>
-<span class="w">        </span><span class="n">json</span><span class="o">!</span><span class="p">({</span><span class="s">"title"</span><span class="p">:</span><span class="w"> </span><span class="s">"A page component"</span><span class="p">,</span><span class="w"> </span><span class="s">"content"</span><span class="p">:</span><span class="w"> </span><span class="nc">fragment</span><span class="p">}),</span>
-<span class="w">    </span><span class="p">)</span>
-<span class="p">}</span></code></pre>
-    <p>The handler is async so it can fetch data first. The mount itself is synchronous:
-    <code>render_page</code> runs the mount lifecycle and MiniJinja rendering, and returns the
-    finished fragment. A failure comes back as an error the handler decides how to answer: an
-    unregistered name, a failed mount, or a view with no single root element.</p>
+    Html::raw(
+        livewire::page::render_page(&amp;registry, "page-demo", params)
+            .expect("the page component renders"),
+    )
+}</code></pre>
+    <p><code>render_page</code> mounts the component, then wraps its fragment when a layout is
+    configured: the class's <code>layout</code> wins, <code>component_layout</code> from the
+    configuration is the fallback, and the class's <code>title</code> (or the component name) is
+    passed to the layout with the fragment as <code>content</code>. With both layouts unset it
+    returns the fragment itself. A failure comes back as an error the handler decides how to
+    answer: an unregistered name, a failed mount, a view with no single root element, or a layout
+    that does not render.</p>
     <p>The layout renders <code>{{ content|safe }}</code> inside its <code>content</code> block, so
-    the fragment is markup, not text; a view that extends the layout itself still overrides that
-    block and works as before.</p>
+    the fragment is markup, not text. The component's root carries <code>wire:id</code>, so an
+    update morphs that element and never the layout's <code>&lt;html&gt;</code>.</p>
 
     <h2>Route parameters as mount props</h2>
     <p>Params reach the component through <code>Params::Named</code>. The derive matches each key to a wire-public field, through <code>camel_case</code>, and hydrates the field before <code>mount</code> runs. The declared <code>mount</code> arguments are read from the same params, by name or by position, and a parameter declared <code>Option&lt;T&gt;</code> may be absent.</p>
@@ -154,7 +154,7 @@
 
 <span class="w">    </span><span class="n">Response</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">Html</span><span class="p">::</span><span class="n">raw</span><span class="p">(</span><span class="n">html</span><span class="p">))</span>
 <span class="p">}</span></code></pre>
-    <p>Route parameters, layout choices, and data loading belong to the application's routing layer. The component receives the results as props, and does not read the router itself.</p>
+    <p>Route parameters and data loading belong to the application's routing layer; the layout comes from the component or the configuration. The component receives the results as props, and does not read the router itself.</p>
 
     <h2>The route context a page records</h2>
     <p>A snapshot belongs to the page that rendered it. At mount, the context records the request's path, method, and origin in the snapshot's memo:</p>
@@ -213,7 +213,6 @@
     <p>Some upstream page features have no server counterpart here. They are absent, not stubbed:</p>
     <ul>
       <li><strong>No full-page lazy or defer.</strong> <code>lazy</code> and <code>defer</code> are class options handled at mount, and the first render is the placeholder element. On a page component that placeholder would be the whole response, so a page renders its document on its first request. Use <code>lazy</code> on embedded components.</li>
-      <li><strong>No layout wrapping by attribute.</strong> <code>#[component(layout = "...", title = "...")]</code> is parsed and recorded, but the render pipeline does not apply it. The <code>.livewire</code> view extends the layout itself, as shown above.</li>
       <li><strong>No navigation endpoint.</strong> <code>wire:navigate</code> belongs to the client: it fetches a plain <code>GET</code>, swaps the body, and restores history. The server answers an ordinary page, and keeps no navigate bookkeeping.</li>
     </ul>
   </article>

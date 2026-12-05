@@ -66,7 +66,7 @@
     </article>
     <article class="card">
       <h3>Components and lifecycle</h3>
-      <p><code>#[derive(LivewireComponent)]</code> builds the wire field table in declaration order; <code>#[livewire::component]</code> forwards the lifecycle and publishes actions, listeners, <code>renderless</code>, <code>json</code>, <code>async</code>, <code>isolate</code>, and <code>computed</code>.</p>
+      <p><code>#[derive(LivewireComponent)]</code> builds the wire field table in declaration order; <code>#[livewire::component]</code> forwards the lifecycle and publishes actions, listeners, <code>renderless</code>, <code>json</code>, <code>async</code>, <code>isolate</code>, and <code>computed</code>, plus page <code>layout</code> and <code>title</code>.</p>
     </article>
     <article class="card">
       <h3>Updates and actions</h3>
@@ -74,7 +74,7 @@
     </article>
     <article class="card">
       <h3>Rendering</h3>
-      <p><code>.livewire</code> templates on MiniJinja with the framework's helpers, <code>livewire:name</code>, <code>@this</code>, <code>@entangle</code>, <code>@island</code>, <code>@teleport</code>, <code>@persist</code>, and <code>@assets</code>/<code>@script</code> on the initial page, morph markers, and root-tag injection that never reformats your markup.</p>
+      <p><code>.livewire</code> templates on MiniJinja with the framework's helpers, <code>livewire:name</code>, <code>@this</code>, <code>@entangle</code>, <code>@island</code>, <code>@teleport</code>, <code>@persist</code>, and <code>@assets</code>/<code>@script</code>, morph markers, and root-tag injection that never reformats your markup.</p>
     </article>
     <article class="card">
       <h3>Interactions and effects</h3>
@@ -90,7 +90,7 @@
     </article>
     <article class="card">
       <h3>Pages and guards</h3>
-      <p>A page component mounts from a route and records its path, method, and origin — whatever method rendered it. An update from another origin answers <code>404</code>, and registered <code>PersistentMiddleware</code> guards run on every update the page drives.</p>
+      <p>A page component mounts from a route, wraps itself in the declared or configured layout, and records its path, method, and origin — whatever method rendered it. An update from another origin answers <code>404</code>, and registered <code>PersistentMiddleware</code> guards run on every update the page drives.</p>
     </article>
     <article class="card">
       <h3>Uploads and streams</h3>
@@ -98,7 +98,7 @@
     </article>
     <article class="card">
       <h3>Commands and testing</h3>
-      <p><code>make:livewire</code> with its four generation modes, <code>livewire:config</code>, <code>:layout</code>, <code>:convert</code>, <code>:publish</code>, <code>:stubs</code>, <code>:configure-s3-upload-cleanup</code>, and the <code>Testable</code> harness that mounts, sets, calls, and asserts without HTTP.</p>
+      <p><code>make:livewire</code> with its four generation modes, <code>livewire:config</code>, <code>:form</code>, <code>:layout</code>, <code>:convert</code>, <code>:publish</code>, <code>:stubs</code>, <code>:configure-s3-upload-cleanup</code>, and the <code>Testable</code> harness that mounts, sets, calls, and asserts without HTTP.</p>
     </article>
     <article class="card">
       <h3>The browser runtime</h3>
@@ -151,20 +151,18 @@
 <section id="shortcomings"><div class="wrap">
   <p class="kicker">04 · Shortcomings</p>
   <h2>What 0.1 does not do.</h2>
-  <p class="section-lede">Ordered by relevance, the gaps a user meets first come first. Each row is a fact about the source or the suite, not a guess; the full account, with the proof for every other row, is <code>STATUS.md</code> in the repository.</p>
+  <p class="section-lede">Ordered by return over effort: the first row buys the most parity for the least work. Each row is a fact about the source or the suite, not a guess; the full account, with the proof for every other row, is <code>STATUS.md</code> in the repository.</p>
   <div class="table-scroll"><table>
-    <thead><tr><th>Gap</th><th>Consequence</th></tr></thead>
+    <thead><tr><th>Gap</th><th>Return / effort</th><th>Consequence</th></tr></thead>
     <tbody>
-      <tr><td><code>@script</code> and <code>@assets</code> blocks render inline on the first page load only; no <code>effects.scripts</code> object or response <code>assets</code> object is sent</td><td>a component mounted by an update, or by a lazy load, never runs its script or asset blocks</td></tr>
-      <tr><td>S3 storage is absent, and only <code>max:&lt;kilobytes&gt;</code> of the upload rules is read</td><td>no presigned uploads or bucket-lifecycle cleanup; upload validation is size only</td></tr>
-      <tr><td><code>component_layout</code> and the <code>layout</code>/<code>title</code> options are inert</td><td>a page component extends a layout in its own view</td></tr>
-      <tr><td><code>computed(cache, persist, seconds, key, tags)</code> is refused at compile time</td><td>computed values memoize per request only</td></tr>
-      <tr><td>Authorization is a per-action policy function; there is no gate or policy object registered once</td><td>a policy shared by several actions is registered per action</td></tr>
-      <tr><td><code>livewire:form</code> has no generator here</td><td>the form struct is written by hand; the form object itself works</td></tr>
-      <tr><td>A lazy child that receives a slot shows no slot content until the loaded view arrives</td><td>the slot is evaluated on the first request and appears with the lazy load</td></tr>
-      <tr><td>There is no <code>WithPagination</code> trait</td><td>each component declares its own <code>next</code>/<code>previous</code>/<code>go</code> wrappers</td></tr>
-      <tr><td>The fixtures cite the pinned PHP sources; no PHP application was executed</td><td>protocol shapes are verified against source text, not against an oracle</td></tr>
-      <tr><td>The browser suite is not in CI</td><td>CI runs the server-side gates; Chromium tests run locally</td></tr>
+      <tr><td>Only <code>max:&lt;kilobytes&gt;</code> of the upload rules is interpreted</td><td>medium / medium</td><td><code>mimes</code>, <code>mimetypes</code>, <code>image</code>, <code>min</code>, and <code>between</code> are not enforced</td></tr>
+      <tr><td>Authorization is a per-action policy function; there is no gate or policy object registered once</td><td>medium / medium</td><td>a policy shared by several actions is registered per action</td></tr>
+      <tr><td>The browser suite is not in CI</td><td>high / high</td><td>CI runs the server-side gates; Chromium tests run locally, and a CI job needs a reachable fixture app</td></tr>
+      <tr><td>There is no <code>WithPagination</code> trait</td><td>low-medium / medium</td><td>each component declares its own <code>next</code>/<code>previous</code>/<code>go</code> wrappers</td></tr>
+      <tr><td>S3 storage is absent</td><td>medium / high</td><td>no presigned uploads or bucket-lifecycle cleanup</td></tr>
+      <tr><td><code>computed(cache, persist, seconds, key, tags)</code> is refused at compile time</td><td>medium / high</td><td>computed values memoize per request only</td></tr>
+      <tr><td>A lazy child that receives a slot shows no slot content until the loaded view arrives</td><td>low-medium / medium</td><td>the slot is evaluated on the first request and appears with the lazy load</td></tr>
+      <tr><td>The fixtures cite the pinned PHP sources; no PHP application was executed</td><td>low / high</td><td>protocol shapes are verified against source text, not against an oracle</td></tr>
     </tbody>
   </table></div>
 </div></section>
@@ -174,16 +172,14 @@
   <h2>What comes next, in order.</h2>
   <p class="section-lede">The same order, as work. Nothing here is a redesign; each item closes a gap the table above or <code>STATUS.md</code> names.</p>
   <ol class="steps">
-    <li><strong>Script and asset effects</strong> — send <code>effects.scripts</code> and the response <code>assets</code> object, and carry the keys forward in the memo.</li>
-    <li><strong>Upload storage</strong> — S3 presigning and lifecycle; the rest of the upload rules.</li>
-    <li><strong><code>component_layout</code></strong> — wrap a page component that extends nothing.</li>
-    <li><strong>Computed options</strong> — <code>cache</code>, <code>persist</code>, and their keys.</li>
+    <li><strong>Upload validation breadth</strong> — enforce the configured file rules, not only the size.</li>
     <li><strong>Authorization gates</strong> — one policy object shared by actions.</li>
-    <li><strong><code>livewire:form</code></strong> — write the struct an <code>#[livewire(form)]</code> field expects.</li>
-    <li><strong>Placeholder slots</strong> — defer a lazy child's slot with its load.</li>
+    <li><strong>The browser suite in CI</strong> — a reachable fixture app, a browser image, and the database step.</li>
     <li><strong><code>WithPagination</code></strong> — one trait for the page actions.</li>
+    <li><strong>S3 storage</strong> — presigning and bucket lifecycle.</li>
+    <li><strong>Computed options</strong> — <code>cache</code>, <code>persist</code>, and their keys.</li>
+    <li><strong>Placeholder slots</strong> — defer a lazy child's slot with its load.</li>
     <li><strong>A PHP oracle run</strong> — regenerate the protocol fixtures from the pinned application, if its dependencies install.</li>
-    <li><strong>The browser suite in CI</strong> — a browser image and the database step.</li>
   </ol>
 </div></section>
 

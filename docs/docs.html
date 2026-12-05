@@ -141,7 +141,7 @@ cargo<span class="w"> </span>add<span class="w"> </span>livewire-rust<span class
     <p>The handler for that route returns the page view. The styles and scripts inject themselves into HTML responses when <code>inject_assets</code> is on; the page may also call <code>{{ livewire_styles() }}</code> and <code>{{ livewire_scripts() }}</code> itself, and then injection leaves it alone.</p>
 
     <h2>Or render the component as the page</h2>
-    <p>A page component has no surrounding template: its own view extends the layout, and the route answers with its markup.</p>
+    <p>A page component has no surrounding template: its view is a fragment, and <code>render_page</code> wraps it in the configured or declared layout.</p>
 <pre><code class="language-html+jinja">// the page's view: resources/views/livewire/post-browser.livewire
 <span class="cp">{%</span> <span class="k">extends</span> <span class="s2">"layouts.app"</span> <span class="cp">%}</span>
 <span class="cp">{%</span> <span class="k">block</span> <span class="nv">content</span> <span class="cp">%}</span><span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>Posts<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span><span class="cp">{%</span> <span class="k">endblock</span> <span class="cp">%}</span></code></pre>

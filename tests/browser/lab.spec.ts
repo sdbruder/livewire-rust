@@ -91,7 +91,7 @@ test('the teleported dialog mounts on the body', async ({ page }) => {
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
-test('the island ticks in place, and the scripts ran once for the whole page', async ({ page }) => {
+test('the island ticks in place, and each counter runs its script', async ({ page }) => {
   const errors = await watchConsole(page)
 
   await page.goto('/livewire/lab')
@@ -101,7 +101,7 @@ test('the island ticks in place, and the scripts ran once for the whole page', a
   await page.locator('[data-tick]').click()
   await expect(ticker.locator('[data-count]')).toHaveText('1')
 
-  expect(await windowNumber(page, '__counterScripts')).toBe(1)
+  expect(await windowNumber(page, '__counterScripts')).toBe(3)
   expect(await windowNumber(page, '__labAssets')).toBe(1)
 
   expect(errors, 'the page logs no console errors').toEqual([])
@@ -218,10 +218,17 @@ test('a child mounted by an update is announced before its module runs', async (
   await page.goto('/livewire/lab')
   const card = page.locator('[data-lab-effects]')
 
+  // The child already on the page ran its blocks once through the new effects.
+  await expect.poll(() => windowNumber(page, '__nestedScripts')).toBe(1)
+  await expect.poll(() => windowNumber(page, '__nestedAssets')).toBe(1)
+
   await card.locator('[data-effects-show-child]').click()
   const child = card.locator('[data-child]')
   await expect(child).toHaveCount(1)
   await expect(child).toHaveAttribute('data-child-module', 'loaded')
+  await expect.poll(() => windowNumber(page, '__nestedScripts')).toBe(2)
+  // Assets are page-wide: the key already ran on the first child, so it is not injected again.
+  await expect.poll(() => windowNumber(page, '__nestedAssets')).toBe(1)
 
   expect(
     updates.some((body) => body.includes('"childScriptModules"') && body.includes('"name":"nested-child"')),
