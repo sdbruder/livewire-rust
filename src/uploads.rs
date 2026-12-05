@@ -255,11 +255,6 @@ const DIRECTORY_LIMIT: u64 = 64 * 1024 * 1024;
 /// How long a temporary file may sit unused before the next upload deletes it.
 const UNUSED_LIFETIME_SECONDS: u64 = 60 * 60;
 
-/// Deletes what an abandoned upload left, then the oldest files until the directory fits `max_bytes`.
-///
-/// The upload endpoint is public, so it cannot rely on a scheduled cleanup alone: a burst of
-/// uploads with no visitor would otherwise fill the disk between runs. Deletion is oldest first,
-/// which keeps the newest files — the ones a browser is still working with — longest.
 /// Bounds the directory when the configuration allows it, and reports whether it ran.
 pub(crate) async fn sweep(
     config: &LivewireConfig,
@@ -275,6 +270,11 @@ pub(crate) async fn sweep(
     true
 }
 
+/// Deletes what an abandoned upload left, then the oldest files until the directory fits `max_bytes`.
+///
+/// The upload endpoint is public, so it cannot rely on a scheduled cleanup alone: a burst of
+/// uploads with no visitor would otherwise fill the disk between runs. Deletion is oldest first,
+/// which keeps the newest files — the ones a browser is still working with — longest.
 pub async fn trim(directory: &Path, max_bytes: u64, unused: std::time::Duration) -> std::io::Result<u64> {
     let mut entries = match tokio::fs::read_dir(directory).await {
         Ok(entries) => entries,

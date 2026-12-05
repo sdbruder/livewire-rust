@@ -391,11 +391,16 @@ mod disk_tests {
             .check_disk()
             .expect("no disk means local");
 
-        let mut config = TemporaryFileUpload::default();
-        config.disk = Some("local".to_owned());
-        config.check_disk().expect("`local` is the disk");
+        let local = TemporaryFileUpload {
+            disk: Some("local".to_owned()),
+            ..TemporaryFileUpload::default()
+        };
+        local.check_disk().expect("`local` is the disk");
 
-        config.disk = Some("s3".to_owned());
-        assert!(config.check_disk().is_err(), "a foreign disk must stop boot");
+        let s3 = TemporaryFileUpload {
+            disk: Some("s3".to_owned()),
+            ..TemporaryFileUpload::default()
+        };
+        assert!(s3.check_disk().is_err(), "a foreign disk must stop boot");
     }
 }
