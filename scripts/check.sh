@@ -4,6 +4,17 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+echo "== scripts =="
+for script in scripts/*.sh; do
+    bash -n "$script"
+done
+
+if command -v node >/dev/null 2>&1; then
+    node scripts/check-docs.js docs
+else
+    echo "docs link check skipped: no node"
+fi
+
 echo "== format =="
 cargo fmt --check
 

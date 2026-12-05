@@ -22,6 +22,7 @@ This is a library crate (lib name `livewire`) and its proc-macro crate, consumed
 ## Commands
 
 - Everything: `scripts/check.sh`
+- Remote upkeep: `scripts/watch.sh status`; publish docs with `scripts/site.sh`; release with `scripts/release.sh`; deploy the lab with `scripts/deploy-example.sh`
 - Format: `cargo fmt` (check: `cargo fmt --check`)
 - Lint: `cargo clippy --workspace --all-targets --all-features -- -D warnings`
 - Test: `cargo test --workspace --all-features`

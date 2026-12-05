@@ -85,6 +85,16 @@ cargo test --workspace --all-features
 npm ci && npm run build # rebuilds dist/, byte-identically
 ```
 
+## Maintenance
+
+The recurring remote work has scripts, so it is not retyped each time:
+
+- `scripts/watch.sh status` — versions, latest CI/Pages/publish runs, crates.io, live status codes.
+- `scripts/watch.sh ci|pages|publish|crates` — wait for one of them and fail on a bad conclusion.
+- `scripts/site.sh "message"` — check docs links, commit `docs/`, wait for Pages, probe the live site.
+- `scripts/release.sh X.Y.Z` — grouped release: bump, gate, tag, publish, verify (dry-run supported).
+- `scripts/deploy-example.sh` — cross-build and deploy the lab, syncing the runtime views too.
+
 `AGENTS.md` records the conventions these gates enforce, and `.github/workflows/ci.yml` runs the same
 checks for every push.
 
