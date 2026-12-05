@@ -103,7 +103,7 @@ pub fn register(environment: &mut Environment<'static>) {
             .get::<serde_json::Value>(name)
             .map_or_else(|| Value::from(()), |value| json_value(&value)))
     });
-    environment.add_function("error", error);
+    environment.add_function("error", livewire_error);
     environment.add_function("old", |state: &State, name: &str, default: Option<Value>| {
         let value = old_input(state, name)
             .or_else(|| session(state).and_then(|session| session.old::<serde_json::Value>(name)));
@@ -283,6 +283,27 @@ pub(crate) fn json_value(value: &serde_json::Value) -> Value {
             }
         }
     }
+}
+
+/// `error(field)` reads the batch's own validation errors first, then the framework's bag.
+///
+/// A component render carries `livewire_errors`; a failed validation fills it, so a template sees
+/// the message on the same response, as upstream's `$errors` does in the browser.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "MiniJinja passes keyword arguments by value"
+)]
+fn livewire_error(state: &State<'_, '_>, field: &str, options: Kwargs) -> Result<Value, Error> {
+    let messages = state
+        .lookup("livewire_errors")
+        .and_then(|errors| errors.get_item(&Value::from(field)).ok())
+        .filter(|messages| messages.kind() == ValueKind::Seq);
+
+    if let Some(messages) = messages {
+        return Ok(messages.get_item(&Value::from(0)).unwrap_or_else(|_| Value::from(())));
+    }
+
+    error(state, field, options)
 }
 
 /// `{{ error("email") }}` returns the field's first message from `errors`, or nothing. Fields are

@@ -141,8 +141,8 @@
 <span class="w">    </span><span class="p">}</span>
 <span class="p">}</span></code></pre>
     <p><code>context.validate(self)</code> runs every declared rule against the component's current state. A failure is not an HTTP failure: the messages go to <code>memo.errors</code> in the new snapshot, the response is <code>200</code>, and the component still renders, so the field keeps what the browser typed. <code>context.add_error(field, message)</code> records one message without running a rule.</p>
-    <p><code>memo.errors</code> is an object keyed by field. Each value is one message string. Upstream sends a list per field; this port sends the first message as a plain string, and the client's <code>$errors</code> bag reads the object as it is. Errors belong to the request that produced them, so the next update starts with none.</p>
-    <div class="callout warn"><p>There is no <code>@error</code> directive and the server does not flash old input. The <code>error(field)</code> and <code>old(field)</code> template helpers exist, but nothing fills them from a failed validation: read the messages in the browser from <code>$errors</code>.</p></div>
+    <p><code>memo.errors</code> is an object keyed by field; each value is the list of that field's messages, so the client's <code>$errors.first(field)</code> reads <code>messages[0]</code>. Errors belong to the request that produced them, so the next update starts with none.</p>
+    <div class="callout"><p>A failed validation feeds the <code>error(field)</code> helper on that same render, so the message is in the server HTML as well as in <code>$errors</code>. There is no Blade-style <code>@error</code> block: write <code>{% if error("name") %}</code>. <code>old(field)</code> still reads session old input, which a Livewire update does not flash. A JSON action that validates answers its errors in <code>returnsMeta[index].errors</code>.</p></div>
 
     <h2>Events</h2>
     <p>A listener is declared on the method. The event name reaches the browser in <code>effects.listeners</code>, the client registers it, and a dispatch comes back as <code>__dispatch</code> with the event name and its params.</p>

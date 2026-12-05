@@ -5,6 +5,27 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.5] 2026-12-05
+
+Forms get the rule table they expect, and uploads read the settings they declare.
+
+### Added
+
+- `#[livewire(validate(..))]` maps a broad rule set onto the framework's rules: presence, text,
+  numbers, choice, formats, and files. A rule outside the table is a compile error that names the
+  reference page. See `docs/reference.html#validation` for the list.
+- A failed validation feeds the `error(field)` template helper on the same render, so the message is
+  in the server HTML; a JSON action answers its errors in `returnsMeta[index].errors`.
+
+### Changed
+
+- `temporary_file_upload.cleanup = false` skips the byte trim on each upload, leaving deletion to
+  the application's schedule.
+- `temporary_file_upload.disk` is read: only `local` is supported, and another name stops boot with
+  a message instead of silently storing elsewhere.
+
+## [0.1.4] 2026-12-05
+
 ## [0.1.4] 2026-12-05
 
 Laravel Rust 0.2.0.

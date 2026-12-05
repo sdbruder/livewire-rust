@@ -545,13 +545,16 @@ pub async fn store_with(request: &Request, config: &LivewireConfig) -> Response 
     }
 
     // The endpoint is public: each write also bounds the directory, deleting what an abandoned
-    // upload left behind and the oldest files once the cap is reached.
-    let _ = trim(
-        Path::new(&directory),
-        DIRECTORY_LIMIT,
-        std::time::Duration::from_secs(UNUSED_LIFETIME_SECONDS),
-    )
-    .await;
+    // upload left behind and the oldest files once the cap is reached. `cleanup = false` leaves
+    // that to the application's schedule.
+    if config.temporary_file_upload.cleanup {
+        let _ = trim(
+            Path::new(&directory),
+            DIRECTORY_LIMIT,
+            std::time::Duration::from_secs(UNUSED_LIFETIME_SECONDS),
+        )
+        .await;
+    }
 
     let body = Value::Object(Map::from_iter([("paths".to_owned(), Value::Array(paths))]));
     let mut response = Response::new(body.to_string());

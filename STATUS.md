@@ -67,7 +67,9 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `testing::Testable`: mount, set, call, and assert without HTTP, with marker-aware text assertions | done | `src/testing.rs`, `tests/testing.rs` |
 | Lifecycle hooks: `registry.hook(..)` sees before/after mount, update, and call | done | `src/hooks.rs`, `tests/testing.rs` |
 | Authorization: a policy refuses an action, which answers `403` | done | `tests/livewire.rs` |
-| Validation errors reach the browser through `memo.errors` | done | `tests/testing.rs` |
+| Validation errors reach the browser through `memo.errors`; `error(field)` sees them on the same render; a JSON action answers `returnsMeta[index].errors` | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/validation.rs` |
+| Validation rules: presence, text, numbers, choice, formats, and files (the table in `docs/reference.html`) | done | `tests/validation.rs` |
+| Upload settings: `disk` is validated at boot (local only), and `cleanup = false` skips the per-upload trim | done | `src/provider.rs`, `src/uploads.rs` |
 | Lazy and deferred components render a placeholder with `wire:init="__lazyLoad"`, then their view | done | `tests/livewire.rs` |
 | Island actions answer with `effects.islandFragments` instead of `effects.html`, in the action's mode | done | `tests/livewire.rs`, `cargo test --lib render` |
 | Page components: `page::render_page` mounts a component whose view extends the layout, and it stays live | done | `tests/livewire.rs` |
@@ -121,8 +123,6 @@ than hidden:
 
 - `#[livewire(modelable)]` is parsed, and `memo.bindings` is read by the child-render path, but
   nothing writes it: a modelable child behaves as an ordinary child.
-- `temporary_file_upload.disk` and `.cleanup` are not read. The local disk is the only one, and the
-  schedule from `docs/uploads.md` is the cleanup.
 - A component's JavaScript and CSS module endpoints exist, but neither `scriptModule` nor
   `styleModule` is emitted in the effects, so a module is not loaded by a render.
 - `component_layout` and the `layout`/`title` class options are accepted and inert: a page
@@ -138,36 +138,27 @@ application's suite in `../laravel-rust/tests/…`.
 
 1. **`wire:modelable` bindings.** A reactive prop resets its child and an unchanged child skips its
    render, but a child cannot bind its own field to a parent's: `memo.bindings` and
-   `bindingsDirectives` are absent, so `#[livewire(modelable)]` is recorded and not read. Parent and
-   child state cannot be coupled, which is the first thing a form with a nested editor needs.
+   `bindingsDirectives` are absent, so `#[livewire(modelable)]` is recorded and not read.
 2. **Component JavaScript and CSS modules.** The `/js` and `/css` endpoints exist, but no
    `scriptModule`, `childScriptModules`, `styleModule`, or `globalStyleModule` effect is emitted, so
    a component that ships its own script or stylesheet is not loaded by a render.
-3. **Validation beyond four rules.** Only `required`, `string`, `min_length(n)`, and `max_length(n)`
-   are generated; any other rule is a compile error. Blade's `@error` has no Jinja form: the
-   `error(field)` and `old(field)` helpers exist, but a failed validation does not feed them, so the
-   browser reads `$errors`; a JSON action's validation errors do not go to `returnsMeta` either. A
-   form beyond the four rules validates by hand.
-4. **Upload configuration and S3.** `temporary_file_upload.disk` and `.cleanup` are not read (the
-   local disk and the application's schedule are the only behaviour), only `max:<kilobytes>` of the
-   rules is enforced, and S3 is absent: no presigned uploads and no bucket-lifecycle branch.
-5. **Nullable and collection model references.** `Option<ModelRef<T>>` and `Vec<ModelRef<T>>` are
+3. **Nullable and collection model references.** `Option<ModelRef<T>>` and `Vec<ModelRef<T>>` are
    refused by the macro, so a nullable relation or a list of rows cannot be held directly.
-6. **`component_layout` and the `layout`/`title` options.** Accepted and inert: a page component
+4. **`component_layout` and the `layout`/`title` options.** Accepted and inert: a page component
    extends its layout in its own view instead of declaring one.
-7. **Computed property options.** `#[livewire(computed)]` memoizes per request, but
+5. **Computed property options.** `#[livewire(computed)]` memoizes per request, but
    `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at compile time.
-8. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`);
+6. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`);
    there is no gate or policy object registered once and reused across actions.
-9. **Generator commands.** Form objects themselves work (`tests/forms.rs`); `livewire:form` would
+7. **Generator commands.** Form objects themselves work (`tests/forms.rs`); `livewire:form` would
    write the struct, and `livewire:attribute` has no analogue because behaviour is a macro.
-10. **Placeholder slots for a lazy child.** A lazy child that receives a slot renders that content
-    immediately instead of with the lazy load, which upstream defers.
-11. **`WithPagination` as a trait.** Actions are inherent methods the macro publishes, so a trait
-    cannot add `nextPage`/`previousPage`; each component declares its one-line wrappers.
-12. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
+8. **Placeholder slots for a lazy child.** A lazy child that receives a slot renders that content
+   immediately instead of with the lazy load, which upstream defers.
+9. **`WithPagination` as a trait.** Actions are inherent methods the macro publishes, so a trait
+   cannot add `nextPage`/`previousPage`; each component declares its one-line wrappers.
+10. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
     no PHP application was executed.
-13. **The browser suite is not in CI.** Two spec files with sixteen tests drive Chromium against an
+11. **The browser suite is not in CI.** Two spec files with sixteen tests drive Chromium against an
     isolated SQLite database and pass; CI runs only the server-side gates.
 
 

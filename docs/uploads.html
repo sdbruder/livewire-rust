@@ -141,14 +141,14 @@
     <div class="table-scroll"><table>
       <thead><tr><th>Key</th><th>Default</th><th>Read by this port</th></tr></thead>
       <tbody>
-        <tr><td><code>disk</code></td><td>the default disk</td><td>Recorded only; the file goes to the default local disk</td></tr>
+        <tr><td><code>disk</code></td><td>the default disk</td><td>Read: only <code>local</code> is supported; another name stops boot with a clear error</td></tr>
         <tr><td><code>rules</code></td><td><code>required</code>, <code>file</code>, <code>max:12288</code></td><td>Only <code>max:&lt;kilobytes&gt;</code>; the multipart form requires a file on its own</td></tr>
         <tr><td><code>directory</code></td><td><code>livewire-tmp</code></td><td>Yes, under <code>storage/app/private</code></td></tr>
         <tr><td><code>middleware.max_attempts</code></td><td><code>60</code></td><td>Through <code>config.upload_throttle()</code>, which the route does not apply yet</td></tr>
         <tr><td><code>middleware.decay_seconds</code></td><td><code>60</code></td><td>Same</td></tr>
         <tr><td><code>preview_mimes</code></td><td>16 extensions</td><td>Yes, for the preview endpoint</td></tr>
         <tr><td><code>max_upload_time</code></td><td><code>5</code> minutes</td><td>Yes, as the signed URL's lifetime</td></tr>
-        <tr><td><code>cleanup</code></td><td><code>true</code></td><td>Recorded only; the scheduled task is the application's</td></tr>
+        <tr><td><code>cleanup</code></td><td><code>true</code></td><td>Read: <code>false</code> skips the byte trim on each upload, leaving deletion to your schedule</td></tr>
       </tbody>
     </table></div>
     <p>To read the size rule yourself, <code>livewire::uploads::max_bytes(&amp;config.temporary_file_upload.rules)</code> returns the limit in bytes, or <code>None</code> when no readable <code>max:</code> rule exists.</p>

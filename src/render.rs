@@ -423,6 +423,14 @@ fn render_component(
     component.render_values(&mut data);
     data.remove("__meta__");
     data.extend(component.computed_values(id));
+    // The template's `error(field)` helper reads this, so a failed validation is visible in the
+    // server-rendered markup as it is in `$errors`.
+    if let Some(errors) = request
+        .read(id, |state| state.errors.clone())
+        .filter(|errors| !errors.is_empty())
+    {
+        data.insert("livewire_errors".to_owned(), Value::Object(errors));
+    }
 
     let _rendering = request.push_rendering(id);
 
@@ -1152,9 +1160,24 @@ pub async fn update(
         });
 
         match outcome {
-            Ok(value) => returns.push(value.unwrap_or(Value::Null)),
-            Err(LivewireError::ValidationFailed { .. }) => {
-                // The messages are already in the snapshot's memo; nothing else to answer.
+            Ok(value) => {
+                // A JSON action that validated records its errors in the batch state; they ride
+                // in the call's own slot, as upstream answers them.
+                if json
+                    && let Some(errors) = request
+                        .read(&id, |state| state.errors.clone())
+                        .filter(|errors| !errors.is_empty())
+                {
+                    returns_meta.insert(index.to_string(), serde_json::json!({ "errors": errors }));
+                }
+                returns.push(value.unwrap_or(Value::Null));
+            }
+            Err(LivewireError::ValidationFailed { errors }) => {
+                // The messages are in the snapshot's memo; a JSON call also answers them in its
+                // slot, as upstream does.
+                if json {
+                    returns_meta.insert(index.to_string(), serde_json::json!({ "errors": errors }));
+                }
                 returns.push(Value::Null);
                 vetoed = true;
             }

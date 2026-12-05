@@ -327,32 +327,192 @@ fn rule_constructor(rule: &str) -> syn::Result<TokenStream2> {
         None => (rule, None),
     };
 
+    fn literal(value: &str) -> TokenStream2 {
+        let value = value.trim().trim_matches('"');
+        let literal = syn::LitStr::new(value, proc_macro2::Span::call_site());
+        quote!(#literal)
+    }
+
+    fn list(value: &str) -> Vec<TokenStream2> {
+        value
+            .split(['|', ','])
+            .map(str::trim)
+            .filter(|item| !item.is_empty())
+            .map(literal)
+            .collect()
+    }
+
+    fn number(value: &str) -> syn::Result<TokenStream2> {
+        value
+            .trim()
+            .parse::<i64>()
+            .map(|number| quote!(#number))
+            .map_err(|_| syn::Error::new(proc_macro2::Span::call_site(), "this rule takes a whole number"))
+    }
+
     let path = match (name, argument) {
         ("required", None) => quote!(::livewire::__private::Rule::required()),
         ("string", None) => quote!(::livewire::__private::Rule::string()),
-        ("min_length", Some(length)) => {
-            let length: usize = length.parse().map_err(|_| {
-                syn::Error::new(
-                    proc_macro2::Span::call_site(),
-                    "`min_length` takes a number: write `validate(min_length(3))`",
-                )
-            })?;
+        ("email", None) => quote!(::livewire::__private::Rule::email()),
+        ("accepted", None) => quote!(::livewire::__private::Rule::accepted()),
+        ("declined", None) => quote!(::livewire::__private::Rule::declined()),
+        ("filled", None) => quote!(::livewire::__private::Rule::filled()),
+        ("present", None) => quote!(::livewire::__private::Rule::present()),
+        ("missing", None) => quote!(::livewire::__private::Rule::missing()),
+        ("date", None) => quote!(::livewire::__private::Rule::date()),
+        ("uuid", None) => quote!(::livewire::__private::Rule::uuid()),
+        ("ip", None) => quote!(::livewire::__private::Rule::ip()),
+        ("json", None) => quote!(::livewire::__private::Rule::json()),
+        ("alpha", None) => quote!(::livewire::__private::Rule::alpha()),
+        ("alpha_dash", None) => quote!(::livewire::__private::Rule::alpha_dash()),
+        ("alpha_num", None) => quote!(::livewire::__private::Rule::alpha_num()),
+        ("ascii", None) => quote!(::livewire::__private::Rule::ascii()),
+        ("lowercase", None) => quote!(::livewire::__private::Rule::lowercase()),
+        ("uppercase", None) => quote!(::livewire::__private::Rule::uppercase()),
+        ("confirmed", None) => quote!(::livewire::__private::Rule::confirmed()),
+        ("file", None) => quote!(::livewire::__private::Rule::file()),
+        ("image", None) => quote!(::livewire::__private::Rule::image()),
+        ("bail", None) => quote!(::livewire::__private::Rule::bail()),
+        ("boolean", None) => {
+            quote!(::livewire::__private::Rule::one_of(["0", "1", "true", "false"]))
+        }
+        ("integer", None) => quote!(::livewire::__private::Rule::regex("^-?[0-9]+$").expect("a whole-number pattern")),
+        ("numeric", None) => {
+            quote!(::livewire::__private::Rule::regex(r"^-?[0-9]+(?:\.[0-9]+)?$").expect("a number pattern"))
+        }
+        ("url", None) => quote!(::livewire::__private::Rule::url(["http", "https"])),
+        ("url", Some(schemes)) => {
+            let schemes = list(schemes);
+            quote!(::livewire::__private::Rule::url([#(#schemes),*]))
+        }
+        ("min_length", Some(value)) => {
+            let length: usize = value
+                .parse()
+                .map_err(|_| syn::Error::new(proc_macro2::Span::call_site(), "`min_length` takes a number"))?;
             quote!(::livewire::__private::Rule::min_length(#length))
         }
-        ("max_length", Some(length)) => {
-            let length: usize = length.parse().map_err(|_| {
+        ("max_length", Some(value)) => {
+            let length: usize = value
+                .parse()
+                .map_err(|_| syn::Error::new(proc_macro2::Span::call_site(), "`max_length` takes a number"))?;
+            quote!(::livewire::__private::Rule::max_length(#length))
+        }
+        ("digits", Some(value)) => {
+            let count: usize = value
+                .parse()
+                .map_err(|_| syn::Error::new(proc_macro2::Span::call_site(), "`digits` takes a number"))?;
+            quote!(::livewire::__private::Rule::digits(#count))
+        }
+        ("min_value", Some(value)) => {
+            let n = number(value)?;
+            quote!(::livewire::__private::Rule::min_value(#n))
+        }
+        ("max_value", Some(value)) => {
+            let n = number(value)?;
+            quote!(::livewire::__private::Rule::max_value(#n))
+        }
+        ("gt", Some(value)) => {
+            let n = number(value)?;
+            quote!(::livewire::__private::Rule::gt(#n))
+        }
+        ("gte", Some(value)) => {
+            let n = number(value)?;
+            quote!(::livewire::__private::Rule::gte(#n))
+        }
+        ("lt", Some(value)) => {
+            let n = number(value)?;
+            quote!(::livewire::__private::Rule::lt(#n))
+        }
+        ("lte", Some(value)) => {
+            let n = number(value)?;
+            quote!(::livewire::__private::Rule::lte(#n))
+        }
+        ("multiple_of", Some(value)) => {
+            let n = number(value)?;
+            quote!(::livewire::__private::Rule::multiple_of(#n))
+        }
+        ("between", Some(value)) => {
+            let (min, max) = value.split_once(',').ok_or_else(|| {
                 syn::Error::new(
                     proc_macro2::Span::call_site(),
-                    "`max_length` takes a number: write `validate(max_length(255))`",
+                    "`between` takes two numbers: write `validate(between(1, 10))`",
                 )
             })?;
-            quote!(::livewire::__private::Rule::max_length(#length))
+            let min = number(min)?;
+            let max = number(max)?;
+            quote!(::livewire::__private::Rule::between(#min, #max))
+        }
+        ("one_of", Some(value)) | ("in", Some(value)) => {
+            let items = list(value);
+            quote!(::livewire::__private::Rule::one_of([#(#items),*]))
+        }
+        ("not_one_of", Some(value)) | ("not_in", Some(value)) => {
+            let items = list(value);
+            quote!(::livewire::__private::Rule::not_one_of([#(#items),*]))
+        }
+        ("mimes", Some(value)) => {
+            let items = list(value);
+            quote!(::livewire::__private::Rule::mimes([#(#items),*]))
+        }
+        ("extensions", Some(value)) => {
+            let items = list(value);
+            quote!(::livewire::__private::Rule::extensions([#(#items),*]))
+        }
+        ("starts_with", Some(value)) => {
+            let items = list(value);
+            quote!(::livewire::__private::Rule::starts_with([#(#items),*]))
+        }
+        ("ends_with", Some(value)) => {
+            let items = list(value);
+            quote!(::livewire::__private::Rule::ends_with([#(#items),*]))
+        }
+        ("same", Some(field)) => {
+            let field = literal(field);
+            quote!(::livewire::__private::Rule::same(#field))
+        }
+        ("different", Some(field)) => {
+            let field = literal(field);
+            quote!(::livewire::__private::Rule::different(#field))
+        }
+        ("after", Some(date)) => {
+            let date = literal(date);
+            quote!(::livewire::__private::Rule::after(#date))
+        }
+        ("before", Some(date)) => {
+            let date = literal(date);
+            quote!(::livewire::__private::Rule::before(#date))
+        }
+        ("after_or_equal", Some(date)) => {
+            let date = literal(date);
+            quote!(::livewire::__private::Rule::after_or_equal(#date))
+        }
+        ("before_or_equal", Some(date)) => {
+            let date = literal(date);
+            quote!(::livewire::__private::Rule::before_or_equal(#date))
+        }
+        ("date_equals", Some(date)) => {
+            let date = literal(date);
+            quote!(::livewire::__private::Rule::date_equals(#date))
+        }
+        ("date_format", Some(formats)) => {
+            let formats = list(formats);
+            quote!(::livewire::__private::Rule::date_format([#(#formats),*])
+                .expect("a valid date format"))
+        }
+        ("regex", Some(pattern)) => {
+            let pattern = literal(pattern);
+            quote!(::livewire::__private::Rule::regex(#pattern)
+                .expect("a valid regular expression"))
+        }
+        ("not_regex", Some(pattern)) => {
+            let pattern = literal(pattern);
+            quote!(::livewire::__private::Rule::not_regex(#pattern)
+                .expect("a valid regular expression"))
         }
         _ => {
             return Err(syn::Error::new(
                 proc_macro2::Span::call_site(),
-                "unsupported validation rule: this port generates `required`, `string`, \
-                 `min_length(n)`, and `max_length(n)`",
+                format!("unsupported validation rule `{name}`; the supported list is in docs/reference.html"),
             ));
         }
     };
