@@ -96,7 +96,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | An update's snapshot carries the page's path, method, and origin — whatever method rendered the page — and another origin is refused | done | `tests/livewire.rs` |
 | A `PersistentMiddleware` guard runs on every update of the page it names | done | `tests/livewire.rs` |
 | Expired temporary uploads are pruned, and a fresh one survives | done | `src/uploads.rs` (unit) |
-| S3/disk storage: writes, deletes, previews, and scheduled pruning go through the configured `filesystems` disk | done | `cargo test --test livewire upload`, `cargo test --lib s3` |
+| S3/disk storage: writes, deletes, previews, and scheduled pruning go through the configured `filesystems` disk; S3 uploads are server-proxied | done | `cargo test --test livewire upload`, `cargo test --lib s3` |
 | `livewire:configure-s3-upload-cleanup` adds a one-day bucket lifecycle for the temporary prefix | done | `cargo check --all-features`, `cargo test --lib s3` |
 | Lifecycle hooks run in registration order and report what each event knows | done | `cargo test --lib hooks` |
 | `page::render_page` names the component it could not find | done | `cargo test --lib page` |
@@ -131,7 +131,11 @@ gap, not a placeholder; nothing below is faked or stubbed.
    request, but `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at
    compile time. Rendering is synchronous while the framework cache is async, so this needs an
    async render phase rather than a local patch.
-2. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
+2. **Direct S3 uploads.** (return medium / effort high) Upstream answers with
+   `upload:generatedSignedUrlForS3`, and the browser PUTs to a presigned bucket URL; it also refuses
+   multiple files. This port writes every upload through its own multipart endpoint, so the bytes
+   cross the application and that path is unused.
+3. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
    sources, cited per field; no PHP application was executed.
 
 ## Running it

@@ -156,6 +156,7 @@
     <thead><tr><th>Gap</th><th>Return / effort</th><th>Consequence</th></tr></thead>
     <tbody>
       <tr><td><code>computed(cache, persist, seconds, key, tags)</code> is refused at compile time</td><td>medium / high</td><td>computed values memoize per request only</td></tr>
+      <tr><td>S3 uploads are server-proxied</td><td>medium / high</td><td>upstream presigns a direct bucket PUT and refuses multiple files; this port streams every upload through the app</td></tr>
       <tr><td>The fixtures cite the pinned PHP sources; no PHP application was executed</td><td>low / high</td><td>protocol shapes are verified against source text, not against an oracle</td></tr>
     </tbody>
   </table></div>
@@ -167,6 +168,7 @@
   <p class="section-lede">The same order, as work. Nothing here is a redesign; each item closes a gap the table above or <code>STATUS.md</code> names.</p>
   <ol class="steps">
     <li><strong>Computed options</strong> — <code>cache</code>, <code>persist</code>, and their keys.</li>
+    <li><strong>Direct S3 uploads</strong> — a presigned PUT and the upstream multiple-file refusal.</li>
     <li><strong>A PHP oracle run</strong> — regenerate the protocol fixtures from the pinned application, if its dependencies install.</li>
   </ol>
 </div></section>

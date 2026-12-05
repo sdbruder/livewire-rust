@@ -3,7 +3,8 @@
 **Status.** The local upload path is implemented: the signed URL, temporary storage on any configured disk, the four client
 calls, the configured size limit, the preview route, byte and age pruning, and the demo with its
 browser test. An S3 disk stores the object server-side, redirects previews to a bucket temporary
-URL, and gets a lifecycle rule from the cleanup command. Streaming is implemented as described
+URL, and gets a lifecycle rule from the cleanup command. Upstream's direct presigned S3 upload is
+not implemented: the browser still posts to Livewire's multipart endpoint. Streaming is implemented as described
 below. The configured file rules are
 enforced before a byte is written: `required`, `file`, `image`, `mimes`, `mimetypes`, `max`, `min`,
 and `between`; a rule the port does not know is still ignored rather than guessed.
@@ -78,9 +79,10 @@ without `_finishUpload` the property never holds the file.
   `../` in a filename cannot escape the directory. `client_name` is kept only for display.
 - **No `livewire-file:` synthesizer.** The value is a string in the property; a
   synthesizer becomes worthwhile only when the property must hydrate into a typed handle.
-- **No presigned S3 upload.** Upstream posts the multipart form to Livewire and stores the object
-  server-side, so `upload:generatedSignedUrlForS3` is not used; the disk only changes where the
-  server writes and how a preview is served.
+- **No direct presigned S3 upload.** Upstream dispatches `upload:generatedSignedUrlForS3` and the
+  browser PUTs to the bucket, refusing multiple files. This port instead posts the multipart form to
+  Livewire and writes server-side, so `upload:generatedSignedUrlForS3` is unused. That is a parity
+  gap, not an upstream behavior.
 
 ## Streaming, separately
 
