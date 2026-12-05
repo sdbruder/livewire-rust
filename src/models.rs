@@ -107,6 +107,57 @@ impl<T: Model> ModelRef<T> {
     }
 }
 
+/// The metadata a model reference carries: the key and the class.
+fn meta<T: Model>() -> Map<String, Value> {
+    let mut meta = Map::new();
+    meta.insert("s".to_owned(), Value::from(KEY));
+    meta.insert("class".to_owned(), Value::from(T::META.morph));
+
+    meta
+}
+
+/// An absent relation crosses as `null` with the same class, and hydrates back to `None`.
+impl<T: Model> Synth for Option<ModelRef<T>> {
+    const KEY: &'static str = KEY;
+
+    fn dehydrate(&self) -> Option<(Value, Map<String, Value>)> {
+        match self {
+            Some(reference) => reference.dehydrate(),
+            None => Some((Value::Null, meta::<T>())),
+        }
+    }
+
+    fn hydrate(value: &Value, meta: Option<&Map<String, Value>>) -> SynthResult<Self> {
+        if value.is_null() {
+            return Ok(None);
+        }
+
+        ModelRef::<T>::hydrate(value, meta).map(Some)
+    }
+}
+
+/// A list of references crosses as a list of keys; hydration rebuilds each reference.
+impl<T: Model> Synth for Vec<ModelRef<T>> {
+    const KEY: &'static str = KEY;
+
+    fn dehydrate(&self) -> Option<(Value, Map<String, Value>)> {
+        let keys = self
+            .iter()
+            .map(|reference| reference.dehydrate().map(|(value, _)| value).unwrap_or(Value::Null))
+            .collect::<Vec<_>>();
+
+        Some((Value::Array(keys), meta::<T>()))
+    }
+
+    fn hydrate(value: &Value, meta: Option<&Map<String, Value>>) -> SynthResult<Self> {
+        let keys = value
+            .as_array()
+            .ok_or_else(|| SynthError::corrupt("a list of references is an array of keys"))?;
+
+        keys.iter().map(|key| ModelRef::<T>::hydrate(key, meta)).collect()
+    }
+}
+
 impl<T: Model> Synth for ModelRef<T> {
     const KEY: &'static str = KEY;
 

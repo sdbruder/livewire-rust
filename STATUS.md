@@ -81,7 +81,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `#[livewire(validate(..))]` rules run against the component, and a failure renders with `memo.errors` | done | `tests/validation.rs`, `tests/livewire.rs` |
 | An `async fn` action is awaited, so its body runs rather than being dropped | done | `tests/async_actions.rs` |
 | Pagination: a component pages with the framework's `paginate`, and a page past the end clamps | done | `tests/livewire.rs` |
-| Model synths: `#[livewire(model)]` sends a reference, fetches the row before render, and 404s a missing row | done | `tests/models.rs`, `tests/livewire.rs` |
+| Model synths: `#[livewire(model)]` sends a reference, fetches the row before render, and 404s a missing row; `Option<ModelRef<T>>` crosses as `null` or a key, and `Vec<ModelRef<T>>` as its keys | done | `tests/models.rs`, `tests/lab.rs`, `tests/livewire.rs` |
 | A `wire:model` form string reads into a typed field, so `"4"` reaches an `i32` | done | `cargo test --lib coerce`, `tests/browser` |
 | An update's markup carries `wire:id`, `wire:snapshot`, and `wire:effects`, so the client keeps the component | done | `tests/browser` |
 | The client's `__lazyLoad` and `__lazyLoadIsland` reach the dispatcher | done | `tests/browser` |
@@ -142,25 +142,23 @@ application's suite in `../laravel-rust/tests/…`.
 2. **Component JavaScript and CSS modules.** The `/js` and `/css` endpoints exist, but no
    `scriptModule`, `childScriptModules`, `styleModule`, or `globalStyleModule` effect is emitted, so
    a component that ships its own script or stylesheet is not loaded by a render.
-3. **Nullable and collection model references.** `Option<ModelRef<T>>` and `Vec<ModelRef<T>>` are
-   refused by the macro, so a nullable relation or a list of rows cannot be held directly.
-4. **Upload storage breadth.** S3 is absent: no presigned uploads and no bucket-lifecycle branch.
+3. **Upload storage breadth.** S3 is absent: no presigned uploads and no bucket-lifecycle branch.
    Of the configured upload rules, only `max:<kilobytes>` is read.
-5. **`component_layout` and the `layout`/`title` options.** Accepted and inert: a page component
+4. **`component_layout` and the `layout`/`title` options.** Accepted and inert: a page component
    extends its layout in its own view instead of declaring one.
-6. **Computed property options.** `#[livewire(computed)]` memoizes per request, but
+5. **Computed property options.** `#[livewire(computed)]` memoizes per request, but
    `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at compile time.
-7. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`);
+6. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`);
    there is no gate or policy object registered once and reused across actions.
-8. **Generator commands.** Form objects themselves work (`tests/forms.rs`); `livewire:form` would
+7. **Generator commands.** Form objects themselves work (`tests/forms.rs`); `livewire:form` would
    write the struct, and `livewire:attribute` has no analogue because behaviour is a macro.
-9. **Placeholder slots for a lazy child.** A lazy child that receives a slot renders that content
+8. **Placeholder slots for a lazy child.** A lazy child that receives a slot renders that content
    immediately instead of with the lazy load, which upstream defers.
-10. **`WithPagination` as a trait.** Actions are inherent methods the macro publishes, so a trait
+9. **`WithPagination` as a trait.** Actions are inherent methods the macro publishes, so a trait
    cannot add `nextPage`/`previousPage`; each component declares its one-line wrappers.
-11. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
+10. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
     no PHP application was executed.
-12. **The browser suite is not in CI.** Two spec files with sixteen tests drive Chromium against an
+11. **The browser suite is not in CI.** Two spec files with sixteen tests drive Chromium against an
     isolated SQLite database and pass; CI runs only the server-side gates.
 
 

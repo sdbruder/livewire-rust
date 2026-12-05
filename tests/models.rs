@@ -80,3 +80,71 @@ fn a_refused_row_keeps_the_key_it_asked_for() {
     );
     assert!(reference.get().is_none());
 }
+
+#[test]
+fn an_optional_reference_crosses_as_null_or_a_key() {
+    let absent: Option<ModelRef<Widget>> = None;
+    let (value, meta) = absent.dehydrate().expect("a wire form");
+    assert_eq!(value, Value::Null);
+    assert_eq!(meta["class"], json!("widget"));
+    assert!(
+        Option::<ModelRef<Widget>>::hydrate(&Value::Null, Some(&meta))
+            .expect("null hydrates")
+            .is_none()
+    );
+
+    let present = Some(ModelRef::<Widget>::referencing(3));
+    let (value, _) = present.dehydrate().expect("a wire form");
+    assert_eq!(value, json!(3));
+    let hydrated = Option::<ModelRef<Widget>>::hydrate(&json!(3), Some(&meta)).expect("a key hydrates");
+    assert_eq!(hydrated.expect("some").key(), Some(&3));
+}
+
+#[test]
+fn a_list_of_references_crosses_as_keys() {
+    let list = vec![ModelRef::<Widget>::referencing(1), ModelRef::<Widget>::referencing(2)];
+    let (value, meta) = list.dehydrate().expect("a wire form");
+    assert_eq!(value, json!([1, 2]));
+    assert_eq!(meta["class"], json!("widget"));
+
+    let hydrated = Vec::<ModelRef<Widget>>::hydrate(&json!([4, 5]), Some(&meta)).expect("keys hydrate");
+    let keys: Vec<_> = hydrated
+        .iter()
+        .filter_map(|reference| reference.key().copied())
+        .collect();
+    assert_eq!(keys, [4, 5]);
+}
+
+/// A component holding each shape a model field may declare.
+#[derive(Default, livewire::LivewireComponent)]
+#[livewire(inline = "<div></div>")]
+struct Holder {
+    #[livewire(model)]
+    single: ModelRef<Widget>,
+    #[livewire(model)]
+    maybe: Option<ModelRef<Widget>>,
+    #[livewire(model)]
+    many: Vec<ModelRef<Widget>>,
+}
+
+#[test]
+fn each_shape_crosses_the_wire() {
+    use livewire::component::LivewireState as _;
+
+    let holder = Holder {
+        maybe: Some(ModelRef::<Widget>::referencing(2)),
+        many: vec![ModelRef::<Widget>::referencing(1), ModelRef::<Widget>::referencing(3)],
+        ..Holder::default()
+    };
+
+    let mut data = Map::new();
+    holder.dehydrate_fields(&mut data);
+
+    assert_eq!(data["single"], Value::Null, "an absent reference crosses as null");
+    assert_eq!(data["maybe"], json!(2), "an optional reference crosses as its key");
+    assert_eq!(data["many"], json!([1, 3]), "a list crosses as its keys");
+
+    let meta = data["__meta__"].as_object().expect("metadata");
+    assert_eq!(meta["maybe"]["class"], json!("widget"));
+    assert_eq!(meta["many"]["s"], json!("mdl"));
+}

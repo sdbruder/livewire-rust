@@ -531,19 +531,47 @@ fn synth_type(ty: &syn::Type, options: &FieldOptions) -> syn::Result<Option<Toke
         return Ok(None);
     }
 
-    let model = model_type(ty)?;
+    // Every shape over `ModelRef` implements `Synth`, so the declared type is the synthesizer.
+    model_type(ty)?;
 
-    Ok(Some(quote!(::livewire::models::ModelRef<#model>)))
+    Ok(Some(quote!(#ty)))
 }
 
-/// The model type inside `ModelRef<T>`, which a `model` field must declare.
-fn model_type(ty: &syn::Type) -> syn::Result<syn::Type> {
+/// The shape a `model` field declares.
+#[derive(Clone, Copy, PartialEq)]
+enum ModelShape {
+    /// `ModelRef<T>`.
+    Plain,
+    /// `Option<ModelRef<T>>`.
+    Optional,
+    /// `Vec<ModelRef<T>>`.
+    List,
+}
+
+/// The model type inside a `model` field's declaration, and the shape around it.
+fn model_type(ty: &syn::Type) -> syn::Result<(syn::Type, ModelShape)> {
     let wrong = || {
         syn::Error::new_spanned(
             ty,
-            "a `model` field is declared as `ModelRef<Model>`, as in `pub post: ModelRef<Post>`",
+            "a `model` field is declared as `ModelRef<Model>`, `Option<ModelRef<Model>>`, or \
+             `Vec<ModelRef<Model>>`, as in `pub post: ModelRef<Post>`",
         )
     };
+
+    fn single_type(segment: &syn::PathSegment) -> syn::Result<syn::Type> {
+        let syn::PathArguments::AngleBracketed(arguments) = &segment.arguments else {
+            return Err(syn::Error::new_spanned(segment, "expected exactly one type argument"));
+        };
+
+        arguments
+            .args
+            .iter()
+            .find_map(|argument| match argument {
+                syn::GenericArgument::Type(ty) => Some(ty.clone()),
+                _ => None,
+            })
+            .ok_or_else(|| syn::Error::new_spanned(segment, "expected exactly one type argument"))
+    }
 
     let syn::Type::Path(path) = ty else {
         return Err(wrong());
@@ -551,22 +579,24 @@ fn model_type(ty: &syn::Type) -> syn::Result<syn::Type> {
 
     let segment = path.path.segments.last().ok_or_else(wrong)?;
 
-    if segment.ident != "ModelRef" {
-        return Err(wrong());
+    match segment.ident.to_string().as_str() {
+        "ModelRef" => Ok((single_type(segment)?, ModelShape::Plain)),
+        "Option" | "Vec" => {
+            let shape = if segment.ident == "Option" {
+                ModelShape::Optional
+            } else {
+                ModelShape::List
+            };
+            let inner = single_type(segment)?;
+            let (model, inner_shape) = model_type(&inner)?;
+            if inner_shape != ModelShape::Plain {
+                return Err(wrong());
+            }
+
+            Ok((model, shape))
+        }
+        _ => Err(wrong()),
     }
-
-    let syn::PathArguments::AngleBracketed(arguments) = &segment.arguments else {
-        return Err(wrong());
-    };
-
-    arguments
-        .args
-        .iter()
-        .find_map(|argument| match argument {
-            syn::GenericArgument::Type(ty) => Some(ty.clone()),
-            _ => None,
-        })
-        .ok_or_else(wrong)
 }
 
 fn parse_rules(content: ParseStream<'_>) -> syn::Result<Vec<String>> {
@@ -684,15 +714,46 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
         .iter()
         .filter(|(_, _, options)| options.model)
         .map(|(ident, ty, _)| {
-            let model = model_type(ty)?;
+            let (model, shape) = model_type(ty)?;
 
-            Ok(quote! {
-                if let ::core::option::Option::Some(key) = self.#ident.unresolved().cloned() {
-                    let found = <#model>::query().find(key).await.map_err(|error| {
-                        ::livewire::error::LivewireError::Database { message: error.to_string() }
-                    })?;
-                    self.#ident.found(found)?;
-                }
+            Ok(match shape {
+                ModelShape::Plain => quote! {
+                    if let ::core::option::Option::Some(key) = self.#ident.unresolved().cloned() {
+                        let found = <#model>::query().find(key).await.map_err(|error| {
+                            ::livewire::error::LivewireError::Database { message: error.to_string() }
+                        })?;
+                        self.#ident.found(found)?;
+                    }
+                },
+                ModelShape::Optional => quote! {
+                    if let ::core::option::Option::Some(key) = self
+                        .#ident
+                        .as_ref()
+                        .and_then(|reference| reference.unresolved())
+                        .cloned()
+                    {
+                        let found = <#model>::query().find(key).await.map_err(|error| {
+                            ::livewire::error::LivewireError::Database { message: error.to_string() }
+                        })?;
+                        let mut reference = ::livewire::models::ModelRef::<#model>::referencing(key);
+                        reference.found(found)?;
+                        self.#ident = ::core::option::Option::Some(reference);
+                    }
+                },
+                ModelShape::List => quote! {
+                    let mut resolved = ::std::vec::Vec::with_capacity(self.#ident.len());
+                    for reference in &self.#ident {
+                        let mut reference = reference.clone();
+                        if let ::core::option::Option::Some(key) = reference.unresolved().cloned() {
+                            let found = <#model>::query().find(key).await.map_err(|error| {
+                                ::livewire::error::LivewireError::Database { message: error.to_string() }
+                            })?;
+                            reference.found(found)?;
+                        }
+                        resolved.push(reference);
+                    }
+                    self.#ident = resolved;
+                },
             })
         })
         .collect::<syn::Result<Vec<_>>>()?;
@@ -700,18 +761,44 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
     let render_models = fields
         .iter()
         .filter(|(_, _, options)| options.model)
-        .map(|(ident, _, _)| {
+        .map(|(ident, ty, _)| {
             let name = ident.to_string();
+            let shape = model_type(ty).map(|(_, shape)| shape);
 
-            quote! {
-                if let ::core::option::Option::Some(row) = self.#ident.get()
-                    && let ::core::result::Result::Ok(value) = ::livewire::__private::serde_json::to_value(row)
-                {
-                    data.insert(::std::string::String::from(#name), value);
-                }
-            }
+            Ok(match shape? {
+                ModelShape::Plain => quote! {
+                    if let ::core::option::Option::Some(row) = self.#ident.get()
+                        && let ::core::result::Result::Ok(value) = ::livewire::__private::serde_json::to_value(row)
+                    {
+                        data.insert(::std::string::String::from(#name), value);
+                    }
+                },
+                ModelShape::Optional => quote! {
+                    match self.#ident.as_ref().and_then(|reference| reference.get()) {
+                        ::core::option::Option::Some(row) => {
+                            if let ::core::result::Result::Ok(value) =
+                                ::livewire::__private::serde_json::to_value(row)
+                            {
+                                data.insert(::std::string::String::from(#name), value);
+                            }
+                        }
+                        ::core::option::Option::None => {
+                            data.insert(::std::string::String::from(#name), ::livewire::__private::serde_json::Value::Null);
+                        }
+                    }
+                },
+                ModelShape::List => quote! {
+                    let rows = self
+                        .#ident
+                        .iter()
+                        .filter_map(|reference| reference.get())
+                        .filter_map(|row| ::livewire::__private::serde_json::to_value(row).ok())
+                        .collect::<::std::vec::Vec<_>>();
+                    data.insert(::std::string::String::from(#name), ::livewire::__private::serde_json::Value::Array(rows));
+                },
+            })
         })
-        .collect::<Vec<_>>();
+        .collect::<syn::Result<Vec<_>>>()?;
 
     let wire_fields = fields
         .iter()

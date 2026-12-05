@@ -5,6 +5,20 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.6] 2026-12-05
+
+A `model` field may declare a nullable relation or a list.
+
+### Added
+
+- `Option<ModelRef<T>>` crosses as `null` or a key and hydrates back to `None`; the pipeline
+  fetches a present key before the render.
+- `Vec<ModelRef<T>>` crosses as its keys; every unresolved row is fetched, in order, before the
+  render.
+- The demo application renders both shapes at `/livewire/model-shapes`.
+
+## [0.1.5] 2026-12-05
+
 ## [0.1.5] 2026-12-05
 
 Forms get the rule table they expect, and uploads read the settings they declare.

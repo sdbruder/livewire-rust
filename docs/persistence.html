@@ -106,7 +106,15 @@
       </tbody>
     </table></div>
 
-    <h2>The wire form of a reference</h2>
+    <h2>Optional and list references</h2>
+    <p>A `model` field may also declare `Option<ModelRef<T>>` or `Vec<ModelRef<T>>`. An absent relation crosses as `null` with the same class, a list crosses as its keys, and the pipeline fetches every unresolved key before the render.</p>
+<pre><code class="language-rust"><span class="cp">#[livewire(model)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="n">maybe</span><span class="p">:</span><span class="w"> </span><span class="nc">Option</span><span class="p">&lt;</span><span class="nc">ModelRef</span><span class="p">&lt;</span><span class="nc">Post</span><span class="p">&gt;&gt;,</span>
+<span class="cp">#[livewire(model)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="n">many</span><span class="p">:</span><span class="w"> </span><span class="nc">Vec</span><span class="p">&lt;</span><span class="nc">ModelRef</span><span class="p">&lt;</span><span class="nc">Post</span><span class="p">&gt;&gt;,</span></code></pre>
+    <p>The demo application renders both shapes live at <a href="https://livewire-rust-example.bruder.com.br/livewire/model-shapes">/livewire/model-shapes ↗</a>.</p>
+
+<h2>The wire form of a reference</h2>
     <p>The key is the field's value, and the metadata rides beside it in <code>data.__meta__</code>. The row is not sent.</p>
     <pre><code class="language-json"><span class="nt">"data"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nt">"post"</span><span class="p">:</span><span class="w"> </span><span class="mi">12</span><span class="p">,</span>
