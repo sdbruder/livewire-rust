@@ -157,7 +157,6 @@
     <tbody>
       <tr><td><code>#[livewire(modelable)]</code> is parsed, and <code>memo.bindings</code> is read but never written</td><td>a modelable child behaves as an ordinary child; parent and child state cannot be coupled</td></tr>
       <tr><td>The module endpoints exist, but no <code>scriptModule</code> or <code>styleModule</code> effect is emitted</td><td>a component that ships its own JavaScript or CSS is not loaded by a render</td></tr>
-      <tr><td>S3 storage is absent</td><td>no presigned uploads, and no bucket-lifecycle branch in the cleanup command</td></tr>
       <tr><td><code>Option&lt;ModelRef&lt;T&gt;&gt;</code> and <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code> are refused by the macro</td><td>a nullable relation is a defaulted reference that reports <code>None</code>; a list of rows cannot be held</td></tr>
       <tr><td>S3 storage is absent, and only <code>max:&lt;kilobytes&gt;</code> of the upload rules is read</td><td>no presigned uploads or bucket-lifecycle cleanup; upload validation is size only</td></tr>
       <tr><td><code>component_layout</code> and the <code>layout</code>/<code>title</code> options are inert</td><td>a page component extends a layout in its own view</td></tr>
