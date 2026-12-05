@@ -23,6 +23,7 @@
         <button type="button" wire:click="increment" data-increment>+</button>
         <button type="button" wire:click="decrement" data-decrement>-</button>
         <button type="button" wire:click="add(10)" data-add>+10</button>
+        <button type="button" wire:click="gated_live" data-gated-live>Gated +1</button>
         <button type="button" wire:click="reset" data-reset>Reset</button>
         <button type="button" wire:click="announce" data-announce>Announce</button>
         <button type="button" wire:click="celebrate" data-celebrate>Celebrate</button>

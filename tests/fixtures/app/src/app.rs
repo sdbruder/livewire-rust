@@ -91,6 +91,9 @@ pub fn configure() -> ApplicationBuilder {
                             .and_then(|request| request.header("x-open").map(str::to_owned))
                             .is_some_and(|value| value == "1")
                     });
+                    // The live lab's button: the passing gate is visible in the browser, and the
+                    // missing and refusing gates stay in the HTTP tests.
+                    components.gate("counter-live", |_request| async { true });
                     // `{{ code("rust", "01-counter.rs") }}` highlights a lab snippet.
                     components.templates(crate::highlight::register);
                 },

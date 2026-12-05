@@ -9,5 +9,13 @@
 
     <p data-photo>{{ photo }}</p>
 
+    {% if ".png" in photo or ".jpg" in photo or ".jpeg" in photo or ".gif" in photo or ".webp" in photo or ".svg" in photo or ".bmp" in photo %}
+        <p>
+            <a data-preview-link href="{{ livewire_preview_url(photo) }}" target="_blank" rel="noopener">
+                <img data-preview src="{{ livewire_preview_url(photo) }}" alt="The temporary file">
+            </a>
+        </p>
+    {% endif %}
+
     {% if error("photo") %}<p class="muted" data-error>{{ error("photo") }}</p>{% endif %}
 </div>

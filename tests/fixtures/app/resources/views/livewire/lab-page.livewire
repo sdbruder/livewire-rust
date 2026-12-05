@@ -81,7 +81,9 @@
         <h2>07 · Lazy and deferred</h2>
         <p class="muted">
             The first render is a placeholder carrying <code>wire:init="__lazyLoad"</code>; the
-            request it makes renders the component's own view.
+            request it makes renders the component's own view. The application configures
+            <code>component_placeholder</code> to <code>livewire.placeholder</code>, so the skeleton
+            is its own view rather than the built-in empty root.
         </p>
         <livewire:deferred wire:key="lab-deferred" />
     
@@ -135,8 +137,10 @@
     <section data-point="12">
         <h2>12 · Uploads</h2>
         <p class="muted">
-            A signed URL, a file stored on the temporary disk, a preview limited by extension, and a
-            field that carries only the file's name.
+            A signed URL, a file stored on the temporary disk, and a field that carries only the
+            file's name. An image gets a signed <code>livewire_preview_url</code>; a file past the
+            configured rule returns <code>422</code>, and its message renders through
+            <code>error("photo")</code>.
         </p>
         <livewire:upload wire:key="lab-upload" />
     
@@ -182,8 +186,9 @@
         </p>
         <p class="muted">
             Authorization is a policy on the action, <code>#[livewire(authorize(..))]</code>, which
-            answers <code>403</code>; the lab keeps that off a button because the client answers a
-            refusal with its own error dialog, and the tests assert the status instead.
+            answers <code>403</code>. The counter's <em>Gated +1</em> button passes a registered
+            gate; a missing or refusing gate is asserted in the tests instead of a button that opens
+            the client's own error dialog.
         </p>
     
         {{ code("rust", "15-page-guard.rs") }}

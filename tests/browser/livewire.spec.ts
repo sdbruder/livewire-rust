@@ -35,6 +35,17 @@ test('the step field updates on every keystroke', async ({ page }) => {
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('a registered gate lets its action run', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/counter')
+  await expect(page.locator('[data-count]')).toHaveText('5')
+
+  await page.locator('[data-gated-live]').click()
+  await expect(page.locator('[data-count]')).toHaveText('6')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('a lazy component loads its view after the placeholder', async ({ page }) => {
   const errors = await watchConsole(page)
 
@@ -123,6 +134,28 @@ test('an over-size upload shows its error', async ({ page }) => {
     errors.filter((error) => !error.includes('422')),
     'the page logs no unexpected console errors',
   ).toEqual([])
+})
+
+test('an image upload gets a signed preview', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/upload')
+  await page.locator('[data-file]').setInputFiles({
+    name: 'pixel.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    ),
+  })
+
+  const preview = page.locator('[data-preview]')
+  await expect(preview).toBeVisible({ timeout: 10_000 })
+  const src = await preview.getAttribute('src')
+  expect(src, 'the preview URL is signed').toContain('signature=')
+  const response = await page.request.get(src!)
+  expect(response.status(), 'the signed preview is served').toBe(200)
+  expect(errors, 'the page logs no console errors').toEqual([])
 })
 
 test('a file uploads through the signed URL', async ({ page }) => {

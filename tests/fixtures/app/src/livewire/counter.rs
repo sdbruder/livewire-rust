@@ -151,6 +151,13 @@ impl Counter {
         self.count += 1;
     }
 
+    /// The gate the browser can reach: it is registered to allow this demo, so the button shows
+    /// the passing path while the refusing gates stay in the test suite.
+    #[livewire(authorize(gate("counter-live")))]
+    pub fn gated_live(&mut self) {
+        self.count += 1;
+    }
+
     /// The action whose gate was never registered, which must refuse rather than open.
     #[livewire(authorize(gate("counter-missing")))]
     pub fn missing_gate(&mut self) {

@@ -78,15 +78,15 @@
     </article>
     <article class="card">
       <h3>Interactions and effects</h3>
-      <p>Validation into <code>memo.errors</code> as the client indexes it, events, <code>xjs</code>/<code>js</code>, JSON returns, authorization answering <code>403</code>, redirects, downloads, and streamed frames before the final payload.</p>
+      <p>Validation into <code>memo.errors</code> as the client indexes it, events, <code>xjs</code>/<code>js</code>, JSON returns, authorization policies and registry gates answering <code>403</code>, redirects, downloads, and streamed frames before the final payload.</p>
     </article>
     <article class="card">
       <h3>Composition</h3>
-      <p>Nesting with <code>memo.children</code>, slots as child fragments, reactive props answering <code>{skip:true}</code>, lazy and deferred placeholders, modelable bindings, islands, single-file and module-and-view components, and the JS/CSS modules they ship, with scoped styles.</p>
+      <p>Nesting with <code>memo.children</code>, slots as child fragments, reactive props answering <code>{skip:true}</code>, lazy and deferred placeholders (including a configured <code>component_placeholder</code>), modelable bindings, islands, single-file and module-and-view components, and the JS/CSS modules they ship, with scoped styles.</p>
     </article>
     <article class="card">
       <h3>Persistence</h3>
-      <p><code>#[livewire(model)]</code> with <code>ModelRef&lt;T&gt;</code> behind the <code>database</code> feature, fetched before render and <code>404</code> on a missing row; pagination over the framework's own paginator; computed properties memoized per request.</p>
+      <p><code>#[livewire(model)]</code> with <code>ModelRef&lt;T&gt;</code> behind the <code>database</code> feature, fetched before render and <code>404</code> on a missing row; pagination over the framework's own paginator, with the four <code>WithPagination</code> actions; computed properties memoized per request.</p>
     </article>
     <article class="card">
       <h3>Pages and guards</h3>
@@ -94,7 +94,7 @@
     </article>
     <article class="card">
       <h3>Uploads and streams</h3>
-      <p>Signed uploads on any configured disk with the configured file rules, previews, and a configured throttle, the four upload actions with their dispatch events, byte and expiry pruning, and the stream response shape the unchanged client already reads (buffered, as the shortcomings table notes).</p>
+      <p>Signed uploads on any configured disk with the configured file rules, signed previews, field errors from <code>_uploadErrored</code>, a configured throttle, the four upload actions with their dispatch events, byte and expiry pruning, and the stream response shape the unchanged client already reads (buffered, as the shortcomings table notes).</p>
     </article>
     <article class="card">
       <h3>Commands and testing</h3>

@@ -283,11 +283,15 @@
 <span class="w">    </span><span class="p">},</span>
 <span class="p">));</span></code></pre>
     <p><code>register::&lt;C&gt;(name)</code> builds each instance with <code>C::default()</code>; <code>register_with::&lt;C&gt;(name, factory)</code> uses a closure instead. A duplicate name or a name with characters outside letters, digits, dashes, dots, slashes and <code>::</code> stops the provider. <code>register_synth::&lt;S&gt;()</code> adds a synthesizer key, and <code>templates(|environment| ...)</code> extends the <code>.livewire</code> environment.</p>
+    <p><code>components.gate("counter-open", |request| async move { … })</code> registers a check once. An action names it with <code>#[livewire(authorize(gate("counter-open")))]</code>; a name the registry does not hold refuses the action instead of opening it. A policy path works the same way, with <code>authorize(path::to::policy)</code>.</p>
 
     <div class="callout"><p>The registry is shared through the container and frozen before the application boots, so two applications in one test process keep their own components. There is no global component table.</p></div>
 
+    <h2>Form objects</h2>
+    <p>A form object is a struct that derives <code>LivewireComponent</code> and carries no view of its own; the owning field is marked <code>#[livewire(form)]</code>. The browser updates <code>preferences.name</code>, and the object crosses as one plain JSON object, so it needs no synthesizer. The demo's <code>Profile</code> and <code>Preferences</code> are the example.</p>
+
     <h2>What this port leaves out</h2>
-    <p>There is no attribute for trait-based form objects: a form object is a struct annotated with the derive and marked <code>#[livewire(form)]</code>. A check shared by several actions is a gate registered once on the registry. PHP-style container injection into actions is absent: an action that needs a service takes it from the request it is given.</p>
+    <p>There is no trait-based form object, and no PHP-style container injection into actions: a form is the marked struct above, and an action that needs a service takes it from the request it is given.</p>
   </article>
 </div>
 <footer class="site"><div class="wrap">
