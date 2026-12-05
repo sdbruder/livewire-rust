@@ -21,8 +21,6 @@ Laravel Rust 0.2.0.
 
 ## [0.1.3] 2026-12-05
 
-## [0.1.3] 2026-12-05
-
 The crate is on crates.io. No library behaviour changed: 0.1.2's code, with the metadata a registry
 needs and the install instructions that a released crate makes possible.
 

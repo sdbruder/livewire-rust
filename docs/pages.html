@@ -201,11 +201,11 @@
 <span class="p">}</span></code></pre>
     <p><code>livewire::persistent::session</code> reads the current request's session synchronously, which suits a guard that runs inside an async handler. <code>None</code> lets the update run; <code>Some(response)</code> is the answer the browser receives.</p>
     <p>Register guards in the provider, beside the components:</p>
-    <pre><code class="language-html">components
-    .register::<span class="p">&lt;</span><span class="nt">crate::livewire::counter::Counter</span><span class="p">&gt;</span>("counter")
-    .expect("the counter component is registered once");
+    <pre><code class="language-rust"><span class="n">components</span>
+<span class="w">    </span><span class="p">.</span><span class="n">register</span><span class="p">::</span><span class="o">&lt;</span><span class="k">crate</span><span class="p">::</span><span class="n">livewire</span><span class="p">::</span><span class="n">counter</span><span class="p">::</span><span class="n">Counter</span><span class="o">&gt;</span><span class="p">(</span><span class="s">"counter"</span><span class="p">)</span>
+<span class="w">    </span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="s">"the counter component is registered once"</span><span class="p">);</span>
 
-components.persistent(SignedIn);</code></pre>
+<span class="n">components</span><span class="p">.</span><span class="n">persistent</span><span class="p">(</span><span class="n">SignedIn</span><span class="p">);</span></code></pre>
     <p>Guards run in registration order, before the component hydrates or renders. The first guard that answers ends the update with its response, so put the cheapest check first. A refusal is the whole answer: no other component in the batch runs, and no snapshot comes back.</p>
     <p>The guard sees the page context recorded at mount, so it can switch on the route the component belongs to and leave other pages alone. The demo application does exactly that: <code>PausedUpdates</code> answers <code>503</code> for <code>/livewire/streamer</code> when the request carries <code>x-paused</code>, and every other page's update passes.</p>
 

@@ -33,7 +33,7 @@ def language(code: str) -> str:
         return "json"
     if re.search(r"^(cargo|npm|npx|git|curl|ssh|uv|bash|make|\./)\b", text, re.M):
         return "bash"
-    if re.search(r"#\[|\bpub (struct|fn|enum|async)|^use [a-z_]+(::|;)|^fn |\bimpl\b|^\s*let ", text, re.M):
+    if re.search(r"#\[|\bpub (struct|fn|enum|async)|^use [a-z_]+(::|;)|^fn |\bimpl\b|^\s*let |components\.register|\.register::<|\.persistent\(|providers\.add|route\.get\(", text, re.M):
         return "rust"
     if "{%" in text or "{{" in text:
         return "html+jinja"
