@@ -6,13 +6,17 @@ A Rust port of Livewire 4.x's server for Laravel for Rust, from the pinned upstr
 This file records what is built, what is verified, and what is still missing. It is deliberately
 specific: every claim below has a test or a command behind it.
 
+A proof path written `tests/…` names the demo application's suite (`../laravel-rust/tests/…`),
+where the HTTP-level proofs live. The crate's own integration tests are
+`tests/{protocol,models,forms,validation,async_actions,macro_contract}.rs` and `tests/ui`.
+
 ## What works end to end
 
 A page renders `<div wire:id=… wire:name=… wire:key=… wire:snapshot=… wire:effects=…>` from a
 `.livewire` template, the browser runtime posts that snapshot back to the application-specific
 endpoint, the server verifies it, rebuilds the typed component, runs properties and actions, and
 answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
-`../laravel-rust` proves it, and `tests/livewire.rs` exercises every path in-process.
+`../laravel-rust` proves it, and `../laravel-rust/tests/livewire.rs` exercises every path in-process.
 
 | Area | State | Proof |
 | --- | --- | --- |
@@ -128,59 +132,45 @@ than hidden:
 
 ## Not implemented yet
 
-These are gaps, not placeholders: nothing below is faked or stubbed, it is simply absent.
+These are gaps, not placeholders: nothing below is faked or stubbed, it is simply absent. Proof
+paths written `tests/…` are the demo application's suite in `../laravel-rust/tests/…`.
 
 1. **Placeholder slots for a lazy child.** A child that is lazy and receives a slot renders that
    content on its placeholder render instead of upstream's placeholder slot, which brings the real
    content in with the lazy load.
-2. **Persistent middleware and `wire:navigate`.** A page component's route keeps its own middleware,
-   but an update does not replay it: nothing carries `memo.path`/`method`/`origin` or a registered
-   persistent-middleware table, so a route guard runs on the page request only. The client's
-   `wire:navigate` works as a plain GET; the server-side navigate bookkeeping is absent.
-3. **Validation, the rest of it.** Four rules are generated — `required`, `string`,
-   `min_length(n)`, `max_length(n)` — because this port maps the declared strings to the
-   framework's rule constructors itself; any other rule is a compile error. A failure lives in
-   `memo.errors` and renders, but there is no `@error` directive, no old input, and a JSON action's
-   errors do not go to `returnsMeta`.
-4. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`) and a
+2. **Validation beyond four rules.** `required`, `string`, `min_length(n)`, and `max_length(n)` are
+   generated, because this port maps the declared strings to the framework's rule constructors
+   itself; any other rule is a compile error. A failure lives in `memo.errors` and renders, but
+   there is no `@error` directive, no old input, and a JSON action's validation errors do not go to
+   `returnsMeta`.
+3. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`) and a
    denied action is tested (a `403`, or a `returnsMeta` status for a JSON one); there is no separate
    gate or policy object to register once.
-5. **Computed property options.** `#[livewire(computed)]` works and memoizes per request, but
+4. **Computed property options.** `#[livewire(computed)]` works and memoizes per request, but
    `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at compile time:
    caching needs the cache store and an async phase this port does not have.
-6. **`wire:modelable` bindings.** A reactive prop now resets its child and an unchanged child skips
-   its render, but a child still cannot *bind* its own field to a parent's: `memo.bindings` and
+5. **`wire:modelable` bindings.** A reactive prop resets its child and an unchanged child skips its
+   render, but a child still cannot bind its own field to a parent's: `memo.bindings` and
    `bindingsDirectives` are absent, so `#[livewire(modelable)]` is recorded and not read.
-5. **Lazy, defer, islands, slots, SFC modules.** Compilation emits island fragment comments and
-   lazy attributes, but the server does not render placeholders, `__lazyLoad`, `__lazyLoadIsland`,
-   `slotFragments`, `islandFragments`, or per-component JS/CSS module routes.
-6. **Model, collection, file, wireable, form, and paginator synthesizers.** Only
-   `arr`/`std`/`str`/`int`/`float` are registered, so a component cannot hold a `Post` directly;
-   fetched rows must be passed as props. Those adapters are newtypes: a field marked
-   `#[livewire(synth(…))]` declares the adapter's type, not a bare `Vec`/`String`.
-7. **Two generator commands.** Form objects themselves exist: a nested struct with
+6. **Two generator commands.** Form objects themselves exist: a nested struct with
    `#[livewire(form)]` crosses the wire as one object and the browser updates `field.subfield`
    paths into it (`tests/forms.rs`). What is missing is the generator: `livewire:form` would write
    that struct, and `livewire:attribute` has no analogue at all, because a Rust behaviour is a
    macro, not a class an application registers.
-   `livewire:configure-s3-upload-cleanup` exists and answers what upstream answers when the
-   temporary disk is not S3: the exact error and a zero exit. Its S3 branch is reported as
-   unsupported — the port has no S3 disk, so there is no bucket lifecycle to change — and the local
-   disk it does ship is pruned by a scheduled `livewire::uploads::prune`.
-8. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
-    no PHP application was executed.
-9. **A browser test, outside CI.** `playwright.config.ts` starts the demo application on an
-    isolated SQLite database (`scripts/e2e-db.sh` prepares it) and six specs drive it in Chromium:
-    the counter, `wire:model` typing, the lazy load, an island, a model reference, and a reactive
-    child. They pass, and they found four server bugs that no HTTP test could (see the table above).
-    CI still runs only the server-side gates, because a browser image and the database step are the
-    host's to provide.
-10. **S3 storage.** Uploads work end to end, streaming included. The local temporary directory is
-    pruned daily by the schedule (`livewire::uploads::prune`, tested for both branches), and the
-    cleanup command reports the upstream error for a non-S3 disk. S3 itself is absent, so the
-    command's bucket-lifecycle branch answers that it is unsupported. Of the configured rules only
-    `max:<kilobytes>` is read.
-
+7. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
+   no PHP application was executed.
+8. **The browser suite is not in CI.** `playwright.config.ts` starts the demo application on an
+   isolated SQLite database (`scripts/e2e-db.sh` prepares it), and two spec files with sixteen tests
+   drive it in Chromium: the counter, `wire:model` typing, the lazy load, an island, a model
+   reference, a reactive child, a streamed action, a file upload, a page component, slots, teleport,
+   and the colour scheme. They pass, and they found server bugs no HTTP test could (see the table
+   above). CI runs only the
+   server-side gates, because a browser image and the database step are the host's to provide.
+9. **S3 storage.** Uploads work end to end, streaming included. The local temporary directory is
+   pruned daily by the schedule the application registers (`livewire::uploads::prune`, tested for
+   both branches), and `livewire:configure-s3-upload-cleanup` answers the upstream error for a
+   non-S3 disk; S3 itself is absent, so the command's bucket-lifecycle branch is unsupported. Of
+   the configured upload rules only `max:<kilobytes>` is read.
 
 
 ## Running it
