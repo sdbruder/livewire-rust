@@ -17,6 +17,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   update, or by a lazy load, now runs its script and loads its asset. Scripts travel in
   `effects.scripts` once per component instance, assets in the response-level `assets` object once
   per page, and the memo carries the keys forward.
+- The update handler and the renderer use the same request-local `LivewireRequest`. Before, the
+  response `assets` object was read from an instance the render never wrote, and the checksum
+  failure allowance was accounted on a separate one.
+- The asset-injection middleware drops the `content-length` copied from the response it rewrites,
+  so hyper no longer aborts an HTML response whose body grew.
 
 ### Changed
 
