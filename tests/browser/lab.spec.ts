@@ -174,6 +174,12 @@ test('a modelable child keeps working through its own rerender', async ({ page }
 
   await page.locator('[data-child-input]').fill('Sergio')
   await expect(page.locator('[data-child-value]')).toHaveText('Sergio')
+  await expect(page.locator('[data-parent-input]')).toHaveValue('Sergio')
+
+  // The other direction: a live parent input commits the parent, and the child takes its value on
+  // the next server render.
+  await page.locator('[data-parent-input]').fill('Grace')
+  await expect(page.locator('[data-child-value]')).toHaveText('Grace')
 
   // The rerender re-emits the binding attributes: a wrong `x-modelable` makes the client call a
   // method the child does not have, and the failed request shows here.
