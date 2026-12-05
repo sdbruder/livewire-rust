@@ -128,6 +128,15 @@ fn serve_module(file: &str, kind: ModuleKind) -> Response {
         return error(StatusCode::NOT_FOUND);
     };
 
+    // A component's own stylesheet is scoped to its element, so a rule cannot leak into the rest of
+    // the page. The global stylesheet is served as written.
+    let bytes = if kind == ModuleKind::Style && !global {
+        let css = String::from_utf8_lossy(&bytes);
+        format!("[wire\\:name=\"{name}\"] {{\n{css}\n}}").into_bytes()
+    } else {
+        bytes
+    };
+
     let content_type = match kind {
         ModuleKind::Script => "application/javascript; charset=utf-8",
         ModuleKind::Style => "text/css; charset=utf-8",
@@ -143,27 +152,13 @@ fn serve_module(file: &str, kind: ModuleKind) -> Response {
 
 /// Where a component's module file lives, in the first directory that holds one.
 fn module_path(name: &str, kind: ModuleKind, global: bool) -> Option<std::path::PathBuf> {
-    use laravel_core::context::Internals as _;
-
-    let context = laravel_core::context::Context::current()?;
-    let base = context.config().app.base_path.clone();
-    let config = crate::config::LivewireConfig::of(context.config());
-
-    let relative: std::path::PathBuf = name.split(['.', ':']).filter(|part| !part.is_empty()).collect();
     let extension = match (kind, global) {
         (ModuleKind::Script, _) => "js",
         (ModuleKind::Style, true) => "global.css",
         (ModuleKind::Style, false) => "css",
     };
 
-    for root in [&config.view_path, &config.component_path] {
-        let candidate = base.join(root).join(&relative).with_extension(extension);
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-
-    None
+    crate::modules::file(name, extension)
 }
 
 /// An empty response with a status.

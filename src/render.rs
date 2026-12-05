@@ -227,7 +227,12 @@ fn mount_with(
     if let Some(url) = query_effect(fields) {
         context.add_effect("url", Value::Object(url));
     }
-    class_effects(&*component, &mut context);
+    class_effects(
+        &*component,
+        name,
+        &mut context,
+        &ModuleMoment::Mounted { placeholder: lazy },
+    );
 
     emit_slot_fragments(request, &id, &mut context);
 
@@ -762,11 +767,76 @@ fn resolve_event_call(component: &dyn Component, call: Call) -> Result<Call, Liv
     })
 }
 
-/// The effects a component's class options add on every render.
-fn class_effects(component: &dyn Component, context: &mut ComponentContext) {
+/// When a component's JavaScript and CSS modules are announced.
+#[derive(Clone, Copy)]
+enum ModuleMoment {
+    /// The component is mounting; a lazy placeholder announces its styles but not its script.
+    Mounted { placeholder: bool },
+    /// The component is updating, possibly because its lazy load resumed.
+    Updated { lazy_hydrating: bool },
+}
+
+/// The effects a component's class options and modules add.
+fn class_effects(component: &dyn Component, name: &str, context: &mut ComponentContext, modules_moment: &ModuleMoment) {
     if let Some(transition) = component.class_options().transition {
         context.add_effect("transition", serde_json::json!({"type": transition}));
     }
+
+    // A module is announced with the hash of its modification time, which the browser appends as
+    // `?v=` so a changed file busts its cache.
+    let modules = crate::modules::Modules::of(name);
+
+    match *modules_moment {
+        ModuleMoment::Mounted { placeholder } => {
+            if !placeholder && let Some(hash) = modules.script {
+                context.add_effect("scriptModule", Value::from(hash));
+
+                // A child mounted inside an update has its script announced by the root component,
+                // which is the snapshot the browser receives.
+                if let Some(request) = LivewireRequest::current() {
+                    request.announce_module(name, hash);
+                }
+            }
+
+            // A lazy component's placeholder is where its styles land, so they are already present
+            // when the real view replaces it.
+            if let Some(hash) = modules.style {
+                context.add_effect("styleModule", Value::from(hash));
+            }
+
+            if let Some(hash) = modules.global_style {
+                context.add_effect("globalStyleModule", Value::from(hash));
+            }
+        }
+        ModuleMoment::Updated { lazy_hydrating } => {
+            // The first update of a lazy component renders its real view, which may import a
+            // module the placeholder did not.
+            if lazy_hydrating && let Some(hash) = modules.script {
+                context.add_effect("scriptModule", Value::from(hash));
+            }
+
+            flush_child_modules(context);
+        }
+    }
+}
+
+/// Announces the script modules of components that mounted while this component updated.
+fn flush_child_modules(context: &mut ComponentContext) {
+    let Some(request) = LivewireRequest::current() else {
+        return;
+    };
+
+    let modules = request.take_modules();
+    if modules.is_empty() {
+        return;
+    }
+
+    let modules = modules
+        .into_iter()
+        .map(|(name, hash)| serde_json::json!({"name": name, "hash": hash}))
+        .collect();
+
+    context.add_effect("childScriptModules", Value::Array(modules));
 }
 
 /// Builds the snapshot the browser round-trips.
@@ -1402,7 +1472,16 @@ pub async fn update(
         .collect();
 
     component.dehydrate(&mut context)?;
-    class_effects(&*component, &mut context);
+    let lazy_hydrating = snapshot
+        .memo_value("lazyLoaded")
+        .and_then(Value::as_bool)
+        .is_some_and(|loaded| !loaded);
+    class_effects(
+        &*component,
+        &name,
+        &mut context,
+        &ModuleMoment::Updated { lazy_hydrating },
+    );
 
     // The first update renders what the mount left out; from then on the component is loaded.
     if snapshot.memo_value("lazyLoaded").is_some() {

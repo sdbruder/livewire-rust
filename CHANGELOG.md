@@ -5,6 +5,18 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.10] 2026-12-05
+
+Components that ship a script or stylesheet now load it.
+
+### Added
+
+- Dehydrate announces a component's modules with the CRC-32 of the file's modification time:
+  `scriptModule` on mount and on a lazy load, `styleModule` and `globalStyleModule` on mount, and
+  `childScriptModules` for children mounted while an ancestor updates.
+- The scoped stylesheet route serves the file wrapped in `[wire:name="…"] { … }`, so a rule cannot
+  leak into the rest of the page.
+
 ## [0.1.9] 2026-12-05
 
 A child's rerender keeps its modelable binding correct.
@@ -23,7 +35,7 @@ The binding's wire shape matches upstream.
 
 - `memo.bindings` maps the parent path to the child field (`{"name": "value"}`), as upstream writes
   it, and `bindingsDirectives` still names the directive and its `$parent` expression. The demo's
-  parent carried a `wire:model` input for a while; the page now shows the server value only.
+  parent gained a `wire:model` input beside the server value, so the two-way Alpine sync is visible.
 
 ## [0.1.7] 2026-12-05
 

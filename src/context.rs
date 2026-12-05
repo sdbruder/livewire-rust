@@ -145,6 +145,9 @@ pub struct LivewireRequest {
     rendered_scripts: Mutex<BTreeSet<String>>,
     /// Assets the response reports, so the browser can load them.
     response_assets: Mutex<BTreeSet<String>>,
+    /// Components mounted during this request that ship a script module, so the updating root
+    /// component can announce them as `childScriptModules`.
+    mounted_modules: Mutex<Vec<(String, u32)>>,
     /// The chunks a streamed action sent.
     streams: Mutex<Vec<Stream>>,
     /// Computed property values memoized for this request, keyed by `{component id}:{name}`.
@@ -288,6 +291,24 @@ impl LivewireRequest {
     pub fn take_assets(&self) -> Vec<String> {
         let mut assets = Self::lock(&self.response_assets);
         std::mem::take(&mut *assets).into_iter().collect()
+    }
+
+    /// Records that a component with a script module mounted in this request, so an updating root
+    /// component can announce it. A later hash for the same component replaces the earlier one.
+    pub fn announce_module(&self, name: &str, hash: u32) {
+        let mut modules = Self::lock(&self.mounted_modules);
+
+        if let Some(existing) = modules.iter_mut().find(|(existing, _)| existing == name) {
+            existing.1 = hash;
+        } else {
+            modules.push((name.to_owned(), hash));
+        }
+    }
+
+    /// Takes the modules announced in this request, in mount order.
+    #[must_use]
+    pub fn take_modules(&self) -> Vec<(String, u32)> {
+        std::mem::take(&mut *Self::lock(&self.mounted_modules))
     }
 
     /// Records that the page called `livewire_styles()` itself, so the response does not add them

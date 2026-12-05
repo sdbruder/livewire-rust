@@ -155,7 +155,6 @@
   <div class="table-scroll"><table>
     <thead><tr><th>Gap</th><th>Consequence</th></tr></thead>
     <tbody>
-      <tr><td>The module endpoints exist, but no <code>scriptModule</code> or <code>styleModule</code> effect is emitted</td><td>a component that ships its own JavaScript or CSS is not loaded by a render</td></tr>
       <tr><td>S3 storage is absent, and only <code>max:&lt;kilobytes&gt;</code> of the upload rules is read</td><td>no presigned uploads or bucket-lifecycle cleanup; upload validation is size only</td></tr>
       <tr><td><code>component_layout</code> and the <code>layout</code>/<code>title</code> options are inert</td><td>a page component extends a layout in its own view</td></tr>
       <tr><td><code>computed(cache, persist, seconds, key, tags)</code> is refused at compile time</td><td>computed values memoize per request only</td></tr>
@@ -174,7 +173,6 @@
   <h2>What comes next, in order.</h2>
   <p class="section-lede">The same order, as work. Nothing here is a redesign; each item closes a gap the table above or <code>STATUS.md</code> names.</p>
   <ol class="steps">
-    <li><strong>Module effects</strong> — emit <code>scriptModule</code>, <code>childScriptModules</code>, <code>styleModule</code>, and <code>globalStyleModule</code>.</li>
     <li><strong>Upload storage</strong> — S3 presigning and lifecycle; the rest of the upload rules.</li>
     <li><strong><code>component_layout</code></strong> — wrap a page component that extends nothing.</li>
     <li><strong>Computed options</strong> — <code>cache</code>, <code>persist</code>, and their keys.</li>

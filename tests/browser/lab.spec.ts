@@ -190,3 +190,43 @@ test('a modelable child keeps working through its own rerender', async ({ page }
 
   expect(errors, 'the page logs no console errors').toEqual([])
 })
+
+test('a component script runs and its stylesheet is scoped to its element', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/counter')
+  const root = page.locator('[wire\\:name="counter"]')
+  const count = root.locator('[data-count]')
+
+  await expect(root).toHaveAttribute('data-counter-module', 'loaded')
+  await expect
+    .poll(() => count.evaluate((el) => getComputedStyle(el).fontVariantNumeric))
+    .toBe('tabular-nums')
+
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
+test('a child mounted by an update is announced before its module runs', async ({ page }) => {
+  const errors = await watchConsole(page)
+  const updates: string[] = []
+  page.on('response', async (response) => {
+    if (response.request().method() === 'POST') {
+      updates.push(await response.text().catch(() => ''))
+    }
+  })
+
+  await page.goto('/livewire/lab')
+  const card = page.locator('[data-lab-effects]')
+
+  await card.locator('[data-effects-show-child]').click()
+  const child = card.locator('[data-child]')
+  await expect(child).toHaveCount(1)
+  await expect(child).toHaveAttribute('data-child-module', 'loaded')
+
+  expect(
+    updates.some((body) => body.includes('"childScriptModules"') && body.includes('"name":"nested-child"')),
+    'the update names the mounted child module',
+  ).toBe(true)
+
+  expect(errors, 'the page logs no console errors').toEqual([])
+})

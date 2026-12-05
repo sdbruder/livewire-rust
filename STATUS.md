@@ -60,7 +60,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `livewire:convert` moves a component between single-file and module-and-view | done | `cargo test --lib commands`, `tests/commands.rs` |
 | `livewire:publish` copies the embedded runtime into `public/vendor/livewire` | done | `cargo test --lib commands`, `tests/commands.rs` |
 | `livewire:stubs` publishes the templates `make:livewire` then copies | done | `cargo test --lib commands`, `tests/commands.rs` |
-| Component module routes: `/js/{file}` and `/css/{file}` with encoded names | done | `cargo test --lib frontend`, `tests/livewire.rs` |
+| Component modules: `/js/{file}`, `/css/{file}` and `.global.css` routes; `scriptModule`, `childScriptModules`, `styleModule`, `globalStyleModule`; scoped CSS | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/browser/lab.spec.ts` |
 | `@script`/`@assets` run once per component type and land in `memo.scripts`/`memo.assets` | done | `tests/livewire.rs` |
 | Protocol fixtures: the envelope, effects, and memo shapes, each citing its pinned PHP source | done | `tests/protocol.rs` in both crates |
 | Hydration: dotted paths, session fields, and `#[livewire(form)]` objects updated by path | done | `tests/forms.rs`, `tests/livewire.rs` |
@@ -122,10 +122,6 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 These are accepted gaps inside features the matrix calls done. Each is visible in the source rather
 than hidden:
 
-- `#[livewire(modelable)]` is parsed, and `memo.bindings` is read by the child-render path, but
-  nothing writes it: a modelable child behaves as an ordinary child.
-- A component's JavaScript and CSS module endpoints exist, but neither `scriptModule` nor
-  `styleModule` is emitted in the effects, so a module is not loaded by a render.
 - `component_layout` and the `layout`/`title` class options are accepted and inert: a page
   component extends its layout in its own view, as `page::render_page` documents.
 - `Option<ModelRef<T>>` and `Vec<ModelRef<T>>` are refused by the macro, with the message named in
@@ -137,26 +133,23 @@ Ordered by relevance: a feature people hit first comes first, tooling last. Thes
 placeholders; nothing below is faked or stubbed. Proof paths written `tests/…` are the demo
 application's suite in `../laravel-rust/tests/…`.
 
-1. **Component JavaScript and CSS modules.** The `/js` and `/css` endpoints exist, but no
-   `scriptModule`, `childScriptModules`, `styleModule`, or `globalStyleModule` effect is emitted, so
-   a component that ships its own script or stylesheet is not loaded by a render.
-2. **Upload storage breadth.** S3 is absent: no presigned uploads and no bucket-lifecycle branch.
+1. **Upload storage breadth.** S3 is absent: no presigned uploads and no bucket-lifecycle branch.
    Of the configured upload rules, only `max:<kilobytes>` is read.
-3. **`component_layout` and the `layout`/`title` options.** Accepted and inert: a page component
+2. **`component_layout` and the `layout`/`title` options.** Accepted and inert: a page component
    extends its layout in its own view instead of declaring one.
-4. **Computed property options.** `#[livewire(computed)]` memoizes per request, but
+3. **Computed property options.** `#[livewire(computed)]` memoizes per request, but
    `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at compile time.
-5. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`);
+4. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`);
    there is no gate or policy object registered once and reused across actions.
-6. **Generator commands.** Form objects themselves work (`tests/forms.rs`); `livewire:form` would
+5. **Generator commands.** Form objects themselves work (`tests/forms.rs`); `livewire:form` would
    write the struct, and `livewire:attribute` has no analogue because behaviour is a macro.
-7. **Placeholder slots for a lazy child.** A lazy child that receives a slot renders that content
+6. **Placeholder slots for a lazy child.** A lazy child that receives a slot renders that content
    immediately instead of with the lazy load, which upstream defers.
-8. **`WithPagination` as a trait.** Actions are inherent methods the macro publishes, so a trait
+7. **`WithPagination` as a trait.** Actions are inherent methods the macro publishes, so a trait
    cannot add `nextPage`/`previousPage`; each component declares its one-line wrappers.
-9. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
+8. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
     no PHP application was executed.
-10. **The browser suite is not in CI.** Two spec files with sixteen tests drive Chromium against an
+9. **The browser suite is not in CI.** Two spec files with nineteen tests drive Chromium against an
     isolated SQLite database and pass; CI runs only the server-side gates.
 
 
