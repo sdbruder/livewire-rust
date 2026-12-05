@@ -42,6 +42,15 @@ test('a lazy component loads its view after the placeholder', async ({ page }) =
 
   // The first response is the placeholder; the browser's load fills it in.
   await expect(page.locator('[data-title]')).toHaveText('Late')
+
+  // The real view's blocks did not exist at the placeholder, so they arrive with the lazy render.
+  const counter = (name: string) =>
+    page.evaluate((key) => {
+      const value = Reflect.get(window, key)
+      return typeof value === 'number' ? value : 0
+    }, name)
+  await expect.poll(() => counter('__deferredScripts')).toBe(1)
+  await expect.poll(() => counter('__deferredAssets')).toBe(1)
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 

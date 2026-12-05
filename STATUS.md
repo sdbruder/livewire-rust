@@ -62,7 +62,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `livewire:publish` copies the embedded runtime into `public/vendor/livewire` | done | `cargo test --lib commands`, `tests/commands.rs` |
 | `livewire:stubs` publishes the templates `make:livewire` then copies | done | `cargo test --lib commands`, `tests/commands.rs` |
 | Component modules: `/js/{file}`, `/css/{file}` and `.global.css` routes; `scriptModule`, `childScriptModules`, `styleModule`, `globalStyleModule`; scoped CSS | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/browser/lab.spec.ts` |
-| `@script` blocks are captured into `effects.scripts` per component instance; `@assets` into the response `assets` object once per page; `memo.scripts`/`memo.assets` accumulate the keys | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/browser/lab.spec.ts` |
+| `@script` blocks are captured into `effects.scripts` per component instance; `@assets` into the response `assets` object once per page, skipped when the memo already carries the key; lazy loads run both | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/browser/lab.spec.ts`, `tests/browser/livewire.spec.ts` |
 | Protocol fixtures: the envelope, effects, and memo shapes, each citing its pinned PHP source | done | `tests/protocol.rs` in both crates |
 | Hydration: dotted paths, session fields, and `#[livewire(form)]` objects updated by path | done | `tests/forms.rs`, `tests/livewire.rs` |
 | `testing::Testable`: mount, set, call, and assert without HTTP, with marker-aware text assertions | done | `src/testing.rs`, `tests/testing.rs` |

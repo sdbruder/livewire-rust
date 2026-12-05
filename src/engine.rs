@@ -282,7 +282,13 @@ pub fn register_functions(environment: &mut Environment<'static>, registry: &Arc
         let key = format!("{name}:{token}");
         let html = html.to_owned();
 
-        if request.add_asset(&key, &html) {
+        // A key the snapshot already carries has run on the page: keep it in the memo, but do not
+        // send its markup again.
+        let seen = request
+            .read(&id, |state| state.seen_assets.iter().any(|seen| seen == &key))
+            .unwrap_or(false);
+
+        if !seen && request.add_asset(&key, &html) {
             request.change(&id, |state| {
                 state.assets.push((key.clone(), html.clone()));
             });
