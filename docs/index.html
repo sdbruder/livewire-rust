@@ -82,7 +82,7 @@
     </article>
     <article class="card">
       <h3>Composition</h3>
-      <p>Nesting with <code>memo.children</code>, slots as child fragments, reactive props answering <code>{skip:true}</code>, lazy and deferred placeholders, islands, single-file and module-and-view components.</p>
+      <p>Nesting with <code>memo.children</code>, slots as child fragments, reactive props answering <code>{skip:true}</code>, lazy and deferred placeholders, modelable bindings, islands, single-file and module-and-view components.</p>
     </article>
     <article class="card">
       <h3>Persistence</h3>
@@ -155,7 +155,6 @@
   <div class="table-scroll"><table>
     <thead><tr><th>Gap</th><th>Consequence</th></tr></thead>
     <tbody>
-      <tr><td><code>#[livewire(modelable)]</code> is parsed, and <code>memo.bindings</code> is read but never written</td><td>a modelable child behaves as an ordinary child; parent and child state cannot be coupled</td></tr>
       <tr><td>The module endpoints exist, but no <code>scriptModule</code> or <code>styleModule</code> effect is emitted</td><td>a component that ships its own JavaScript or CSS is not loaded by a render</td></tr>
       <tr><td>S3 storage is absent, and only <code>max:&lt;kilobytes&gt;</code> of the upload rules is read</td><td>no presigned uploads or bucket-lifecycle cleanup; upload validation is size only</td></tr>
       <tr><td><code>component_layout</code> and the <code>layout</code>/<code>title</code> options are inert</td><td>a page component extends a layout in its own view</td></tr>
@@ -175,7 +174,6 @@
   <h2>What comes next, in order.</h2>
   <p class="section-lede">The same order, as work. Nothing here is a redesign; each item closes a gap the table above or <code>STATUS.md</code> names.</p>
   <ol class="steps">
-    <li><strong><code>modelable</code></strong> — write <code>memo.bindings</code> and the binding directives, then partition parent and child updates.</li>
     <li><strong>Module effects</strong> — emit <code>scriptModule</code>, <code>childScriptModules</code>, <code>styleModule</code>, and <code>globalStyleModule</code>.</li>
     <li><strong>Upload storage</strong> — S3 presigning and lifecycle; the rest of the upload rules.</li>
     <li><strong><code>component_layout</code></strong> — wrap a page component that extends nothing.</li>

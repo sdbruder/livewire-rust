@@ -98,9 +98,9 @@
 <span class="p">}</span></code></pre>
     <p>An update can then be answered without a render. When the child's props are unchanged from what the parent passed in the same batch, the update carries no property change, and every call is <code>$commit</code>, the response for that child is only:</p>
 <pre><code class="language-json"><span class="p">{</span><span class="nt">"skip"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"n3Pq8sVtY2bKcW7hJ5Lm"</span><span class="p">}</span></code></pre>
-    <div class="callout warn">
-      <p><strong>Modelable bindings are not implemented.</strong> <code>#[livewire(modelable)]</code> is accepted and recorded, but nothing reads it: a child cannot bind its own field to a parent's <code>wire:model</code>. There is no <code>memo.bindings</code> and no <code>bindingsDirectives</code> in a snapshot this port writes.</p>
-    </div>
+    <p>A field marked <code>#[livewire(modelable)]</code> binds to a parent value. The parent writes <code>wire:model="name"</code> on the child tag; the server records <code>memo.bindings</code> and <code>bindingsDirectives</code>, injects <code>x-model</code>/<code>x-modelable</code> into the child's root, seeds the field from the parent on mount, and takes a parent value committed in the same batch. Alpine keeps both sides in step between requests.</p>
+<pre><code class="language-html"><span class="p">&lt;</span><span class="nt">livewire:modelable-field</span> <span class="na">wire:model</span><span class="o">=</span><span class="s">"name"</span> <span class="na">wire:key</span><span class="o">=</span><span class="s">"field"</span> <span class="p">/&gt;</span></code></pre>
+    <p>The demo renders a bound pair live at <a href="https://livewire-rust-example.bruder.com.br/livewire/modelable">/livewire/modelable ↗</a>.</p>
 
     <h2 id="lazy">Lazy and deferred components</h2>
     <p>Mark the component's <code>#[component]</code> attribute. The first render is a placeholder: one empty root element carrying <code>wire:init="__lazyLoad"</code> and a memo flag that says the component has not loaded.</p>
@@ -170,7 +170,6 @@
     <div class="table-scroll"><table>
       <thead><tr><th>Feature</th><th>State</th></tr></thead>
       <tbody>
-        <tr><td>Modelable bindings</td><td>Attribute accepted, not read; no <code>memo.bindings</code></td></tr>
         <tr><td>Named slots, <code>x-slot</code></td><td>Absent; only the default <code>slot</code></td></tr>
         <tr><td>Placeholder slot for a lazy child</td><td>Absent; the slot arrives with the loaded view</td></tr>
         <tr><td>Component JS/CSS effects</td><td>Routes serve the files; no effect asks for them</td></tr>

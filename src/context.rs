@@ -97,6 +97,14 @@ pub struct ComponentState {
     pub errors: Map<String, Value>,
     /// The file the component asked the browser to download.
     pub download: Option<Download>,
+    /// The field values this component rendered, so a modelable child can be seeded from them.
+    pub wire_data: Map<String, Value>,
+    /// A modelable child's bindings: its field name to the parent's path.
+    pub bindings: Map<String, Value>,
+    /// The Alpine directive each binding uses, such as `wire:model` to `$parent.name`.
+    pub bindings_directives: Map<String, Value>,
+    /// Values the parent committed this request, applied to the child after its updates.
+    pub seed: Option<Map<String, Value>>,
 }
 
 impl ComponentState {
@@ -227,6 +235,12 @@ impl LivewireRequest {
     /// Reads a component's state.
     pub fn read<T>(&self, id: &str, read: impl FnOnce(&ComponentState) -> T) -> Option<T> {
         Self::lock(&self.components).get(id).map(read)
+    }
+
+    /// Takes the values a parent committed for a modelable child, if any arrived this request.
+    pub fn take_seed(&self, id: &str) -> Option<Map<String, Value>> {
+        let mut components = Self::lock(&self.components);
+        components.get_mut(id).and_then(|state| state.seed.take())
     }
 
     /// Changes a component's state, creating it when the component is not registered yet.

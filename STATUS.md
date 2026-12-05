@@ -75,6 +75,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Page components: `page::render_page` mounts a component whose view extends the layout, and it stays live | done | `tests/livewire.rs` |
 | `@script`/`@assets` block preprocessing: numbering, both counters apart, and ordinary Jinja untouched | done | `cargo test --lib engine` |
 | Reactive props: a child takes its parent's value, and an unchanged child answers `{skip:true}` | done | `tests/livewire.rs` |
+| Modelable bindings: `wire:model` on a child records `memo.bindings`/`bindingsDirectives`, injects `x-model`/`x-modelable`, seeds on mount, and honours a parent value committed in the same batch | done | `tests/lab.rs` |
 | An update keeps the children its snapshot recorded, so a parent's render stubs them instead of remounting | done | `tests/livewire.rs` |
 | A slot renders as safe markup, out of the snapshot's `data`, and survives the child's later renders | done | `tests/livewire.rs`, `cargo test --lib render` |
 | A slot is a fragment of its child, and a parent that stubs the child sends `effects.slotFragments` | done | `tests/livewire.rs`, `cargo test --lib render` |
@@ -136,29 +137,26 @@ Ordered by relevance: a feature people hit first comes first, tooling last. Thes
 placeholders; nothing below is faked or stubbed. Proof paths written `tests/…` are the demo
 application's suite in `../laravel-rust/tests/…`.
 
-1. **`wire:modelable` bindings.** A reactive prop resets its child and an unchanged child skips its
-   render, but a child cannot bind its own field to a parent's: `memo.bindings` and
-   `bindingsDirectives` are absent, so `#[livewire(modelable)]` is recorded and not read.
-2. **Component JavaScript and CSS modules.** The `/js` and `/css` endpoints exist, but no
+1. **Component JavaScript and CSS modules.** The `/js` and `/css` endpoints exist, but no
    `scriptModule`, `childScriptModules`, `styleModule`, or `globalStyleModule` effect is emitted, so
    a component that ships its own script or stylesheet is not loaded by a render.
-3. **Upload storage breadth.** S3 is absent: no presigned uploads and no bucket-lifecycle branch.
+2. **Upload storage breadth.** S3 is absent: no presigned uploads and no bucket-lifecycle branch.
    Of the configured upload rules, only `max:<kilobytes>` is read.
-4. **`component_layout` and the `layout`/`title` options.** Accepted and inert: a page component
+3. **`component_layout` and the `layout`/`title` options.** Accepted and inert: a page component
    extends its layout in its own view instead of declaring one.
-5. **Computed property options.** `#[livewire(computed)]` memoizes per request, but
+4. **Computed property options.** `#[livewire(computed)]` memoizes per request, but
    `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at compile time.
-6. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`);
+5. **Authorization gates.** A policy is a per-action function (`#[livewire(authorize(path))]`);
    there is no gate or policy object registered once and reused across actions.
-7. **Generator commands.** Form objects themselves work (`tests/forms.rs`); `livewire:form` would
+6. **Generator commands.** Form objects themselves work (`tests/forms.rs`); `livewire:form` would
    write the struct, and `livewire:attribute` has no analogue because behaviour is a macro.
-8. **Placeholder slots for a lazy child.** A lazy child that receives a slot renders that content
+7. **Placeholder slots for a lazy child.** A lazy child that receives a slot renders that content
    immediately instead of with the lazy load, which upstream defers.
-9. **`WithPagination` as a trait.** Actions are inherent methods the macro publishes, so a trait
+8. **`WithPagination` as a trait.** Actions are inherent methods the macro publishes, so a trait
    cannot add `nextPage`/`previousPage`; each component declares its one-line wrappers.
-10. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
+9. **A PHP oracle run.** The fixtures are shapes read out of the pinned sources, cited per field;
     no PHP application was executed.
-11. **The browser suite is not in CI.** Two spec files with sixteen tests drive Chromium against an
+10. **The browser suite is not in CI.** Two spec files with sixteen tests drive Chromium against an
     isolated SQLite database and pass; CI runs only the server-side gates.
 
 

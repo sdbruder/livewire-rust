@@ -5,6 +5,19 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.7] 2026-12-05
+
+A child field binds to its parent's value.
+
+### Added
+
+- `wire:model` on a child whose component declares `#[livewire(modelable)]` records
+  `memo.bindings` and `bindingsDirectives`, injects `x-model`/`x-modelable` into the child's root,
+  seeds the field from the parent on mount, and takes a parent value committed in the same batch.
+- The demo renders a bound pair at `/livewire/modelable`.
+
+## [0.1.6] 2026-12-05
+
 ## [0.1.6] 2026-12-05
 
 A `model` field may declare a nullable relation or a list.

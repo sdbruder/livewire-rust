@@ -102,6 +102,22 @@ fn mount_with(
     let (params, slots) = take_slots(params);
     let (component_params, forwarded) = separate(params, fields, attributes);
 
+    // A `wire:model` on a component tag binds one modelable field to the parent's value.
+    let binding = wire_model(&forwarded).and_then(|(directive, outer)| {
+        let inner = modelable_field(registry, name)?;
+        let value = request
+            .mounting()
+            .and_then(|parent| request.read(&parent, |state| path_value(&state.wire_data, &outer)))
+            .flatten();
+
+        Some(Binding {
+            inner,
+            outer,
+            directive,
+            value,
+        })
+    });
+
     request.register(
         &id,
         ComponentState {
@@ -113,6 +129,28 @@ fn mount_with(
     hydrate_query(&mut *component, fields);
 
     let mut context = ComponentContext::mounting(id.clone(), name.to_owned(), http_request);
+
+    // A modelable child records its link to the parent's value, which the client keeps in the
+    // snapshot and the render turns into Alpine directives.
+    if let Some(binding) = &binding {
+        let mut bindings = Map::new();
+        bindings.insert(binding.inner.clone(), Value::from(binding.outer.clone()));
+        let mut directives = Map::new();
+        directives.insert(
+            binding.directive.clone(),
+            Value::from(format!("$parent.{}", binding.outer)),
+        );
+        context
+            .memo
+            .insert("bindings".to_owned(), Value::Object(bindings.clone()));
+        context
+            .memo
+            .insert("bindingsDirectives".to_owned(), Value::Object(directives.clone()));
+        request.change(&id, |state| {
+            state.bindings = bindings;
+            state.bindings_directives = directives;
+        });
+    }
     context.request_metadata = forwarded.clone();
 
     // The page this component renders on is part of the snapshot, so an update can replay the
@@ -147,6 +185,14 @@ fn mount_with(
         component.boot()?;
         component.initialize(&mut context)?;
         component.mount(component_params, &mut context)?;
+
+        // The parent's value wins over the child's default for the first render.
+        if let Some(binding) = &binding
+            && let Some(value) = &binding.value
+        {
+            component.set_field(&binding.inner, value.clone())?;
+        }
+
         component.booted()?;
 
         let listeners: Vec<Value> = component
@@ -195,6 +241,10 @@ fn mount_with(
     ];
     if let Some(key) = &key {
         attributes.push(("wire:key".to_owned(), key.clone()));
+    }
+    if let Some(binding) = &binding {
+        attributes.push((binding.directive.clone(), format!("$parent.{}", binding.outer)));
+        attributes.push(("x-modelable".to_owned(), format!("$wire.{}", binding.inner)));
     }
     if lazy {
         attributes.push(("wire:init".to_owned(), "__lazyLoad".to_owned()));
@@ -331,6 +381,66 @@ pub fn should_skip(
 /// # Errors
 ///
 /// Fails as [`mount`] does.
+/// A modelable child's link to the parent's value.
+struct Binding {
+    /// The child's field.
+    inner: String,
+    /// The parent's dot path.
+    outer: String,
+    /// The directive the parent wrote, such as `wire:model` or `wire:model.live`.
+    directive: String,
+    /// The parent's value when the child mounts.
+    value: Option<Value>,
+}
+
+/// The child field a `modelable` attribute marks, which is the one a binding names.
+fn modelable_field(registry: &Arc<ComponentRegistry>, name: &str) -> Option<String> {
+    let fields = registry.wire_fields(name)?;
+
+    for field in fields {
+        if field.modelable {
+            return Some(field.name.to_owned());
+        }
+    }
+
+    None
+}
+
+/// The `wire:model*` attribute a parent wrote on a child, if any.
+fn wire_model(attributes: &Map<String, Value>) -> Option<(String, String)> {
+    find_wire_model(attributes.iter())
+}
+
+/// The same from the named params a component tag lowers into.
+fn wire_model_param(params: &Params) -> Option<(String, String)> {
+    match params {
+        Params::Named(names) => find_wire_model(names.iter()),
+        Params::List(_) => None,
+    }
+}
+
+fn find_wire_model<'a>(entries: impl Iterator<Item = (&'a String, &'a Value)>) -> Option<(String, String)> {
+    entries
+        .filter(|(name, _)| name.starts_with("wire:model"))
+        .find_map(|(name, value)| value.as_str().map(|outer| (name.clone(), outer.to_owned())))
+}
+
+/// The value at a dot path in a component's rendered fields.
+fn path_value(data: &Map<String, Value>, path: &str) -> Option<Value> {
+    let mut value = data.get(path.split('.').next()?)?.clone();
+
+    for segment in path.split('.').skip(1) {
+        value = match value {
+            Value::Object(map) => map.get(segment)?.clone(),
+            Value::Array(items) => items.get(segment.parse::<usize>().ok()?)?.clone(),
+            _ => return None,
+        };
+    }
+
+    Some(value)
+}
+
+/// Mounts a child within the caller's request state, and records it under its parent.
 pub fn mount_child(
     registry: &Arc<ComponentRegistry>,
     name: &str,
@@ -346,6 +456,23 @@ pub fn mount_child(
         (_, key) => key,
     };
 
+    let binding = wire_model_param(&params)
+        .or_else(|| wire_model(&attributes))
+        .and_then(|(directive, outer)| {
+            let inner = modelable_field(registry, name)?;
+            let value = parent
+                .as_deref()
+                .and_then(|parent| request.read(parent, |state| path_value(&state.wire_data, &outer)))
+                .flatten();
+
+            Some(Binding {
+                inner,
+                outer,
+                directive,
+                value,
+            })
+        });
+
     // A parent that renders the same child twice in one request embeds the first render's element
     // again instead of mounting the child a second time.
     if let (Some(parent), Some(key)) = (parent.as_deref(), key.as_deref())
@@ -356,6 +483,18 @@ pub fn mount_child(
         if let Params::Named(names) = &params {
             let names = names.clone();
             request.change(&existing.id, |state| state.provided_props = Some(names));
+        }
+
+        // The parent's value for this request is the one the child ends with, after its own
+        // updates: the browser may have committed the parent after the child in the same batch.
+        if let Some(binding) = &binding
+            && let Some(value) = &binding.value
+        {
+            let inner = binding.inner.clone();
+            let value = value.clone();
+            request.change(&existing.id, |state| {
+                state.seed.get_or_insert_with(Map::new).insert(inner, value);
+            });
         }
 
         // The child is not rendered here, so its slot content comes back as a fragment the browser
@@ -431,6 +570,9 @@ fn render_component(
     {
         data.insert("livewire_errors".to_owned(), Value::Object(errors));
     }
+
+    // The fields this render sees are what a modelable child's binding reads from.
+    request.change(id, |state| state.wire_data = data.clone());
 
     let _rendering = request.push_rendering(id);
 
@@ -994,19 +1136,12 @@ pub async fn update(
         .and_then(Value::as_str)
         .map(str::to_owned);
 
-    // The parent may already have handed this child the props it passed in this request; the
-    // component's own state is replaced below, so its params are carried across by hand.
-    let provided_props = request.read(&id, |state| state.provided_props.clone()).flatten();
-
-    request.register(
-        &id,
-        ComponentState {
-            name: name.clone(),
-            parent,
-            provided_props,
-            ..ComponentState::default()
-        },
-    );
+    // The parent may already have handed this child its props, and a modelable child its seed;
+    // the state entry is kept and only its identity is recorded.
+    request.change(&id, |state| {
+        state.name = name.clone();
+        state.parent = parent.clone();
+    });
 
     // A snapshot rendered on one origin may not be driven from another, even with a valid
     // checksum: the page it belongs to is where its route context is meaningful.
@@ -1024,6 +1159,14 @@ pub async fn update(
     // one snapshot to the next. The update context carries it, and the snapshot builder signs it.
     if let Some(slots) = snapshot.memo_value("slots") {
         context.memo.insert("slots".to_owned(), slots.clone());
+    }
+
+    // A modelable child keeps its link to the parent across every snapshot.
+    if let Some(bindings) = snapshot.memo_value("bindings") {
+        context.memo.insert("bindings".to_owned(), bindings.clone());
+    }
+    if let Some(directives) = snapshot.memo_value("bindingsDirectives") {
+        context.memo.insert("bindingsDirectives".to_owned(), directives.clone());
     }
 
     // The children this component rendered last time are the ones its view will meet again: each
@@ -1084,6 +1227,14 @@ pub async fn update(
 
     for property in &touched {
         component.updated(property, &mut context)?;
+    }
+
+    // The parent committed a bound value in this batch; it is the child's final value, whatever
+    // the browser sent for the child's own field.
+    if let Some(seed) = request.take_seed(&id) {
+        for (field, value) in seed {
+            component.set_field(&field, value)?;
+        }
     }
 
     // An action that originates inside an island asks for that island's fragment back, not the
@@ -1272,6 +1423,14 @@ pub async fn update(
             ("wire:snapshot".to_owned(), next.encode()),
             ("wire:effects".to_owned(), encode_effects(&context.effects)?),
         ];
+        if let (Some(bindings), Some(directives)) = (
+            snapshot.memo_value("bindings").and_then(Value::as_object),
+            snapshot.memo_value("bindingsDirectives").and_then(Value::as_object),
+        ) && let (Some((inner, _)), Some((directive, value))) = (bindings.iter().next(), directives.iter().next())
+        {
+            attributes.push((directive.clone(), value.as_str().unwrap_or_default().to_owned()));
+            attributes.push(("x-modelable".to_owned(), format!("$wire.{inner}")));
+        }
         attributes.retain(|(attribute, _)| !first_tag_declares(&html, attribute));
 
         let html = html::insert_attributes(&html, &attributes)?;
