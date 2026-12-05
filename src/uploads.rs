@@ -260,6 +260,21 @@ const UNUSED_LIFETIME_SECONDS: u64 = 60 * 60;
 /// The upload endpoint is public, so it cannot rely on a scheduled cleanup alone: a burst of
 /// uploads with no visitor would otherwise fill the disk between runs. Deletion is oldest first,
 /// which keeps the newest files — the ones a browser is still working with — longest.
+/// Bounds the directory when the configuration allows it, and reports whether it ran.
+pub(crate) async fn sweep(
+    config: &LivewireConfig,
+    directory: &Path,
+    max_bytes: u64,
+    unused: std::time::Duration,
+) -> bool {
+    if !config.temporary_file_upload.cleanup {
+        return false;
+    }
+
+    let _ = trim(directory, max_bytes, unused).await;
+    true
+}
+
 pub async fn trim(directory: &Path, max_bytes: u64, unused: std::time::Duration) -> std::io::Result<u64> {
     let mut entries = match tokio::fs::read_dir(directory).await {
         Ok(entries) => entries,
@@ -547,14 +562,13 @@ pub async fn store_with(request: &Request, config: &LivewireConfig) -> Response 
     // The endpoint is public: each write also bounds the directory, deleting what an abandoned
     // upload left behind and the oldest files once the cap is reached. `cleanup = false` leaves
     // that to the application's schedule.
-    if config.temporary_file_upload.cleanup {
-        let _ = trim(
-            Path::new(&directory),
-            DIRECTORY_LIMIT,
-            std::time::Duration::from_secs(UNUSED_LIFETIME_SECONDS),
-        )
-        .await;
-    }
+    sweep(
+        config,
+        Path::new(&directory),
+        DIRECTORY_LIMIT,
+        std::time::Duration::from_secs(UNUSED_LIFETIME_SECONDS),
+    )
+    .await;
 
     let body = Value::Object(Map::from_iter([("paths".to_owned(), Value::Array(paths))]));
     let mut response = Response::new(body.to_string());
@@ -724,5 +738,62 @@ mod prune_tests {
                 .expect("a missing directory is not an error"),
             0
         );
+    }
+}
+
+#[cfg(test)]
+mod sweep_tests {
+    use super::{LivewireConfig, sweep};
+    use std::path::Path;
+    use std::time::Duration;
+
+    #[tokio::test]
+    async fn cleanup_false_leaves_the_directory_alone() {
+        let directory = std::env::temp_dir().join(format!("livewire-sweep-off-{}", laravel::str::random(8)));
+        tokio::fs::create_dir_all(&directory).await.expect("a directory");
+        tokio::fs::write(directory.join("a.txt"), vec![b'x'; 700])
+            .await
+            .expect("a file");
+        tokio::fs::write(directory.join("b.txt"), vec![b'x'; 700])
+            .await
+            .expect("a file");
+
+        let mut config = LivewireConfig::default();
+        config.temporary_file_upload.cleanup = false;
+
+        assert!(!sweep(&config, Path::new(&directory), 1_024, Duration::from_secs(3_600)).await);
+        let mut entries = tokio::fs::read_dir(&directory).await.expect("readable");
+        let mut count = 0;
+        while entries.next_entry().await.expect("an entry").is_some() {
+            count += 1;
+        }
+        assert_eq!(count, 2, "nothing is trimmed when cleanup is off");
+
+        let _ = tokio::fs::remove_dir_all(&directory).await;
+    }
+
+    #[tokio::test]
+    async fn cleanup_true_bounds_the_directory() {
+        let directory = std::env::temp_dir().join(format!("livewire-sweep-on-{}", laravel::str::random(8)));
+        tokio::fs::create_dir_all(&directory).await.expect("a directory");
+        tokio::fs::write(directory.join("a.txt"), vec![b'x'; 700])
+            .await
+            .expect("a file");
+        tokio::fs::write(directory.join("b.txt"), vec![b'x'; 700])
+            .await
+            .expect("a file");
+
+        let config = LivewireConfig::default();
+        assert!(config.temporary_file_upload.cleanup, "cleanup defaults on");
+        assert!(sweep(&config, Path::new(&directory), 1_024, Duration::from_secs(3_600)).await);
+
+        let mut entries = tokio::fs::read_dir(&directory).await.expect("readable");
+        let mut count = 0;
+        while entries.next_entry().await.expect("an entry").is_some() {
+            count += 1;
+        }
+        assert_eq!(count, 1, "the cap deleted the oldest file");
+
+        let _ = tokio::fs::remove_dir_all(&directory).await;
     }
 }

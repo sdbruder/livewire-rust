@@ -196,6 +196,26 @@ pub struct TemporaryFileUpload {
     pub cleanup: bool,
 }
 
+impl TemporaryFileUpload {
+    /// Whether this port can honour the configured disk.
+    ///
+    /// Only the local disk exists here; a name that promises another one would silently store files
+    /// in the wrong place, so boot refuses it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the message the provider reports when the disk is not `local`.
+    pub fn check_disk(&self) -> Result<(), String> {
+        match self.disk.as_deref() {
+            None | Some("local") => Ok(()),
+            Some(disk) => Err(format!(
+                "Livewire stores temporary uploads on `{disk}`, but this port ships only the local disk: \
+                 set temporary_file_upload.disk to `local` or leave it unset"
+            )),
+        }
+    }
+}
+
 impl Default for TemporaryFileUpload {
     fn default() -> Self {
         Self {
@@ -358,5 +378,24 @@ mod tests {
             throttle,
             laravel::http::middleware::Throttle::per(60, ExactDuration::from(Duration::from_secs(60)))
         );
+    }
+}
+
+#[cfg(test)]
+mod disk_tests {
+    use super::TemporaryFileUpload;
+
+    #[test]
+    fn only_the_local_disk_is_accepted() {
+        TemporaryFileUpload::default()
+            .check_disk()
+            .expect("no disk means local");
+
+        let mut config = TemporaryFileUpload::default();
+        config.disk = Some("local".to_owned());
+        config.check_disk().expect("`local` is the disk");
+
+        config.disk = Some("s3".to_owned());
+        assert!(config.check_disk().is_err(), "a foreign disk must stop boot");
     }
 }

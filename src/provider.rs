@@ -135,14 +135,11 @@ where
 
         // Only the local disk exists in this port; a configured name that promises another one
         // would silently store files in the wrong place.
-        if let Some(disk) = &registry.config().temporary_file_upload.disk
-            && disk != "local"
-        {
-            return Err(laravel::Error::msg(format!(
-                "Livewire stores temporary uploads on `{disk}`, but this port ships only the local disk: \
-                 set temporary_file_upload.disk to `local` or leave it unset"
-            )));
-        }
+        registry
+            .config()
+            .temporary_file_upload
+            .check_disk()
+            .map_err(laravel::Error::msg)?;
 
         for location in &registry.config().component_locations {
             let path = app.config().app.base_path.join(location);
