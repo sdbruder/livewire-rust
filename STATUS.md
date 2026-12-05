@@ -144,9 +144,10 @@ application's suite in `../laravel-rust/tests/…`.
    `scriptModule`, `childScriptModules`, `styleModule`, or `globalStyleModule` effect is emitted, so
    a component that ships its own script or stylesheet is not loaded by a render.
 3. **Validation beyond four rules.** Only `required`, `string`, `min_length(n)`, and `max_length(n)`
-   are generated; any other rule is a compile error. There is no `@error` directive and no old
-   input, and a JSON action's validation errors do not go to `returnsMeta`. A form beyond the four
-   rules has to validate by hand.
+   are generated; any other rule is a compile error. Blade's `@error` has no Jinja form: the
+   `error(field)` and `old(field)` helpers exist, but a failed validation does not feed them, so the
+   browser reads `$errors`; a JSON action's validation errors do not go to `returnsMeta` either. A
+   form beyond the four rules validates by hand.
 4. **Upload configuration and S3.** `temporary_file_upload.disk` and `.cleanup` are not read (the
    local disk and the application's schedule are the only behaviour), only `max:<kilobytes>` of the
    rules is enforced, and S3 is absent: no presigned uploads and no bucket-lifecycle branch.

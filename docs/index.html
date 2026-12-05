@@ -157,7 +157,7 @@
     <tbody>
       <tr><td><code>#[livewire(modelable)]</code> is parsed, and <code>memo.bindings</code> is read but never written</td><td>a modelable child behaves as an ordinary child; parent and child state cannot be coupled</td></tr>
       <tr><td>The module endpoints exist, but no <code>scriptModule</code> or <code>styleModule</code> effect is emitted</td><td>a component that ships its own JavaScript or CSS is not loaded by a render</td></tr>
-      <tr><td>Validation generates four rules — <code>required</code>, <code>string</code>, <code>min_length(n)</code>, <code>max_length(n)</code> — and has no <code>@error</code> or old input</td><td>a form beyond the four rules validates by hand; JSON validation errors stay out of <code>returnsMeta</code></td></tr>
+      <tr><td>Validation generates four rules — <code>required</code>, <code>string</code>, <code>min_length(n)</code>, <code>max_length(n)</code> — and Blade's <code>@error</code> has no Jinja form</td><td>a form beyond the four rules validates by hand; <code>error()</code> and <code>old()</code> exist but no failed-validation data feeds them; JSON errors stay out of <code>returnsMeta</code></td></tr>
       <tr><td><code>temporary_file_upload.disk</code> and <code>.cleanup</code> are not read, and only <code>max:&lt;kilobytes&gt;</code> of the rules is enforced</td><td>the local disk and the application's schedule are the only behaviour</td></tr>
       <tr><td>S3 storage is absent</td><td>no presigned uploads, and no bucket-lifecycle branch in the cleanup command</td></tr>
       <tr><td><code>Option&lt;ModelRef&lt;T&gt;&gt;</code> and <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code> are refused by the macro</td><td>a nullable relation is a defaulted reference that reports <code>None</code>; a list of rows cannot be held</td></tr>
@@ -180,7 +180,7 @@
   <ol class="steps">
     <li><strong><code>modelable</code></strong> — write <code>memo.bindings</code> and the binding directives, then partition parent and child updates.</li>
     <li><strong>Module effects</strong> — emit <code>scriptModule</code>, <code>childScriptModules</code>, <code>styleModule</code>, and <code>globalStyleModule</code>.</li>
-    <li><strong>Validation breadth</strong> — more rules, <code>@error</code> and old input in Jinja, and <code>returnsMeta</code> for JSON actions.</li>
+    <li><strong>Validation breadth</strong> — more rules, an <code>@error</code>-equivalent block fed by the failure, and <code>returnsMeta</code> for JSON actions.</li>
     <li><strong>Upload settings</strong> — read <code>disk</code> and <code>cleanup</code>; add S3 presigning and the lifecycle branch.</li>
     <li><strong>Nullable model references</strong> — hydrate <code>Option&lt;ModelRef&lt;T&gt;&gt;</code> and <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code>.</li>
     <li><strong><code>component_layout</code></strong> — wrap a page component that extends nothing.</li>
