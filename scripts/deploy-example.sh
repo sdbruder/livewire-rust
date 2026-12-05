@@ -54,6 +54,8 @@ bin_name="$(cargo metadata --quiet --no-deps --format-version 1 --manifest-path 
 binary="$app/target/$target/release/$bin_name"
 [[ -f "$binary" ]] || die "no built binary at $binary"
 
+# The systemd unit starts `bin/app`; install the package's binary under that stable name so a
+# package rename does not require a unit change.
 say "sync binary and runtime views"
 rsync -a "$binary" "$host:$remote/bin/app"
 rsync -a --delete "$app/resources/views/" "$host:$remote/resources/views/"
