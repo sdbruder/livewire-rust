@@ -12,7 +12,7 @@
 <meta property="og:description" content="Temporary uploads in livewire-rust: the signed URL, the two endpoints, configuration, the 401/403/422 split, and cleanup.">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=32cae38a">
+<link rel="stylesheet" href="style.css?v=20274452">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -40,7 +40,16 @@
     <h1>File uploads</h1>
     <p class="lede">The browser uploads to a signed URL, the server keeps the file in a temporary directory, and the component's field holds only its name.</p>
 
-    <p>The client is upstream's, unchanged, so its handshake is the contract: ask the component for a URL, POST the file to that URL, then name the temporary file back to the component. This port implements all three steps on the local disk.</p>
+    <div class="run">
+  <div class="code"><div class="kind">upload.rs</div><pre><code>#[derive(Default, LivewireComponent)]
+#[livewire(view = "livewire.upload")]
+pub struct Upload {
+    pub photo: String,
+}</code></pre></div>
+  <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/upload" target="_blank" rel="noopener">open ↗</a></header><iframe title="A file upload field" src="https://livewire-rust-example.bruder.com.br/examples/upload" height="430" loading="lazy"></iframe></div>
+</div>
+<p class="muted">Choose a file and pick one once; the bytes go to the signed temporary URL, and the field carries only the reference.</p>
+<p>The client is upstream's, unchanged, so its handshake is the contract: ask the component for a URL, POST the file to that URL, then name the temporary file back to the component. This port implements all three steps on the local disk.</p>
 
     <h2 id="model">The component's field</h2>
     <p>A file property is a string. Nothing is uploaded while the page renders; the field is empty until the browser finishes an upload and names the file.</p>

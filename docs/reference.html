@@ -12,7 +12,7 @@
 <meta property="og:description" content="Commands, configuration, endpoints, errors, testing and the feature matrix.">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=32cae38a">
+<link rel="stylesheet" href="style.css?v=20274452">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -40,7 +40,19 @@
     <h1>Reference</h1>
     <p class="lede">The tables that answer “what is it called, and what is the default”.</p>
 
-    <h2 id="commands">Commands</h2>
+    <div class="run">
+  <div class="code"><div class="kind">attribute forms</div><pre><code>#[livewire(validate(required, max_length(255)))]
+pub name: String,
+
+#[livewire(url(as = &quot;q&quot;, use = &quot;replace&quot;))]
+pub search: String,
+
+#[livewire(model)]
+pub post: ModelRef&lt;Post&gt;,</code></pre></div>
+  <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/counter" target="_blank" rel="noopener">open ↗</a></header><iframe title="A live component" src="https://livewire-rust-example.bruder.com.br/examples/counter" height="300" loading="lazy"></iframe></div>
+</div>
+<p class="muted">Every attribute in the tables has a working example on this site; this frame renders one of them.</p>
+<h2 id="commands">Commands</h2>
     <div class="table-scroll"><table>
       <thead><tr><th>Command</th><th>What it does</th></tr></thead>
       <tbody>

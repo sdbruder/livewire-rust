@@ -12,7 +12,7 @@
 <meta property="og:description" content="From an empty application to an interactive component in four files.">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=32cae38a">
+<link rel="stylesheet" href="style.css?v=20274452">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -40,7 +40,25 @@
     <h1>Getting started</h1>
     <p class="lede">Four files: a dependency, a provider line, a component, and a page that mounts it.</p>
 
-    <h2>Requirements</h2>
+    <div class="run">
+  <div class="code"><div class="kind">counter.rs</div><pre><code>#[derive(Default, LivewireComponent)]
+#[livewire(view = &quot;livewire.counter&quot;)]
+pub struct Counter {
+    pub count: i32,
+    #[livewire(locked)]
+    pub id: String,
+}
+
+#[component]
+impl Counter {
+    pub fn increment(&amp;mut self) {
+        self.count += 1;
+    }
+}</code></pre></div>
+  <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/counter" target="_blank" rel="noopener">open ↗</a></header><iframe title="A live counter component" src="https://livewire-rust-example.bruder.com.br/examples/counter" height="300" loading="lazy"></iframe></div>
+</div>
+<p class="muted">The frame runs the deployed lab; each button below is a round trip that posts a signed snapshot and morphs the HTML.</p>
+<h2>Requirements</h2>
     <ul>
       <li>Rust 1.99 or newer, edition 2024;</li>
       <li>a <a href="https://github.com/laravel/rust-framework">Laravel Rust</a> application, on framework <code>0.2.0</code>;</li>

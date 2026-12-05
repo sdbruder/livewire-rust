@@ -12,7 +12,7 @@
 <meta property="og:description" content="The update endpoint contract in livewire-rust: headers, payload, per-component pipeline, snapshot envelope and checksum, release tokens, the failure allowance, limits, and the error table.">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=32cae38a">
+<link rel="stylesheet" href="style.css?v=20274452">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -40,7 +40,23 @@
     <h1>The update endpoint</h1>
     <p class="lede">The browser posts one signed batch and reads back new markup. This page states the contract exactly: what the request must carry, what the server checks and in what order, and what each failure answers.</p>
 
-    <h2>Where it lives</h2>
+    <div class="run">
+  <div class="code"><div class="kind">update request</div><pre><code>{
+  "_token": "the session token",
+  "components": [
+    {
+      "snapshot": "{\"data\":{...},\"memo\":{...},\"checksum\":\"...\"}",
+      "updates": { "count": 1 },
+      "calls": [
+        { "method": "increment", "params": [], "metadata": {} }
+      ]
+    }
+  ]
+}</code></pre></div>
+  <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/counter" target="_blank" rel="noopener">open ↗</a></header><iframe title="The component a batch updates" src="https://livewire-rust-example.bruder.com.br/examples/counter" height="300" loading="lazy"></iframe></div>
+</div>
+<p class="muted">The JSON on the left is the batch shape this page documents; the frame is a component that speaks it.</p>
+<h2>Where it lives</h2>
     <p>Every endpoint sits under a prefix derived from the application key: the first eight hexadecimal characters of SHA-256 over the key string followed by <code>livewire-endpoint</code>.</p>
     <pre><code>/livewire-{hash}/update
 /livewire-{hash}/upload-file

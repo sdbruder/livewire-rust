@@ -12,7 +12,7 @@
 <meta property="og:description" content="Nested components, slots, reactive props, lazy loading, islands, and component modules in livewire-rust.">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=32cae38a">
+<link rel="stylesheet" href="style.css?v=20274452">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -40,7 +40,15 @@
     <h1>Composition</h1>
     <p class="lede">A component renders other components, passes them HTML, props, and events, and the server keeps each child addressable across updates.</p>
 
-    <p>A parent's template renders its children as it renders itself. The server mounts each child, records it in the parent's <code>memo.children</code>, and injects the child's own <code>wire:id</code>, <code>wire:snapshot</code>, and <code>wire:effects</code> attributes. A later update of the parent does not mount those children again: it emits a stub with the child's ID, so the browser morphs the child in place and the child keeps its state.</p>
+    <div class="run">
+  <div class="code"><div class="kind">nested-wrapper.livewire</div><pre><code>&lt;div class="card"&gt;
+    &lt;h2&gt;Posts&lt;/h2&gt;
+    &lt;livewire:post-row :post="post" wire:key="post-{{ post.id }}" /&gt;
+&lt;/div&gt;</code></pre></div>
+  <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/nested" target="_blank" rel="noopener">open ↗</a></header><iframe title="A parent with a reactive child" src="https://livewire-rust-example.bruder.com.br/examples/nested" height="320" loading="lazy"></iframe></div>
+</div>
+<p class="muted">Bump the parent and watch the child re-render; the parent passes the prop, the child skips while it is unchanged.</p>
+<p>A parent's template renders its children as it renders itself. The server mounts each child, records it in the parent's <code>memo.children</code>, and injects the child's own <code>wire:id</code>, <code>wire:snapshot</code>, and <code>wire:effects</code> attributes. A later update of the parent does not mount those children again: it emits a stub with the child's ID, so the browser morphs the child in place and the child keeps its state.</p>
 
     <h2 id="nesting">Nesting</h2>
     <p>Inside a <code>.livewire</code> view, write the tag. In a plain <code>.html</code> page, call the function the tag compiles to.</p>

@@ -12,7 +12,7 @@
 <meta property="og:description" content="The authoring model: a Rust struct with typed wire fields, an annotated impl that publishes actions, the lifecycle order, Jinja views, and provider registration.">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=32cae38a">
+<link rel="stylesheet" href="style.css?v=20274452">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -40,7 +40,66 @@
     <h1>Components</h1>
     <p class="lede">A component is a Rust struct whose fields are the state on the wire, plus an impl block that publishes its actions.</p>
 
-    <p>The derive writes the field table. The attribute macro writes the lifecycle forwarding and the action dispatch. Nothing is reflected over at runtime, and the server never builds a type whose name came from the browser.</p>
+    <div class="run">
+  <div class="code"><div class="kind">counter.rs</div><pre><code>use livewire::{LivewireComponent, component};
+use livewire::component::ComponentContext;
+
+#[derive(Default, LivewireComponent)]
+#[livewire(view = "livewire.counter")]
+pub struct Counter {
+    pub count: i32,
+    pub step: i32,
+    #[livewire(validate(required, max_length(10)))]
+    pub label: String,
+    #[livewire(url(as = "q", use = "replace"))]
+    pub search: String,
+    #[livewire(session(key = "counter-selection"))]
+    pub selection: i64,
+    #[livewire(locked)]
+    pub id: String,
+    #[livewire(skip)]
+    pub renders: u32,
+}
+
+#[component(isolate, transition = "fade")]
+impl Counter {
+    pub fn mount(&amp;mut self, count: Option&lt;i32&gt;) {
+        self.count = count.unwrap_or(0);
+        self.step = 1;
+        self.id = laravel::str::random(20);
+    }
+
+    pub fn increment(&amp;mut self) {
+        self.count += self.step.max(1);
+    }
+
+    #[livewire(on = "counter-reset")]
+    pub fn reset_from_event(&amp;mut self) {
+        self.count = 0;
+    }
+
+    #[livewire(computed)]
+    pub fn doubled(&amp;self) -&gt; i32 {
+        self.count * 2
+    }
+
+    #[livewire(json)]
+    pub fn report(&amp;mut self) -&gt; serde_json::Value {
+        serde_json::json!({"count": self.count})
+    }
+
+    #[livewire(renderless)]
+    pub fn quietly(&amp;mut self) {}
+
+    #[livewire(authorize(deny))]
+    pub fn secret(&amp;mut self) -&gt; &amp;'static str {
+        "the answer is 42"
+    }
+}</code></pre></div>
+  <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/counter" target="_blank" rel="noopener">open ↗</a></header><iframe title="A live counter component" src="https://livewire-rust-example.bruder.com.br/examples/counter" height="300" loading="lazy"></iframe></div>
+</div>
+<p class="muted">This is the component the section below explains, rendered by the deployed lab rather than by a screenshot.</p>
+<p>The derive writes the field table. The attribute macro writes the lifecycle forwarding and the action dispatch. Nothing is reflected over at runtime, and the server never builds a type whose name came from the browser.</p>
 
     <h2>A component in full</h2>
     <p>This is the demo counter: a typed field, a locked field, a query-string field, a session-backed field, a listener, and four method options.</p>

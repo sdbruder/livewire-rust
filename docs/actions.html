@@ -12,7 +12,7 @@
 <meta property="og:description" content="What a browser call does to a component: parameter decoding, internal calls, return values, validation errors, events, and the effects map.">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=32cae38a">
+<link rel="stylesheet" href="style.css?v=20274452">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -40,7 +40,22 @@
     <h1>Actions &amp; validation</h1>
     <p class="lede">An action is one entry in a call list. It decodes its parameters, runs, and answers through the effects map beside the new markup.</p>
 
-    <h2>A call on the wire</h2>
+    <div class="run">
+  <div class="code"><div class="kind">request body</div><pre><code>{
+  "components": [
+    {
+      "snapshot": "{\"data\":{\"count\":3},\"memo\":{...},\"checksum\":\"...\"}",
+      "updates": { "step": "5" },
+      "calls": [
+        { "method": "increment", "params": [], "metadata": {} }
+      ]
+    }
+  ]
+}</code></pre></div>
+  <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/effects" target="_blank" rel="noopener">open ↗</a></header><iframe title="Actions, events, and JSON returns" src="https://livewire-rust-example.bruder.com.br/examples/effects" height="340" loading="lazy"></iframe></div>
+</div>
+<p class="muted">The left side is the JSON the browser posts; the right side is a component whose buttons exercise parameters, events, and a JSON-returning action.</p>
+<h2>A call on the wire</h2>
     <p>An update names a signed snapshot, the fields the browser changed, and the calls it made. One call is <code>{method, params, metadata}</code>.</p>
 <pre><code>{
   "components": [

@@ -12,7 +12,7 @@
 <meta property="og:description" content="Page components in livewire-rust: mounting a component from an ordinary route, route parameters as mount props, the recorded route context, persistent guards, and client-owned navigation.">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=32cae38a">
+<link rel="stylesheet" href="style.css?v=20274452">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -40,7 +40,31 @@
     <h1>Page components and guards</h1>
     <p class="lede">A page component renders a fragment, and the route wraps it in the layout. The browser then drives it through the same update endpoint as any embedded component.</p>
 
-    <h2>One component, one fragment</h2>
+    <div class="run">
+  <div class="code"><div class="kind">page-demo.rs</div><pre><code>use livewire::LivewireComponent;
+use livewire::component;
+
+#[derive(Default, LivewireComponent)]
+#[livewire(view = "livewire.page-demo")]
+pub struct PageDemo {
+    pub title: String,
+    pub clicks: i64,
+}
+
+#[component]
+impl PageDemo {
+    pub fn mount(&mut self, title: Option&lt;String&gt;) {
+        self.title = title.unwrap_or_else(|| "A page component".to_owned());
+    }
+
+    pub fn click(&mut self) {
+        self.clicks += 1;
+    }
+}</code></pre></div>
+  <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/livewire/page-demo" target="_blank" rel="noopener">open ↗</a></header><iframe title="A page component" src="https://livewire-rust-example.bruder.com.br/livewire/page-demo" height="260" loading="lazy"></iframe></div>
+</div>
+<p class="muted">The frame is the full page component at /livewire/page-demo; its updates morph the fragment and never the document.</p>
+<h2>One component, one fragment</h2>
     <p>An embedded component lives inside a page template. A page component is the page: its
     <code>.livewire</code> view is a fragment with one root element, exactly like an embedded
     component's, and the route wraps that fragment in the layout.</p>
