@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Livewire example</title>
+{{ livewire_styles() }}
+<style>
+  :root { color-scheme: light dark; }
+  html { background: #fcfdfe; }
+  @media (prefers-color-scheme: dark) { html { background: #10141a; } }
+  body {
+    margin: 0;
+    padding: 1rem;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: .9rem;
+    line-height: 1.5;
+    background: transparent;
+    color: #12161c;
+  }
+  * { box-sizing: border-box; }
+  input, select, textarea, button { font: inherit; }
+  input, select, textarea {
+    padding: .35rem .5rem;
+    border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+    border-radius: 6px;
+    background: transparent;
+    color: #12161c;
+  }
+  button {
+    padding: .35rem .7rem;
+    border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, currentColor 7%, transparent);
+    color: inherit;
+    cursor: pointer;
+  }
+  button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+  @media (prefers-color-scheme: dark) { body { color: #e9edf3; } }
+  dialog { color: inherit; }
+  p, div, form, ul, ol { margin-block: .5rem; }
+</style>
+</head>
+<body>
+{% if demo == "counter" %}
+  {{ livewire("counter", {"count": 2}, "embed-counter") }}
+{% elif demo == "counter-pair" %}
+  {{ livewire("counter", {"count": 1}, "embed-pair-1") }}
+  {{ livewire("counter", {"count": 2}, "embed-pair-2") }}
+{% elif demo == "profile" %}
+  {{ livewire("profile", {}, "embed-profile") }}
+{% elif demo == "effects" %}
+  {{ livewire("lab-effects", {}, "embed-effects") }}
+{% elif demo == "nested" %}
+  {{ livewire("nested-wrapper", {}, "embed-nested") }}
+{% elif demo == "deferred" %}
+  {{ livewire("deferred", {"title": "Late"}, "embed-deferred") }}
+{% elif demo == "ticker" %}
+  {{ livewire("ticker", {}, "embed-ticker") }}
+{% elif demo == "teleport" %}
+  {{ livewire("lab-teleport", {}, "embed-teleport") }}
+{% elif demo == "post-card" %}
+  {{ livewire("post-card", {}, "embed-post-card") }}
+{% elif demo == "upload" %}
+  {{ livewire("upload", {}, "embed-upload") }}
+{% elif demo == "streamer" %}
+  {{ livewire("streamer", {}, "embed-streamer") }}
+{% elif demo == "scripts" %}
+  {{ livewire("counter", {"count": 10}, "embed-script-a") }}
+  {{ livewire("counter", {"count": 20}, "embed-script-b") }}
+{% else %}
+  <p>Unknown example. Try <code>counter</code>, <code>effects</code>, or <code>nested</code>.</p>
+{% endif %}
+{{ livewire_scripts() }}
+</body>
+</html>
