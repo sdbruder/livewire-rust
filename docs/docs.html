@@ -52,12 +52,15 @@
     <a href="https://livewire-rust-example.bruder.com.br/">the feature lab ↗</a>.</p>
 
     <h2 id="install">Install</h2>
-<pre><code># Cargo.toml
-[dependencies]
-livewire-rust = { path = "../livewire-rust" }
+<pre><code>cargo add livewire-rust
+# with model references and pagination, plus one database driver:
+cargo add livewire-rust --features database-sqlite</code></pre>
+    <p>Or, in <code>Cargo.toml</code> by hand:</p>
+<pre><code>[dependencies]
+livewire-rust = "0.1"
 # or, with model references and pagination:
-# livewire-rust = { path = "../livewire-rust", features = ["database"] }</code></pre>
-    <p>The library name is <code>livewire</code>, so the first line of a file that uses it is <code>use livewire::…</code>.</p>
+# livewire-rust = { version = "0.1", features = ["database-sqlite"] }</code></pre>
+    <p>The crate is <code>livewire-rust</code>; the library it provides is <code>livewire</code>, so the first line of a file that uses it is <code>use livewire::…</code>. The manifest pins the framework at <code>=0.1.4</code>.</p>
 
     <h2>Register the provider</h2>
     <p>The application adds one provider. Its closure registers the components and any custom behaviour; it runs once, when the provider registers.</p>

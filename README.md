@@ -12,6 +12,17 @@ The documentation site is at <https://localdev.it/livewire-rust/>, and its sourc
 through every capability at <https://livewire-rust-example.bruder.com.br/>. What is tested is in `STATUS.md`; the release notes — features, known
 shortcomings, the path to parity, and what differs from PHP by design — are in `CHANGELOG.md`.
 
+## Install
+
+```sh
+cargo add livewire-rust
+# with model references and pagination, plus one database driver:
+cargo add livewire-rust --features database-sqlite
+```
+
+The crate is `livewire-rust`; the library it provides is `livewire`, so the first line of a file
+that uses it is `use livewire::…`. The manifest pins the framework at `=0.1.4`.
+
 ```rust
 use livewire::{LivewireComponent, component};
 

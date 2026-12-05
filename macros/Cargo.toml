@@ -5,7 +5,8 @@ edition = "2024"
 rust-version = "1.99"
 description = "Derive macros for livewire-rust: component state and action dispatch."
 license = "MIT"
-publish = false
+repository = "https://github.com/sdbruder/livewire-rust"
+documentation = "https://localdev.it/livewire-rust/"
 
 [lib]
 name = "livewire_rust_macros"

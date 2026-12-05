@@ -5,8 +5,18 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.3] 2026-12-05
+
+The crate is on crates.io. No library behaviour changed: 0.1.2's code, with the metadata a registry
+needs and the install instructions that a released crate makes possible.
+
 ### Changed
 
+- `livewire-rust` is published on crates.io, and so is `livewire-rust-macros`; `cargo add
+  livewire-rust` installs both.
+- The manifest names the repository, homepage, and documentation, so the registry page links the
+  source, the guide, and the deployed lab.
+- The guide and the README install from crates.io instead of a local path.
 - The guide describes the fragment-and-layout model of page components and lists the upload
   safeguards.
 
