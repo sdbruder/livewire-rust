@@ -142,7 +142,7 @@
       <thead><tr><th>Key</th><th>Default</th><th>Read by this port</th></tr></thead>
       <tbody>
         <tr><td><code>disk</code></td><td>the default disk</td><td>Read: only <code>local</code> is supported; another name stops boot with a clear error</td></tr>
-        <tr><td><code>rules</code></td><td><code>required</code>, <code>file</code>, <code>max:12288</code></td><td><code>required</code>, <code>file</code>, <code>image</code>, <code>mimes</code>, <code>mimetypes</code>, <code>max</code>, <code>min</code>, and <code>between</code> are enforced before the file is written; sizes are kilobytes, as Laravel reads them</td></tr>
+        <tr><td><code>rules</code></td><td><code>required</code>, <code>file</code>, <code>max:12288</code></td><td><code>required</code>, <code>file</code>, <code>image</code>, <code>mimes</code>, <code>mimetypes</code>, <code>max</code>, <code>min</code>, and <code>between</code> are enforced before the file is written; sizes are kilobytes, as Laravel reads them. A rule outside this list, such as <code>dimensions</code>, is recorded but not interpreted</td></tr>
         <tr><td><code>directory</code></td><td><code>livewire-tmp</code></td><td>Yes, under <code>storage/app/private</code></td></tr>
         <tr><td><code>middleware.max_attempts</code></td><td><code>60</code></td><td>Through <code>config.upload_throttle()</code>, which the route does not apply yet</td></tr>
         <tr><td><code>middleware.decay_seconds</code></td><td><code>60</code></td><td>Same</td></tr>
