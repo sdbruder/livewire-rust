@@ -1,10 +1,12 @@
 <!-- nested-wrapper.livewire -->
 <button type="button" wire:click="bump" data-bump>Bump</button>
 
-<livewire:nested-child :step="step" wire:key="nested-child-1">
+<livewire:nested-child :step="step" wire:key="nested-child-1" data-forwarded="yes">
     <em data-slot-content>from the parent</em>
 </livewire:nested-child>
 
 <!-- nested-child.livewire -->
+<div {{ attributes }}>
 <p>Step: <strong data-child-step>{{ step }}</strong></p>
 <div data-slot>{{ slot }}</div>
+</div>

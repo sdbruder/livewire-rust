@@ -82,7 +82,7 @@
     </article>
     <article class="card">
       <h3>Composition</h3>
-      <p>Nesting with <code>memo.children</code>, slots as child fragments, reactive props answering <code>{skip:true}</code>, lazy and deferred placeholders (including a configured <code>component_placeholder</code>), modelable bindings, islands, single-file and module-and-view components, and the JS/CSS modules they ship, with scoped styles.</p>
+      <p>Nesting with <code>memo.children</code>, slots as child fragments, forwarded attributes printed with <code>{{ attributes }}</code>, reactive props answering <code>{skip:true}</code>, lazy and deferred placeholders (including a configured <code>component_placeholder</code> that prints <code>{{ slot }}</code>), modelable bindings, islands, single-file and module-and-view components, and the JS/CSS modules they ship, with scoped styles.</p>
     </article>
     <article class="card">
       <h3>Persistence</h3>
@@ -90,7 +90,7 @@
     </article>
     <article class="card">
       <h3>Pages and guards</h3>
-      <p>A page component mounts from a route, wraps itself in the declared or configured layout, and records its path, method, and origin — whatever method rendered it. An update from another origin answers <code>404</code>, and registered <code>PersistentMiddleware</code> guards run on every update the page drives.</p>
+      <p>A page component mounts from a route, wraps itself in the declared or configured layout, and records its path, method, and origin — whatever method rendered it. An update from another origin answers <code>404</code>, registered <code>PersistentMiddleware</code> guards run on every update the page drives, and <code>disable_back_button_cache()</code> adds no-store headers.</p>
     </article>
     <article class="card">
       <h3>Uploads and streams</h3>
@@ -155,20 +155,16 @@
   <div class="table-scroll"><table>
     <thead><tr><th>Gap</th><th>Return / effort</th><th>Consequence</th></tr></thead>
     <tbody>
-      <tr><td>Forwarded HTML attributes are split off, not merged</td><td>medium / low</td><td>an unmatched attribute on a child tag does not reach the child's root element</td></tr>
       <tr><td><code>computed(cache, persist, seconds, key, tags)</code> is refused at compile time</td><td>medium / high</td><td>computed values memoize per request only</td></tr>
       <tr><td>S3 uploads are server-proxied</td><td>medium / high</td><td>upstream presigns a direct bucket PUT and refuses multiple files; this port streams every upload through the app</td></tr>
       <tr><td>No full-page <code>lazy</code>/<code>defer</code></td><td>medium / high</td><td>a page component renders its document on the first request</td></tr>
       <tr><td>Model-ref collections fetch one row per reference</td><td>medium / medium</td><td>values are correct; the query count is not batched</td></tr>
-      <tr><td>Streaming is buffered</td><td>low / medium</td><td>frames arrive with the final payload; no <code>X-Accel-Buffering: no</code></td></tr>
+      <tr><td>Streaming is buffered and has no <code>el</code>/<code>ref</code> targets</td><td>low / medium</td><td>frames arrive with the final payload; <code>wire:stream</code> works, element and ref targets do not</td></tr>
       <tr><td>No <code>form</code>, <code>fil</code>, <code>wrbl</code>, <code>enm</code>, or paginator synths</td><td>low / medium</td><td>those values cross as plain JSON, strings, or arrays; no wireable class interface</td></tr>
       <tr><td>No locale memo</td><td>low / medium</td><td>upstream restores <code>memo.locale</code>; the framework has no locale setter</td></tr>
-      <tr><td>No back-button cache disabling</td><td>low / low</td><td>no <code>disableBackButtonCache()</code> equivalent or no-store response headers</td></tr>
       <tr><td>Unknown upload rules are ignored</td><td>low / medium</td><td><code>dimensions</code> and other file rules are recorded, not interpreted</td></tr>
-      <tr><td>A custom placeholder cannot print <code>{{ slot }}</code></td><td>low / low</td><td>the configured placeholder is the component's own markup</td></tr>
       <tr><td>No model collection, lazy proxy, or bare model field</td><td>low / high</td><td><code>ModelRef&lt;T&gt;</code> is the only model field form</td></tr>
       <tr><td><code>legacy_model_binding</code> is read but unused</td><td>low / medium</td><td>a direct model field is refused regardless of the setting</td></tr>
-      <tr><td>Stream frames carry no <code>el</code> or <code>ref</code> target</td><td>low / medium</td><td><code>wire:stream</code> works; element and ref targets do not</td></tr>
       <tr><td>The fixtures cite the pinned PHP sources; no PHP application was executed</td><td>low / high</td><td>protocol shapes are verified against source text, not against an oracle</td></tr>
     </tbody>
   </table></div>
@@ -179,17 +175,16 @@
   <h2>What comes next, in order.</h2>
   <p class="section-lede">The same order, as work. Nothing here is a redesign; each item closes a gap the table above or <code>STATUS.md</code> names.</p>
   <ol class="steps">
-    <li><strong>Forwarded attributes</strong> — merge the unmatched tag attributes into the child root.</li>
     <li><strong>Computed options</strong> — <code>cache</code>, <code>persist</code>, and their keys.</li>
     <li><strong>Direct S3 uploads</strong> — a presigned PUT and the upstream multiple-file refusal.</li>
     <li><strong>Full-page lazy/defer</strong> — defer the page document, not only an embedded component.</li>
     <li><strong>Batched model references</strong> — one query for a collection of references.</li>
-    <li><strong>Chunked streaming</strong> — flush each frame and send <code>X-Accel-Buffering: no</code>.</li>
+    <li><strong>Chunked streaming and targets</strong> — flush each frame, send <code>X-Accel-Buffering: no</code>, and write <code>el</code>/<code>ref</code> frames.</li>
     <li><strong>Synth parity</strong> — the remaining tagged wire forms and a wireable interface.</li>
-    <li><strong>Locale and back-button cache</strong> — the memo and the response headers, once the framework exposes them.</li>
+    <li><strong>Locale</strong> — the memo, once the framework exposes a locale setter.</li>
     <li><strong>Remaining file rules</strong> — <code>dimensions</code> and the other uninterpreted rules.</li>
-    <li><strong>Placeholder slots and model types</strong> — a slot in the placeholder, and model collections or bare fields.</li>
-    <li><strong>Legacy model binding and stream targets</strong> — consume the setting, and write <code>el</code>/<code>ref</code> frames.</li>
+    <li><strong>Model types</strong> — model collections or bare fields.</li>
+    <li><strong>Legacy model binding</strong> — consume the setting.</li>
     <li><strong>A PHP oracle run</strong> — regenerate the protocol fixtures from the pinned application, if its dependencies install.</li>
   </ol>
 </div></section>

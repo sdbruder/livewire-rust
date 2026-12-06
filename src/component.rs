@@ -589,6 +589,20 @@ pub trait Component: LivewireState {
     /// Runs after the response is built, when the component instance is dropped.
     fn destroy(&mut self) {}
 
+    /// Marks the page uncacheable, so the browser's back button cannot show stale state.
+    fn disable_back_button_cache(&mut self) {
+        if let Some(request) = crate::context::LivewireRequest::current() {
+            request.disable_back_button_cache();
+        }
+    }
+
+    /// Re-enables the page cache after [`Self::disable_back_button_cache`].
+    fn enable_back_button_cache(&mut self) {
+        if let Some(request) = crate::context::LivewireRequest::current() {
+            request.enable_back_button_cache();
+        }
+    }
+
     /// Runs before an update assigns `property`.
     fn updating(&mut self, property: &str, value: &Value, context: &mut ComponentContext) -> Result<()> {
         let _ = (property, value, context);

@@ -2,6 +2,7 @@
 
 use livewire::LivewireComponent;
 use livewire::component;
+use livewire::component::Component;
 
 /// The whole page, rendered by one component.
 #[derive(Default, LivewireComponent)]
@@ -18,6 +19,7 @@ impl PageDemo {
     /// Sets the heading the route passed.
     pub fn mount(&mut self, title: Option<String>) {
         self.title = title.unwrap_or_else(|| "A page component".to_owned());
+        self.disable_back_button_cache();
     }
 
     /// Counts one click.

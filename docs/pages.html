@@ -43,6 +43,7 @@
     <div class="run">
   <div class="code"><div class="kind">page-demo.rs</div><pre><code class="language-rust"><span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">LivewireComponent</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">component</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">component</span><span class="p">::</span><span class="n">Component</span><span class="p">;</span>
 
 <span class="cp">#[derive(Default, LivewireComponent)]</span>
 <span class="cp">#[livewire(view = </span><span class="s">"livewire.page-demo"</span><span class="cp">)]</span>
@@ -55,6 +56,7 @@
 <span class="k">impl</span><span class="w"> </span><span class="n">PageDemo</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">mount</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">title</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nb">String</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">title</span><span class="p">.</span><span class="n">unwrap_or_else</span><span class="p">(</span><span class="o">||</span><span class="w"> </span><span class="s">"A page component"</span><span class="p">.</span><span class="n">to_owned</span><span class="p">());</span>
+<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">disable_back_button_cache</span><span class="p">();</span>
 <span class="w">    </span><span class="p">}</span>
 
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">click</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
@@ -208,6 +210,9 @@ pub async fn page_demo(registry: Inject&lt;Arc&lt;ComponentRegistry&gt;&gt;) -> 
 <span class="n">components</span><span class="p">.</span><span class="n">persistent</span><span class="p">(</span><span class="n">SignedIn</span><span class="p">);</span></code></pre>
     <p>Guards run in registration order, before the component hydrates or renders. The first guard that answers ends the update with its response, so put the cheapest check first. A refusal is the whole answer: no other component in the batch runs, and no snapshot comes back.</p>
     <p>The guard sees the page context recorded at mount, so it can switch on the route the component belongs to and leave other pages alone. The demo application does exactly that: <code>PausedUpdates</code> answers <code>503</code> for <code>/livewire/streamer</code> when the request carries <code>x-paused</code>, and every other page's update passes.</p>
+
+    <h2 id="back-button-cache">Back-button cache</h2>
+    <p>Call <code>self.disable_back_button_cache()</code> from a lifecycle method or an action when the page must not be restored from browser history. The response carries <code>Pragma: no-cache</code>, <code>Expires: Fri, 01 Jan 1990 00:00:00 GMT</code>, and <code>Cache-Control: no-cache, must-revalidate, no-store, max-age=0, private</code>. <code>enable_back_button_cache()</code> clears the request-local flag. The demo's <code>PageDemo</code> calls it in <code>mount</code>, so <code>/livewire/page-demo</code> is the live example.</p>
 
     <h2>What a page does not get</h2>
     <p>Some upstream page features have no server counterpart here. They are absent, not stubbed:</p>

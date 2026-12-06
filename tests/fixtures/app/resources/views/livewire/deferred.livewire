@@ -1,6 +1,7 @@
-<div class="card">
+<div class="card" {{ attributes }}>
     <h2 data-title>{{ title }}</h2>
     <p class="muted">Rendered on the second request, which the placeholder asks for.</p>
+    <p class="muted" data-deferred-slot>{{ slot }}</p>
 
     @script
         <script>window.__deferredScripts = (window.__deferredScripts || 0) + 1;</script>

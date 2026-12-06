@@ -141,6 +141,8 @@ pub struct LivewireRequest {
     mounting: Mutex<Vec<String>>,
     /// Whether this batch already checked the client's checksum-failure allowance.
     checksum_checked: AtomicBool,
+    /// Whether the response must tell the browser not to cache the page.
+    back_button_cache_disabled: AtomicBool,
     /// Whether the page rendered the styles or scripts itself.
     styles_rendered: AtomicBool,
     scripts_rendered: AtomicBool,
@@ -177,6 +179,22 @@ impl LivewireRequest {
 
     fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         mutex.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Marks the response as uncacheable, so the browser cannot serve it from history.
+    pub fn disable_back_button_cache(&self) {
+        self.back_button_cache_disabled.store(true, Ordering::Relaxed);
+    }
+
+    /// Stops the response from carrying the no-cache headers.
+    pub fn enable_back_button_cache(&self) {
+        self.back_button_cache_disabled.store(false, Ordering::Relaxed);
+    }
+
+    /// Whether the response must carry the no-cache headers.
+    #[must_use]
+    pub fn back_button_cache_disabled(&self) -> bool {
+        self.back_button_cache_disabled.load(Ordering::Relaxed)
     }
 
     /// Marks a component as mounting, and returns a guard that unmarks it when dropped.

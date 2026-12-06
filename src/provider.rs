@@ -107,6 +107,7 @@ where
         app.commands().add::<crate::commands::Stubs>();
 
         app.middleware().append(RememberPage);
+        app.middleware().append(DisableBackButtonCache);
 
         if registry.config().inject_assets {
             app.middleware().append(InjectAssets {
@@ -192,6 +193,33 @@ impl Middleware for RememberPage {
         }
 
         Ok(next.run(request).await)
+    }
+}
+
+/// Adds the no-store headers a component asked for with `disable_back_button_cache`.
+#[derive(Debug)]
+pub struct DisableBackButtonCache;
+
+impl Middleware for DisableBackButtonCache {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        let mut response = next.run(request).await;
+
+        if LivewireRequest::current().is_some_and(|request| request.back_button_cache_disabled()) {
+            for (name, value) in [
+                ("pragma", "no-cache"),
+                ("expires", "Fri, 01 Jan 1990 00:00:00 GMT"),
+                (
+                    "cache-control",
+                    "no-cache, must-revalidate, no-store, max-age=0, private",
+                ),
+            ] {
+                if let Ok(value) = value.parse() {
+                    response.headers_mut().insert(name, value);
+                }
+            }
+        }
+
+        Ok(response)
     }
 }
 

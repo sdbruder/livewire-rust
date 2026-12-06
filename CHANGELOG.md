@@ -5,6 +5,14 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Forwarded HTML attributes are available to a component view as `{{ attributes }}` and survive
+  updates in `memo.attributes`; a configured placeholder view receives them too.
+- A configured `component_placeholder` can print the parent's `{{ slot }}`.
+- `disable_back_button_cache()` and `enable_back_button_cache()` add or clear the no-store response
+  headers for a page.
+
 ## [0.1.12] 2026-12-06
 
 Signed uploads, S3 storage, pagination actions, and the browser suite.

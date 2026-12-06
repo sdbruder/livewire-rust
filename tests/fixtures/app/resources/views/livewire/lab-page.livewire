@@ -70,7 +70,8 @@
         <p class="muted">
             The parent passes <code>:step</code> down; the child compares it and answers
             <code>{skip:true}</code> when it did not change. The slot is the child's fragment of the
-            parent's markup, and it survives the child's own renders.
+            parent's markup, and it survives the child's own renders. The <code>data-forwarded</code>
+            attribute on the tag reaches the child view as <code>{{ attributes }}</code>.
         </p>
         <livewire:nested-wrapper wire:key="lab-nested" />
     
@@ -83,9 +84,10 @@
             The first render is a placeholder carrying <code>wire:init="__lazyLoad"</code>; the
             request it makes renders the component's own view. The application configures
             <code>component_placeholder</code> to <code>livewire.placeholder</code>, so the skeleton
-            is its own view rather than the built-in empty root.
+            is its own view rather than the built-in empty root, and it prints the parent's slot and the
+            forwarded attributes.
         </p>
-        <livewire:deferred wire:key="lab-deferred" />
+        <livewire:deferred wire:key="lab-deferred" data-deferred-forwarded="yes">A slot for the placeholder</livewire:deferred>
     
         {{ code("rust", "07-deferred.rs") }}
     </section>
@@ -188,7 +190,8 @@
             Authorization is a policy on the action, <code>#[livewire(authorize(..))]</code>, which
             answers <code>403</code>. The counter's <em>Gated +1</em> button passes a registered
             gate; a missing or refusing gate is asserted in the tests instead of a button that opens
-            the client's own error dialog.
+            the client's own error dialog. The page component calls
+            <code>disable_back_button_cache()</code>, so this response carries no-store headers.
         </p>
     
         {{ code("rust", "15-page-guard.rs") }}

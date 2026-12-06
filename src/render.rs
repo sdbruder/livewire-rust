@@ -218,11 +218,19 @@ fn mount_with(
             // The placeholder must be one root element, because the wire attributes are injected
             // into it; the browser replaces its contents when the component loads. Upstream's
             // default placeholder is the same empty root: slot content is stored in the snapshot
-            // at mount and printed by the real view, not by the placeholder. A configured
-            // `component_placeholder` view replaces it, with no component data, as upstream does.
-            render_placeholder(registry)?
+            // at mount. A configured `component_placeholder` view replaces the root and receives the
+            // forwarded attributes and the slot, as upstream forwards them.
+            render_placeholder(registry, name, &context.request_metadata, &slots)?
         } else {
-            render_component(registry, &*component, &context.id, name, request, &slots)?
+            render_component(
+                registry,
+                &*component,
+                &context.id,
+                name,
+                request,
+                &slots,
+                &context.request_metadata,
+            )?
         }
     };
 
@@ -546,17 +554,70 @@ pub fn mount_child(
 }
 
 /// The markup a lazy component shows before it loads.
-fn render_placeholder(registry: &Arc<ComponentRegistry>) -> Result<String, LivewireError> {
+fn render_placeholder(
+    registry: &Arc<ComponentRegistry>,
+    component: &str,
+    attributes: &Map<String, Value>,
+    slots: &Map<String, Value>,
+) -> Result<String, LivewireError> {
     let Some(name) = registry.config().component_placeholder.as_deref() else {
         return Ok(String::from("<div></div>"));
     };
 
-    laravel::view::view(name.to_owned(), Value::Object(Map::new()))
+    let mut view = laravel::view::view(name.to_owned(), Value::Object(Map::new()))
+        .with_html("attributes", laravel::view::Html::raw(attributes_html(attributes)));
+    for (slot, content) in slots {
+        view = view.with_html(
+            slot.clone(),
+            laravel::view::Html::raw(content.as_str().unwrap_or_default().to_owned()),
+        );
+    }
+    view = view.with_html(
+        "slot",
+        laravel::view::Html::raw(slots.get("slot").and_then(Value::as_str).unwrap_or_default().to_owned()),
+    );
+
+    let html = view
         .render()
         .map(|html| html.into_string())
         .map_err(|error| LivewireError::ViewNotFound {
             view: format!("{name}: {error}"),
-        })
+        })?;
+
+    let roots = html::count_root_elements(&html);
+    if roots == 0 {
+        return Err(LivewireError::RootTagMissing);
+    }
+    if roots > 1 {
+        return Err(LivewireError::MultipleRootElements {
+            name: component.to_owned(),
+        });
+    }
+
+    Ok(html)
+}
+
+/// The forwarded attributes as the `{{ attributes }}` helper prints them.
+fn attributes_html(attributes: &Map<String, Value>) -> String {
+    let mut html = String::new();
+    for (name, value) in attributes {
+        if !html.is_empty() {
+            html.push(' ');
+        }
+        html.push_str(name);
+        html.push_str("=\"");
+        html.push_str(&crate::html::escape_attribute(&attribute_value(value)));
+        html.push('"');
+    }
+    html
+}
+
+/// A forwarded value as an HTML attribute value: strings verbatim, everything else as JSON.
+fn attribute_value(value: &Value) -> String {
+    match value {
+        Value::String(value) => value.clone(),
+        value => value.to_string(),
+    }
 }
 
 /// A key for a child the template did not give one, stable for the child's position.
@@ -580,6 +641,7 @@ fn render_component(
     name: &str,
     request: &Arc<LivewireRequest>,
     slots: &Map<String, Value>,
+    attributes: &Map<String, Value>,
 ) -> Result<String, LivewireError> {
     let view = component.render()?;
 
@@ -601,7 +663,7 @@ fn render_component(
 
     let _rendering = request.push_rendering(id);
 
-    let html = render_view_of(registry, &view, data, slots, id)?;
+    let html = render_view_of(registry, &view, data, slots, id, &attributes_html(attributes))?;
 
     let roots = html::count_root_elements(&html);
     if roots == 0 {
@@ -635,7 +697,7 @@ fn render_view_with(
     data: Map<String, Value>,
     markup: &Map<String, Value>,
 ) -> Result<String, LivewireError> {
-    render_view_of(registry, view, data, markup, "")
+    render_view_of(registry, view, data, markup, "", "")
 }
 
 /// Renders `view` for the component `id`, whose slots are marked as fragments of its element.
@@ -645,6 +707,7 @@ fn render_view_of(
     data: Map<String, Value>,
     markup: &Map<String, Value>,
     id: &str,
+    attributes: &str,
 ) -> Result<String, LivewireError> {
     // Every slot is wrapped once, so a named and an inline view both carry the markers the browser
     // needs to morph it in place.
@@ -672,6 +735,8 @@ fn render_view_of(
                 );
             }
 
+            page = page.with_html("attributes", laravel::view::Html::raw(attributes.to_owned()));
+
             page.render()
                 .map(|html| html.into_string())
                 .map_err(|error| LivewireError::ViewNotFound {
@@ -681,7 +746,9 @@ fn render_view_of(
         ComponentView::Inline { source, data: extra } => {
             let mut data = data;
             data.extend(extra.clone());
-            crate::engine::render_inline_with(registry, source, &data, &wrapped)
+            let mut markup = wrapped;
+            markup.insert("attributes".to_owned(), Value::String(attributes.to_owned()));
+            crate::engine::render_inline_with(registry, source, &data, &markup)
         }
     }
 }
@@ -897,7 +964,7 @@ fn snapshot_for(
     name: &str,
     request: &Arc<LivewireRequest>,
     context: &ComponentContext,
-    _attributes: &Map<String, Value>,
+    attributes: &Map<String, Value>,
 ) -> Result<Snapshot, LivewireError> {
     let mut data = Map::new();
     component.dehydrate_fields(&mut data);
@@ -925,6 +992,9 @@ fn snapshot_for(
     memo.insert("children".to_owned(), Value::Object(child_map));
 
     memo.insert("release".to_owned(), Value::from(release_token(registry, component)));
+    if !attributes.is_empty() {
+        memo.insert("attributes".to_owned(), Value::Object(attributes.clone()));
+    }
 
     // The browser reads these three from the snapshot: which actions answer with JSON, which it may
     // send ahead of the others, and whether this component's requests skip the components around it.
@@ -1303,6 +1373,9 @@ pub async fn update(
     if let Some(slots) = snapshot.memo_value("slots") {
         context.memo.insert("slots".to_owned(), slots.clone());
     }
+    if let Some(attributes) = snapshot.memo_value("attributes").and_then(Value::as_object) {
+        context.request_metadata = attributes.clone();
+    }
 
     // A modelable child keeps its link to the parent across every snapshot.
     if let Some(bindings) = snapshot.memo_value("bindings") {
@@ -1512,7 +1585,15 @@ pub async fn update(
         // The state changed even when the markup does not, so the browser still receives a signed
         // snapshot to keep. Only the render is skipped; a missing snapshot would leave the client
         // parsing `undefined`.
-        let next = snapshot_for(registry, &*component, &id, &name, &request, &context, &Map::new())?;
+        let next = snapshot_for(
+            registry,
+            &*component,
+            &id,
+            &name,
+            &request,
+            &context,
+            &context.request_metadata,
+        )?;
         let effects = std::mem::take(&mut context.effects);
         component.destroy();
 
@@ -1533,7 +1614,15 @@ pub async fn update(
 
     let html = {
         let _rendering = request.push_rendering(&id);
-        render_component(registry, &*component, &id, &name, &request, &slots)?
+        render_component(
+            registry,
+            &*component,
+            &id,
+            &name,
+            &request,
+            &slots,
+            &context.request_metadata,
+        )?
     };
 
     // The browser morphs an island's fragment in place, so the whole component's markup would only
@@ -1564,7 +1653,15 @@ pub async fn update(
 
     emit_slot_fragments(&request, &id, &mut context);
 
-    let next = snapshot_for(registry, &*component, &id, &name, &request, &context, &Map::new())?;
+    let next = snapshot_for(
+        registry,
+        &*component,
+        &id,
+        &name,
+        &request,
+        &context,
+        &context.request_metadata,
+    )?;
 
     // The client morphs this markup over the element it already has, and keeps the component only
     // while the root still names it. The snapshot and effects it reads back are the ones it just

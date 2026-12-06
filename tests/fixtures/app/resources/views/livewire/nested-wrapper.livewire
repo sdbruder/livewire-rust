@@ -4,7 +4,7 @@
 
     <button type="button" wire:click="bump" data-bump>Bump</button>
 
-    <livewire:nested-child :step="step" wire:key="nested-child-1">
+    <livewire:nested-child :step="step" wire:key="nested-child-1" data-forwarded="yes">
         <em data-slot-content>from the parent</em>
     </livewire:nested-child>
 </div>

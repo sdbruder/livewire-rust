@@ -57,7 +57,7 @@
     <span class="p">&lt;</span><span class="nt">livewire:post-row</span> <span class="na">:post</span><span class="o">=</span><span class="s">"post"</span> <span class="na">wire:key</span><span class="o">=</span><span class="s">"post-</span><span class="cp">{{</span> <span class="nv">post.id</span> <span class="cp">}}</span><span class="s">"</span> <span class="p">/&gt;</span>
 <span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span></code></pre>
 <pre><code class="language-json"><span class="p">{{</span><span class="w"> </span><span class="err">livewire(</span><span class="s2">"counter"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="nt">"count"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">},</span><span class="w"> </span><span class="s2">"counter-1"</span><span class="err">)</span><span class="w"> </span><span class="p">}}</span></code></pre>
-    <p>A bound attribute (<code>:post="post"</code>) becomes a named mount parameter. A plain attribute becomes a prop when the child declares a field of that name, and is otherwise split off as a forwarded HTML attribute. <code>wire:key</code> names the child in the parent's record; <code>wire:ref</code>, <code>lazy</code>, <code>defer</code>, and any <code>@</code>-prefixed parameter are reserved by the protocol and never become props.</p>
+    <p>A bound attribute (<code>:post="post"</code>) becomes a named mount parameter. A plain attribute becomes a prop when the child declares a field of that name, and is otherwise forwarded as the child's <code>attributes</code> helper, which its view prints with <code>{{ attributes }}</code>. <code>wire:key</code> names the child in the parent's record; <code>wire:ref</code>, <code>lazy</code>, <code>defer</code>, and any <code>@</code>-prefixed parameter are reserved by the protocol and never become props.</p>
     <p>The parent's snapshot holds one entry per child, keyed by the parent's key for it, with the child's root tag and its instance ID:</p>
 <pre><code class="language-json"><span class="nt">"memo"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kOa7wQ2cJv9tLbX1mR4d"</span><span class="p">,</span>
@@ -85,7 +85,7 @@
 <span class="cm">&lt;!--[if ENDFRAGMENT:type=slot|name=slot|token=slot|id=n3Pq8sVtY2bKcW7hJ5Lm]&gt;&lt;![endif]--&gt;</span></code></pre>
     <p>This port has no <code>x-slot</code> syntax, so only the default slot can be filled from a template.</p>
     <div class="callout warn">
-      <p><strong>Forwarded attributes are split off, not merged.</strong> The server separates a plain attribute from the mount parameters and records it in the request metadata, but it does not add it to the child's root element. Write the attribute in the child's own markup instead.</p>
+      <p><strong>Forwarded attributes are placed by the child view.</strong> The server separates a plain attribute from the mount parameters, records it in <code>memo.attributes</code>, and exposes it as <code>{{ attributes }}</code>. The child view decides where the attributes go; they are not injected into the root automatically. They survive later renders through the memo.</p>
     </div>
 
     <h2 id="reactive">Reactive props and modelable children</h2>
@@ -112,11 +112,11 @@
 
 <span class="cp">#[component(lazy)]</span>
 <span class="k">impl</span><span class="w"> </span><span class="n">Deferred</span><span class="w"> </span><span class="p">{}</span></code></pre>
-    <p>On mount the server writes <code>"lazyLoaded": false</code> into the snapshot and renders <code>&lt;div&gt;&lt;/div&gt;</code>. A configured <code>component_placeholder</code> view replaces that empty root, so an application can ship a skeleton; the view is the component's own markup and does not receive the parent's slot.</p> The browser fires <code>__lazyLoad</code>, which is a protocol signal rather than a method: the action allowlist accepts it and returns nothing. The update that follows renders the real view, and the snapshot it returns carries <code>"lazyLoaded": true</code>. <code>defer</code> takes the same path in this port: both options produce the same placeholder and the same <code>wire:init</code> signal.</p>
+    <p>On mount the server writes <code>"lazyLoaded": false</code> into the snapshot and renders <code>&lt;div&gt;&lt;/div&gt;</code>. A configured <code>component_placeholder</code> view replaces that empty root, so an application can ship a skeleton; it receives <code>{{ attributes }}</code> and the parent's <code>{{ slot }}</code>. The browser fires <code>__lazyLoad</code>, which is a protocol signal rather than a method: the action allowlist accepts it and returns nothing. The update that follows renders the real view, and the snapshot it returns carries <code>"lazyLoaded": true</code>. <code>defer</code> takes the same path in this port: both options produce the same placeholder and the same <code>wire:init</code> signal.</p>
     <div class="callout">
       <p><strong>The placeholder is the only lazy path.</strong> This port does not force it for state that needs an await. A model reference is fetched in the update pipeline, before the update's actions and render, and a page route fetches its data before it mounts the component. Pass already-fetched rows to a component as props, or hold a <code>ModelRef</code> and let the update resolve it.</p>
     </div>
-    <p>A lazy child that receives a slot stores it at mount and prints it when the real view loads; the placeholder itself is the empty root element, which is upstream's default too. A custom placeholder view that prints <code>{{ slot }}</code> is not supported.</p>
+    <p>A lazy child that receives a slot stores it at mount; a configured placeholder view can print it with <code>{{ slot }}</code>, and the real view prints it again when it loads.</p>
 
     <h2 id="islands">Islands</h2>
     <p>An island is a region of a component that can be re-rendered alone. Write <code>@island</code> around it; the compiler turns the block into the fragment pair that the browser's island code parses.</p>
@@ -168,8 +168,6 @@
       <thead><tr><th>Feature</th><th>State</th></tr></thead>
       <tbody>
         <tr><td>Named slots, <code>x-slot</code></td><td>Absent; only the default <code>slot</code></td></tr>
-        <tr><td>Placeholder slot for a lazy child</td><td>Absent; the slot arrives with the loaded view</td></tr>
-        <tr><td>Forwarded HTML attributes</td><td>Separated from props, never merged into the child's root element</td></tr>
         <tr><td>File, form, wireable, and paginator synths</td><td>Absent; model references are covered in Models &amp; persistence</td></tr>
       </tbody>
     </table></div>
