@@ -125,12 +125,13 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
   a mount prop is stored in `memo.attributes` and exposed to the child view as `{{ attributes }}`.
   Upstream's `$attributes` bag is not ported as a mergeable object; a template prints the attributes
   where it wants them.
-- **Only the wire forms that need a tag carry one.** The synthesizers are `arr`, `std`, `str`,
-  `int`, `float`, and `mdl`; form objects, uploaded files, and paginators cross as plain JSON and
-  strings, with the Rust field type as the allowlist. There are no `form`, `fil`, `wrbl`, or
-  paginator synth keys.
-- **Locale is not ported.** Upstream stores `memo.locale` and restores the application locale on
-  every request. This framework exposes no locale setter, so a component has no locale memo.
+- **Tagged synth wrappers are opt-in.** The base synthesizers are `arr`, `std`, `str`, `int`,
+  `float`, and `mdl`; `Form<T>`, `File`, `WireableValue<T>`, and `Enum<T>` add the `form`, `fil`,
+  `wrbl`, and `enm` keys. `#[livewire(form)]`, upload strings, and paginator state still cross as
+  plain JSON, and there is no paginator synth key.
+- **Locale is a Livewire-level request value.** `memo.locale` stores it, `{{ locale }}` renders it,
+  and `ComponentContext::set_locale` changes it. The framework has no translator, so this does not
+  change framework messages.
 - **Back-button cache is opt-in per component.** `disable_back_button_cache()` sets a request-local
   flag; response middleware adds `Pragma`, `Expires`, and `Cache-Control` headers to that response.
 
