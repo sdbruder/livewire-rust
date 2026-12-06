@@ -85,7 +85,7 @@
 <span class="cm">&lt;!--[if ENDFRAGMENT:type=slot|name=slot|token=slot|id=n3Pq8sVtY2bKcW7hJ5Lm]&gt;&lt;![endif]--&gt;</span></code></pre>
     <p>This port has no <code>x-slot</code> syntax, so only the default slot can be filled from a template.</p>
     <div class="callout warn">
-      <p><strong>Forwarded attributes are placed by the child view.</strong> The server separates a plain attribute from the mount parameters, records it in <code>memo.attributes</code>, and exposes it as <code>{{ attributes }}</code>. The child view decides where the attributes go; they are not injected into the root automatically. They survive later renders through the memo.</p>
+      <p><strong>Forwarded attributes are placed by the child view.</strong> The server separates a plain attribute from the mount parameters, records it in <code>memo.attributes</code>, and exposes it as <code>{{ attributes }}</code>. The child view decides where the attributes go; they are not injected into the root automatically. They survive later renders through the memo. There is no <code>merge</code> equivalent to upstream's <code>$attributes-&gt;merge(['class' =&gt; ...])</code>; the forwarded set is printed as-is.</p>
     </div>
 
     <h2 id="reactive">Reactive props and modelable children</h2>
