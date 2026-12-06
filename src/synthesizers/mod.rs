@@ -11,6 +11,8 @@
 
 use std::fmt;
 
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 /// Why a synthesizer could not read a value.
@@ -94,6 +96,96 @@ pub const SYNTH_KEY: &str = "s";
 pub(crate) fn with_key(key: &'static str, mut meta: Map<String, Value>) -> Map<String, Value> {
     meta.insert(SYNTH_KEY.to_owned(), Value::from(key));
     meta
+}
+
+/// A form object, tagged so the snapshot names its wire form.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Form<T>(pub T);
+
+impl<T> Synth for Form<T>
+where
+    T: Serialize + DeserializeOwned + Send + Sync + 'static,
+{
+    const KEY: &'static str = "form";
+
+    fn dehydrate(&self) -> Option<(Value, Map<String, Value>)> {
+        let value = serde_json::to_value(&self.0).ok()?;
+        Some((value, with_key(Self::KEY, Map::new())))
+    }
+
+    fn hydrate(value: &Value, _meta: Option<&Map<String, Value>>) -> Result<Self> {
+        serde_json::from_value(value.clone())
+            .map(Self)
+            .map_err(|error| SynthError::corrupt(format!("a form object: {error}")))
+    }
+}
+
+/// A temporary upload name, tagged as a file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct File(pub String);
+
+impl Synth for File {
+    const KEY: &'static str = "fil";
+
+    fn dehydrate(&self) -> Option<(Value, Map<String, Value>)> {
+        Some((Value::from(self.0.clone()), with_key(Self::KEY, Map::new())))
+    }
+
+    fn hydrate(value: &Value, _meta: Option<&Map<String, Value>>) -> Result<Self> {
+        value
+            .as_str()
+            .map(|value| Self(value.to_owned()))
+            .ok_or_else(|| SynthError::corrupt("a temporary file name"))
+    }
+}
+
+/// A value a custom wireable decides how to send and read.
+pub trait Wireable: Sized {
+    /// The value sent to the browser.
+    fn to_livewire(&self) -> Value;
+    /// Reads the value the browser sent.
+    fn from_livewire(value: Value) -> Result<Self>;
+}
+
+/// A wireable value, tagged with the `wrbl` key.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WireableValue<T>(pub T);
+
+impl<T> Synth for WireableValue<T>
+where
+    T: Wireable + Send + Sync + 'static,
+{
+    const KEY: &'static str = "wrbl";
+
+    fn dehydrate(&self) -> Option<(Value, Map<String, Value>)> {
+        Some((self.0.to_livewire(), with_key(Self::KEY, Map::new())))
+    }
+
+    fn hydrate(value: &Value, _meta: Option<&Map<String, Value>>) -> Result<Self> {
+        T::from_livewire(value.clone()).map(Self)
+    }
+}
+
+/// An enum-like value, tagged with the `enm` key.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Enum<T>(pub T);
+
+impl<T> Synth for Enum<T>
+where
+    T: Serialize + DeserializeOwned + Send + Sync + 'static,
+{
+    const KEY: &'static str = "enm";
+
+    fn dehydrate(&self) -> Option<(Value, Map<String, Value>)> {
+        let value = serde_json::to_value(&self.0).ok()?;
+        Some((value, with_key(Self::KEY, Map::new())))
+    }
+
+    fn hydrate(value: &Value, _meta: Option<&Map<String, Value>>) -> Result<Self> {
+        serde_json::from_value(value.clone())
+            .map(Self)
+            .map_err(|error| SynthError::corrupt(format!("an enum value: {error}")))
+    }
 }
 
 /// An array, which crosses the wire as an array.
@@ -239,5 +331,60 @@ mod tests {
         let (value, meta) = original.dehydrate().expect("a tuple");
 
         assert_eq!(Std::hydrate(&value, Some(&meta)).expect("hydrates"), original);
+    }
+}
+
+#[cfg(test)]
+mod tagged_tests {
+    use super::{Enum, File, Form, Synth, Wireable, WireableValue};
+    use serde_json::json;
+
+    #[test]
+    fn form_file_and_enum_round_trip_with_their_keys() {
+        let form = Form(json!({"name": "Ada"}));
+        let (value, meta) = form.dehydrate().expect("a form");
+        assert_eq!(meta["s"], "form");
+        assert_eq!(
+            Form::<serde_json::Value>::hydrate(&value, Some(&meta)).expect("form").0,
+            form.0
+        );
+
+        let file = File("abc.png".to_owned());
+        let (value, meta) = file.dehydrate().expect("a file");
+        assert_eq!(meta["s"], "fil");
+        assert_eq!(File::hydrate(&value, Some(&meta)).expect("file"), file);
+
+        let choice = Enum("ready".to_owned());
+        let (value, meta) = choice.dehydrate().expect("an enum");
+        assert_eq!(meta["s"], "enm");
+        assert_eq!(Enum::<String>::hydrate(&value, Some(&meta)).expect("enum"), choice);
+    }
+
+    struct Point {
+        x: i32,
+        y: i32,
+    }
+
+    impl Wireable for Point {
+        fn to_livewire(&self) -> serde_json::Value {
+            json!({"x": self.x, "y": self.y})
+        }
+
+        fn from_livewire(value: serde_json::Value) -> super::Result<Self> {
+            Ok(Self {
+                x: value["x"].as_i64().unwrap_or_default() as i32,
+                y: value["y"].as_i64().unwrap_or_default() as i32,
+            })
+        }
+    }
+
+    #[test]
+    fn a_wireable_round_trips_with_the_wrbl_key() {
+        let point = WireableValue(Point { x: 1, y: 2 });
+        let (value, meta) = point.dehydrate().expect("a wireable");
+        assert_eq!(meta["s"], "wrbl");
+        let read = WireableValue::<Point>::hydrate(&value, Some(&meta)).expect("wireable");
+        assert_eq!(read.0.x, 1);
+        assert_eq!(read.0.y, 2);
     }
 }

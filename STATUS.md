@@ -69,7 +69,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Lifecycle hooks: `registry.hook(..)` sees before/after mount, update, and call | done | `src/hooks.rs`, `tests/testing.rs` |
 | Authorization: a per-action policy or a gate registered once on the registry refuses an action, which answers `403` | done | `tests/livewire.rs` |
 | Browser suite: two Playwright specs run against the repository fixture application in CI | done | `npx playwright test`, `.github/workflows/ci.yml` |
-| Upload rules: `required`, `file`, `image`, `mimes`, `mimetypes`, `max`, `min`, `between` are enforced before the write | done | `cargo test --lib the_file_rules_are_interpreted` |
+| Upload rules: `required`, `file`, `image`, `mimes`, `mimetypes`, `max`, `min`, `between`, `size`, and `dimensions` are enforced before the write | done | `cargo test --lib uploads` |
 | Validation errors reach the browser through `memo.errors`; `error(field)` sees them on the same render; a JSON action answers `returnsMeta[index].errors` | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/validation.rs` |
 | Validation rules: presence, text, numbers, choice, formats, and files (the table in `docs/reference.html`) | done | `tests/validation.rs` |
 | Upload settings: any configured disk is accepted, an unknown name stops boot, and `cleanup = false` skips the per-upload trim | done | `cargo test --lib disk_tests`, `cargo test --lib sweep_tests` |
@@ -87,7 +87,11 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `#[livewire(validate(..))]` rules run against the component, and a failure renders with `memo.errors` | done | `tests/validation.rs`, `tests/livewire.rs` |
 | An `async fn` action is awaited, so its body runs rather than being dropped | done | `tests/async_actions.rs` |
 | Pagination: a component pages with the framework's `paginate`, and a page past the end clamps; `#[component(paginate)]` plus `WithPagination` publishes the four page actions | done | `tests/livewire.rs` |
-| Model synths: `#[livewire(model)]` sends a reference, fetches the row before render, and 404s a missing row; `Option<ModelRef<T>>` crosses as `null` or a key, and `Vec<ModelRef<T>>` as its keys | done | `tests/models.rs`, `tests/lab.rs`, `tests/livewire.rs` |
+| Model synths: `#[livewire(model)]` sends a reference, fetches the row before render, and 404s a missing row; `Option<ModelRef<T>>` crosses as `null` or a key, and `Vec<ModelRef<T>>` as its keys; a list resolves in one `find_many` query | done | `tests/models.rs`, `tests/lab.rs`, `tests/livewire.rs` |
+| A streamed answer is a chunked body with `X-Accel-Buffering: no`; `stream_element` and `stream_ref` write element and ref targets | done | `tests/livewire.rs`, `tests/browser/livewire.spec.ts` |
+| Upload rules include `dimensions` (PNG/GIF/JPEG/BMP) and exact `size`, in addition to the earlier list | done | `cargo test --lib uploads` |
+| Locale is a request value stored in `memo.locale`, exposed as `{{ locale }}`, and changed with `ComponentContext::set_locale` | done | `tests/lab.rs` |
+| Tagged synth wrappers provide `form`, `fil`, `wrbl`, and `enm` keys for fields that opt in | done | `cargo test --lib tagged_tests` |
 | A `wire:model` form string reads into a typed field, so `"4"` reaches an `i32` | done | `cargo test --lib coerce`, `tests/browser` |
 | An update's markup carries `wire:id`, `wire:snapshot`, and `wire:effects`, so the client keeps the component | done | `tests/browser` |
 | The client's `__lazyLoad` and `__lazyLoadIsland` reach the dispatcher | done | `tests/browser` |
@@ -146,29 +150,17 @@ gap, not a placeholder; nothing below is faked or stubbed.
 3. **Full-page `lazy`/`defer`.** (return medium / effort high) Embedded components lazy-load through
    the placeholder; a page component renders its document on the first request. Upstream defers the
    page body too.
-4. **Batched model references.** (return medium / effort medium) A `Vec<ModelRef<T>>` fetches one
-   row per reference instead of one query for the set. The values are correct; the query count is
-   not.
-5. **Streaming is buffered, and only the directive form is sent.** (return low / effort medium) The
-   handler collects frames and the final payload and sends them in one body, with no
-   `X-Accel-Buffering: no`. A frame carries `id`, `type`, `content`, and `mode`; upstream's `el` and
-   `ref` targets are not written, so `wire:stream` works but an element or ref target does not.
-6. **Synth parity.** (return low / effort medium) There are no `form`, `fil`, `wrbl`, `enm`, or
-   paginator synth keys; those values cross as plain JSON, strings, or arrays. A custom wireable
-   class interface does not exist.
-7. **Locale persistence.** (return low / effort medium) Upstream writes `memo.locale` and restores
-   it on every request. The Rust framework exposes no locale setter, so a component has no locale
-   memo.
-8. **Unknown upload rules.** (return low / effort medium) `dimensions` and other Laravel file rules
-   are recorded but not interpreted; only `required`, `file`, `image`, `mimes`, `mimetypes`,
-   `max`, `min`, and `between` are enforced.
-9. **No model collection, lazy proxy, or bare model field.** (return low / effort high)
+4. **Automatic form, upload, and paginator tags.** (return low / effort high) The `form`, `fil`,
+   `wrbl`, and `enm` wrappers exist for opt-in fields, but `#[livewire(form)]`, upload strings, and
+   paginator state still cross as plain JSON. Making every existing shape tagged needs a wire-shape
+   migration and updates to the consolidated form path.
+5. **Legacy direct model fields.** (return low / effort high) `legacy_model_binding` is still unused:
+   a direct `Post` field would have to be fetched before the synchronous hydrate hook, so the model
+   layer needs an async hydration phase. `ModelRef<T>` remains the supported form.
+6. **No model collection, lazy proxy, or bare model field.** (return low / effort high)
    `ModelRef<T>` is the only model field form; `Post` itself is refused at compile time.
-10. **Legacy model binding is not implemented.** (return low / effort medium) The
-    `legacy_model_binding` configuration field is read and exposed but nothing consumes it; a direct
-    model field is refused at compile time regardless of its value.
-11. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
-    sources, cited per field; no PHP application was executed.
+7. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
+   sources, cited per field; no PHP application was executed.
 
 ## Running it
 

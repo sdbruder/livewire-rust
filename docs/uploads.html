@@ -143,7 +143,7 @@
       <thead><tr><th>Key</th><th>Default</th><th>Read by this port</th></tr></thead>
       <tbody>
         <tr><td><code>disk</code></td><td>the default disk</td><td>Read: any disk in the application's <code>filesystems</code> section; S3 needs the crate's <code>s3</code> feature</td></tr>
-        <tr><td><code>rules</code></td><td><code>required</code>, <code>file</code>, <code>max:12288</code></td><td><code>required</code>, <code>file</code>, <code>image</code>, <code>mimes</code>, <code>mimetypes</code>, <code>max</code>, <code>min</code>, and <code>between</code> are enforced before the file is written; sizes are kilobytes, as Laravel reads them. A rule outside this list, such as <code>dimensions</code>, is recorded but not interpreted</td></tr>
+        <tr><td><code>rules</code></td><td><code>required</code>, <code>file</code>, <code>max:12288</code></td><td><code>required</code>, <code>file</code>, <code>image</code>, <code>mimes</code>, <code>mimetypes</code>, <code>max</code>, <code>min</code>, <code>between</code>, <code>size</code>, and <code>dimensions</code> are enforced before the file is written; sizes are kilobytes, as Laravel reads them. A rule outside this list is recorded but not interpreted</td></tr>
         <tr><td><code>directory</code></td><td><code>livewire-tmp</code></td><td>Yes, under <code>storage/app/private</code></td></tr>
         <tr><td><code>middleware.max_attempts</code></td><td><code>60</code></td><td>Through <code>config.upload_throttle()</code>, which the upload route applies</td></tr>
         <tr><td><code>middleware.decay_seconds</code></td><td><code>60</code></td><td>Same</td></tr>
@@ -152,7 +152,7 @@
         <tr><td><code>cleanup</code></td><td><code>true</code></td><td>Read: <code>false</code> skips the byte trim on each upload, leaving deletion to your schedule</td></tr>
       </tbody>
     </table></div>
-    <p>To read the size rule yourself, <code>livewire::uploads::max_bytes(&amp;config.temporary_file_upload.rules)</code> returns the limit in bytes, or <code>None</code> when no readable <code>max:</code> rule exists. The other file rules are checked by the upload endpoint, whose first failing rule is the <code>422</code> message.</p>
+    <p>To read the size rule yourself, <code>livewire::uploads::max_bytes(&amp;config.temporary_file_upload.rules)</code> returns the limit in bytes, or <code>None</code> when no readable <code>max:</code> rule exists. The other file rules are checked by the upload endpoint, whose first failing rule is the <code>422</code> message. <code>dimensions</code> reads the width and height from PNG, GIF, JPEG, and BMP headers and supports <code>width</code>, <code>height</code>, <code>min_width</code>, <code>max_width</code>, <code>min_height</code>, and <code>max_height</code>; <code>size</code> requires an exact size in kilobytes.</p>
 
     <h2 id="cleanup">Cleanup</h2>
     <p>An upload nobody finished stays in the directory after its URL expires, so it must be deleted. <code>livewire::uploads::prune</code> takes the directory and a maximum age, deletes the regular files at least that old, and returns how many it deleted. A missing directory deletes nothing and is not an error.</p>

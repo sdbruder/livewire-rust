@@ -614,6 +614,7 @@ struct FileFacts<'a> {
     size: u64,
     extension: Option<&'a str>,
     content_type: Option<&'a str>,
+    dimensions: Option<(u32, u32)>,
 }
 
 /// The first configured rule an uploaded file fails, using the form's own message shapes.
@@ -623,12 +624,19 @@ struct FileFacts<'a> {
 /// kilobytes, as Laravel reads them). A rule it does not know is ignored rather than guessed.
 #[must_use]
 pub fn rule_error(rules: &[String], file: &UploadedFile) -> Option<String> {
+    let dimensions = rules
+        .iter()
+        .any(|rule| rule.to_ascii_lowercase().starts_with("dimensions:"))
+        .then(|| image_dimensions(file.path()))
+        .flatten();
+
     rule_error_for(
         rules,
         FileFacts {
             size: file.size(),
             extension: file.extension(),
             content_type: file.content_type(),
+            dimensions,
         },
     )
 }
@@ -688,12 +696,47 @@ fn rule_error_for(rules: &[String], file: FileFacts<'_>) -> Option<String> {
                     return Some(format!("The file may not be larger than {} kilobytes.", size / 1024));
                 }
             }
+            "size" => {
+                let size = argument.and_then(kilobytes);
+                if let Some(size) = size
+                    && file.size != size
+                {
+                    return Some(format!("The file must be exactly {} kilobytes.", size / 1024));
+                }
+            }
             "min" => {
                 let size = argument.and_then(kilobytes);
                 if let Some(size) = size
                     && file.size < size
                 {
                     return Some(format!("The file must be at least {} kilobytes.", size / 1024));
+                }
+            }
+            "dimensions" => {
+                let Some(argument) = argument else { continue };
+                let Some((width, height)) = file.dimensions else {
+                    return Some("The file must be an image.".to_owned());
+                };
+
+                for pair in argument.split(',') {
+                    let Some((key, value)) = pair.split_once('=') else {
+                        continue;
+                    };
+                    let Ok(value) = value.trim().parse::<u32>() else {
+                        continue;
+                    };
+                    let fails = match key.trim() {
+                        "width" => width != value,
+                        "height" => height != value,
+                        "min_width" => width < value,
+                        "max_width" => width > value,
+                        "min_height" => height < value,
+                        "max_height" => height > value,
+                        _ => false,
+                    };
+                    if fails {
+                        return Some("The file dimensions do not match the required dimensions.".to_owned());
+                    }
                 }
             }
             "between" => {
@@ -712,6 +755,62 @@ fn rule_error_for(rules: &[String], file: FileFacts<'_>) -> Option<String> {
                 }
             }
             _ => {}
+        }
+    }
+
+    None
+}
+
+/// Reads an image's pixel dimensions from its header, for the `dimensions` rule.
+fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
+    let bytes = std::fs::read(path).ok()?;
+
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") && bytes.len() >= 24 {
+        let width = u32::from_be_bytes(bytes[16..20].try_into().ok()?);
+        let height = u32::from_be_bytes(bytes[20..24].try_into().ok()?);
+        return Some((width, height));
+    }
+
+    if (bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a")) && bytes.len() >= 10 {
+        let width = u32::from(u16::from_le_bytes(bytes[6..8].try_into().ok()?));
+        let height = u32::from(u16::from_le_bytes(bytes[8..10].try_into().ok()?));
+        return Some((width, height));
+    }
+
+    if bytes.starts_with(b"BM") && bytes.len() >= 26 {
+        let width = i32::from_le_bytes(bytes[18..22].try_into().ok()?);
+        let height = i32::from_le_bytes(bytes[22..26].try_into().ok()?);
+        if width > 0 && height > 0 {
+            return Some((width as u32, height as u32));
+        }
+    }
+
+    if bytes.starts_with(b"\xff\xd8") {
+        let mut index = 2;
+        while index + 9 < bytes.len() {
+            if bytes[index] != 0xff {
+                index += 1;
+                continue;
+            }
+            let marker = bytes[index + 1];
+            index += 2;
+            if marker == 0xd8 || marker == 0xd9 || (0xd0..=0xd7).contains(&marker) {
+                continue;
+            }
+            if index + 2 > bytes.len() {
+                return None;
+            }
+            let length = usize::from(u16::from_be_bytes([bytes[index], bytes[index + 1]]));
+            if matches!(
+                marker,
+                0xc0 | 0xc1 | 0xc2 | 0xc3 | 0xc5 | 0xc6 | 0xc7 | 0xc9 | 0xca | 0xcb | 0xcd | 0xce | 0xcf
+            ) && index + 7 <= bytes.len()
+            {
+                let height = u32::from(u16::from_be_bytes([bytes[index + 3], bytes[index + 4]]));
+                let width = u32::from(u16::from_be_bytes([bytes[index + 5], bytes[index + 6]]));
+                return Some((width, height));
+            }
+            index = index.saturating_add(length);
         }
     }
 
@@ -1014,11 +1113,13 @@ mod tests {
             size: 2_048,
             extension: Some("png"),
             content_type: Some("image/png"),
+            dimensions: Some((1, 1)),
         };
         let pdf = FileFacts {
             size: 2_048,
             extension: Some("pdf"),
             content_type: Some("application/pdf"),
+            dimensions: None,
         };
 
         assert_eq!(rule_error_for(&["required".to_owned(), "file".to_owned()], png), None);
@@ -1046,6 +1147,15 @@ mod tests {
             Some("The file may not be larger than 1 kilobytes.")
         );
         assert_eq!(
+            rule_error_for(&["size:2".to_owned()], png),
+            None,
+            "the exact size passes"
+        );
+        assert_eq!(
+            rule_error_for(&["size:3".to_owned()], png).as_deref(),
+            Some("The file must be exactly 3 kilobytes.")
+        );
+        assert_eq!(
             rule_error_for(&["min:3".to_owned()], png).as_deref(),
             Some("The file must be at least 3 kilobytes.")
         );
@@ -1054,10 +1164,38 @@ mod tests {
             Some("The file must be between 3 and 8 kilobytes.")
         );
         assert_eq!(
-            rule_error_for(&["dimensions:min_width=10".to_owned()], png),
-            None,
-            "an unknown rule is not guessed"
+            rule_error_for(&["dimensions:min_width=10".to_owned()], png).as_deref(),
+            Some("The file dimensions do not match the required dimensions.")
         );
+        assert_eq!(
+            rule_error_for(&["dimensions:max_width=1,max_height=1".to_owned()], png),
+            None
+        );
+        assert_eq!(
+            rule_error_for(&["dimensions:min_width=10".to_owned()], pdf).as_deref(),
+            Some("The file must be an image.")
+        );
+    }
+
+    #[test]
+    fn image_dimensions_are_read_from_png_bytes() {
+        use super::image_dimensions;
+        use std::io::Write as _;
+
+        let mut png = vec![
+            0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, b'I', b'H', b'D', b'R',
+        ];
+        png.extend_from_slice(&3u32.to_be_bytes());
+        png.extend_from_slice(&7u32.to_be_bytes());
+        png.extend_from_slice(&[8, 6, 0, 0, 0, 0, 0, 0, 0]);
+
+        let path = std::env::temp_dir().join(format!("livewire-dimensions-{}.png", std::process::id()));
+        std::fs::File::create(&path)
+            .expect("a temporary file")
+            .write_all(&png)
+            .expect("the png");
+        assert_eq!(image_dimensions(&path), Some((3, 7)));
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]

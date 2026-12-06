@@ -201,6 +201,20 @@ pub fn coerce<T: DeserializeOwned>(value: &Value) -> std::result::Result<T, serd
 }
 
 impl ComponentContext {
+    /// The locale this request renders with.
+    #[must_use]
+    pub fn locale(&self) -> Option<String> {
+        crate::context::LivewireRequest::current().and_then(|request| request.locale())
+    }
+
+    /// Sets the locale for this request and the snapshot's next one.
+    pub fn set_locale(&mut self, locale: impl Into<String>) {
+        let locale = locale.into();
+        if let Some(request) = crate::context::LivewireRequest::current() {
+            request.set_locale(locale.clone());
+        }
+        self.memo.insert("locale".to_owned(), Value::from(locale));
+    }
     /// A context for a component that is mounting, in a request that has `request`.
     #[must_use]
     pub fn mounting(id: impl Into<String>, name: impl Into<String>, request: Option<Arc<Request>>) -> Self {
@@ -295,17 +309,59 @@ impl ComponentContext {
     /// The browser appends it as the frame arrives, so a long action can show progress; the
     /// ordinary response follows the frames.
     pub fn stream(&mut self, name: impl Into<String>, content: impl Into<String>) {
+        self.stream_directive(name.into(), content.into(), false);
+    }
+
+    /// Streams content into a `wire:stream` name, replacing its contents.
+    pub fn stream_replace(&mut self, name: impl Into<String>, content: impl Into<String>) {
+        self.stream_directive(name.into(), content.into(), true);
+    }
+
+    /// Streams content into the element matching `selector`.
+    pub fn stream_element(&mut self, selector: impl Into<String>, content: impl Into<String>, replace: bool) {
+        self.stream_frame("element", None, Some(selector.into()), None, content.into(), replace);
+    }
+
+    /// Streams content into the element marked with `wire:ref`.
+    pub fn stream_ref(&mut self, reference: impl Into<String>, content: impl Into<String>, replace: bool) {
+        self.stream_frame("ref", None, None, Some(reference.into()), content.into(), replace);
+    }
+
+    fn stream_directive(&mut self, name: String, content: String, replace: bool) {
+        self.stream_frame("directive", Some(name), None, None, content, replace);
+    }
+
+    fn stream_frame(
+        &mut self,
+        frame_type: &str,
+        name: Option<String>,
+        el: Option<String>,
+        reference: Option<String>,
+        content: String,
+        replace: bool,
+    ) {
+        let mut body = Map::from_iter([
+            ("id".to_owned(), Value::from(self.id.clone())),
+            ("type".to_owned(), Value::from(frame_type)),
+            ("content".to_owned(), Value::from(content)),
+            (
+                "mode".to_owned(),
+                Value::from(if replace { "replace" } else { "default" }),
+            ),
+        ]);
+        if let Some(name) = name {
+            body.insert("name".to_owned(), Value::from(name));
+        }
+        if let Some(el) = el {
+            body.insert("el".to_owned(), Value::from(el));
+        }
+        if let Some(reference) = reference {
+            body.insert("ref".to_owned(), Value::from(reference));
+        }
+
         self.streamed.push(Value::Object(Map::from_iter([
             ("stream".to_owned(), Value::Bool(true)),
-            (
-                "body".to_owned(),
-                Value::Object(Map::from_iter([
-                    ("id".to_owned(), Value::from(self.id.clone())),
-                    ("type".to_owned(), Value::from("directive")),
-                    ("name".to_owned(), Value::from(name.into())),
-                    ("content".to_owned(), Value::from(content.into())),
-                ])),
-            ),
+            ("body".to_owned(), Value::Object(body)),
             ("endStream".to_owned(), Value::Bool(true)),
         ])));
     }
@@ -588,6 +644,18 @@ pub trait Component: LivewireState {
 
     /// Runs after the response is built, when the component instance is dropped.
     fn destroy(&mut self) {}
+
+    /// The locale this request renders with.
+    fn locale(&self) -> Option<String> {
+        crate::context::LivewireRequest::current().and_then(|request| request.locale())
+    }
+
+    /// Sets the locale for this request; the value is stored in the memo for the next one.
+    fn set_locale(&mut self, locale: String) {
+        if let Some(request) = crate::context::LivewireRequest::current() {
+            request.set_locale(locale);
+        }
+    }
 
     /// Marks the page uncacheable, so the browser's back button cannot show stale state.
     fn disable_back_button_cache(&mut self) {

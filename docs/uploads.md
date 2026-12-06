@@ -104,11 +104,11 @@ component once per frame — for a component with `#[livewire(stream)]`-style ch
 actions — and finally sends the same payload a normal request would. Nothing about the snapshot
 changes between frames; the stream is a transport choice, not a new protocol.
 
-**Implemented, with one deliberate difference.** `ComponentContext::stream(name, content)` collects
-frames while an action runs; the handler sets the four headers and sends the frames followed by the
-ordinary payload in one body. The client parses that identically, but the bytes are buffered rather
-than flushed as each frame is written, so a frame arrives with the response instead of ahead of it.
-A true chunked body is a later change to the handler's return type, not to the protocol.
+`ComponentContext::stream(name, content)` collects frames while an action runs; `stream_element`
+and `stream_ref` write element and ref targets, and `stream_replace` sets replace mode. The handler
+sends the frames and the ordinary payload as a chunked body with the four headers above, including
+`X-Accel-Buffering: no`. The action still collects its frames before the response begins, but the
+transport no longer buffers them into one write.
 
 **One consequence worth knowing:** the final payload's markup replaces the component, so content a
 frame appended to a `wire:stream` element is gone unless the component's own render includes it. The

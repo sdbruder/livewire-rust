@@ -7,6 +7,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- List model references resolve with one `find_many` query instead of one query per row.
+- Streaming uses a chunked body with `X-Accel-Buffering: no`; `stream_element` and `stream_ref` write element and ref frames.
+- Upload rules interpret `dimensions` for PNG, GIF, JPEG, and BMP headers, and the exact `size` rule.
+- The request locale is stored in `memo.locale`, exposed as `{{ locale }}`, and changed with `ComponentContext::set_locale`.
+- Tagged `Form`, `File`, `WireableValue`, and `Enum` synthesizers provide the `form`, `fil`, `wrbl`, and `enm` keys.
 - Forwarded HTML attributes are available to a component view as `{{ attributes }}` and survive
   updates in `memo.attributes`; a configured placeholder view receives them too.
 - A configured `component_placeholder` can print the parent's `{{ slot }}`.

@@ -211,6 +211,9 @@ pub async fn page_demo(registry: Inject&lt;Arc&lt;ComponentRegistry&gt;&gt;) -> 
     <p>Guards run in registration order, before the component hydrates or renders. The first guard that answers ends the update with its response, so put the cheapest check first. A refusal is the whole answer: no other component in the batch runs, and no snapshot comes back.</p>
     <p>The guard sees the page context recorded at mount, so it can switch on the route the component belongs to and leave other pages alone. The demo application does exactly that: <code>PausedUpdates</code> answers <code>503</code> for <code>/livewire/streamer</code> when the request carries <code>x-paused</code>, and every other page's update passes.</p>
 
+    <h2 id="locale">Locale</h2>
+    <p><code>ComponentContext::set_locale("pt_BR")</code> sets the request locale; the snapshot stores it in <code>memo.locale</code>, the template reads <code>{{ locale }}</code>, and the next update restores it. This is a Livewire-level value; the framework has no translator, so it does not change framework messages. The live lab's section 16 is the example.</p>
+
     <h2 id="back-button-cache">Back-button cache</h2>
     <p>Call <code>self.disable_back_button_cache()</code> from a lifecycle method or an action when the page must not be restored from browser history. The response carries <code>Pragma: no-cache</code>, <code>Expires: Fri, 01 Jan 1990 00:00:00 GMT</code>, and <code>Cache-Control: no-cache, must-revalidate, no-store, max-age=0, private</code>. <code>enable_back_button_cache()</code> clears the request-local flag. The demo's <code>PageDemo</code> calls it in <code>mount</code>, so <code>/livewire/page-demo</code> is the live example.</p>
 

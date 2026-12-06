@@ -165,23 +165,23 @@ pub async fn update(registry: Inject<Arc<ComponentRegistry>>, request: Request) 
     };
 
     // A streamed answer is its frames, in order, followed by the payload a plain answer would
-    // have carried; the client reads the frames as they arrive and then parses the payload.
-    let (bytes, streamed) = if frames.is_empty() {
-        (payload, false)
-    } else {
-        let mut bytes = Vec::with_capacity(payload.len());
+    // have carried. The body is a stream so a proxy does not hold the frames until the payload.
+    let streamed = !frames.is_empty();
+    let mut response = if streamed {
+        let mut chunks: Vec<Result<bytes::Bytes, std::convert::Infallible>> = Vec::with_capacity(frames.len() + 1);
         for frame in &frames {
             match serde_json::to_vec(frame) {
-                Ok(frame) => bytes.extend(frame),
+                Ok(frame) => chunks.push(Ok(bytes::Bytes::from(frame))),
                 Err(_) => return empty(StatusCode::INTERNAL_SERVER_ERROR),
             }
         }
-        bytes.extend(payload);
+        chunks.push(Ok(bytes::Bytes::from(payload)));
 
-        (bytes, true)
+        let body = laravel::axum::body::Body::from_stream(futures_util::stream::iter(chunks));
+        Response::new(body)
+    } else {
+        Response::new(payload)
     };
-
-    let mut response = Response::new(bytes);
 
     let headers: &[(&str, &str)] = if streamed {
         // The browser reads the frames as they arrive; nothing may buffer or cache them.
@@ -189,6 +189,7 @@ pub async fn update(registry: Inject<Arc<ComponentRegistry>>, request: Request) 
             ("content-type", "text/event-stream"),
             ("cache-control", "no-cache"),
             ("x-livewire-stream", "true"),
+            ("x-accel-buffering", "no"),
         ]
     } else {
         &[("content-type", "application/json")]

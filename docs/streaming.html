@@ -87,7 +87,7 @@
         <tr><td><code>content</code></td><td></td><td>The HTML to write</td></tr>
       </tbody>
     </table></div>
-    <p>Upstream also puts <code>mode</code>, <code>el</code>, and <code>ref</code> in the body, for its element and ref targets. This port sends only the four body keys above, which is the <code>directive</code> form the client needs for <code>wire:stream</code>.</p>
+    <p>A frame carries <code>id</code>, <code>type</code>, <code>content</code>, and <code>mode</code>. The directive form adds <code>name</code>; <code>stream_element</code> adds <code>el</code> with type <code>element</code>, and <code>stream_ref</code> adds <code>ref</code> with type <code>ref</code>. <code>stream_replace</code> sets <code>mode</code> to <code>replace</code>.</p>
     <p>The client reads a stream because of a response header, not because of the content type. It pulls every object that matches <code>{"stream":true</code> through <code>"endStream":true}</code> out of the arriving text, hands each <code>body</code> to the stream handler, and keeps the rest as the payload. That means frames must be concatenated exactly this way: one object after another, nothing between them, and the payload last.</p>
 
     <h2 id="headers">The response headers</h2>
@@ -97,30 +97,19 @@
         <tr><td><code>content-type</code></td><td><code>text/event-stream</code></td></tr>
         <tr><td><code>cache-control</code></td><td><code>no-cache</code></td></tr>
         <tr><td><code>x-livewire-stream</code></td><td><code>true</code></td></tr>
+        <tr><td><code>x-accel-buffering</code></td><td><code>no</code></td></tr>
       </tbody>
     </table></div>
-    <p>Upstream also sends <code>X-Accel-Buffering: no</code> so a proxy in front of PHP does not hold the body back. This port does not send it, because the body is not chunked: the handler buffers the frames and the payload and sends them in one response. A proxy therefore has nothing to flush early, and the header would claim an ordering the server does not provide.</p>
+    <p>The body is a chunked stream: each frame is a chunk, then the final payload, and the response sends <code>X-Accel-Buffering: no</code> so a proxy does not hold the frames back.</p>
 
     <h2 id="decision">Where the server decides</h2>
     <p>An update handles every component in the batch first. Each component's action collects its frames into the request's state; the handler then joins them in component order, appends the payload, and only then picks the headers:</p>
-<pre><code class="language-rust"><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">bytes</span><span class="p">,</span><span class="w"> </span><span class="n">streamed</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">frames</span><span class="p">.</span><span class="n">is_empty</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="p">(</span><span class="n">payload</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">)</span>
-<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Vec</span><span class="p">::</span><span class="n">with_capacity</span><span class="p">(</span><span class="n">payload</span><span class="p">.</span><span class="n">len</span><span class="p">());</span>
-<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">frame</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="o">&amp;</span><span class="n">frames</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="k">match</span><span class="w"> </span><span class="n">serde_json</span><span class="p">::</span><span class="n">to_vec</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">            </span><span class="nb">Ok</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">bytes</span><span class="p">.</span><span class="n">extend</span><span class="p">(</span><span class="n">frame</span><span class="p">),</span>
-<span class="w">            </span><span class="nb">Err</span><span class="p">(</span><span class="n">_</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">empty</span><span class="p">(</span><span class="n">StatusCode</span><span class="p">::</span><span class="n">INTERNAL_SERVER_ERROR</span><span class="p">),</span>
-<span class="w">        </span><span class="p">}</span>
-<span class="w">    </span><span class="p">}</span>
-<span class="w">    </span><span class="n">bytes</span><span class="p">.</span><span class="n">extend</span><span class="p">(</span><span class="n">payload</span><span class="p">);</span>
-<span class="w">    </span><span class="p">(</span><span class="n">bytes</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">)</span>
-<span class="p">};</span></code></pre>
-    <p>Two consequences follow. One component with frames makes the whole batch a stream, and a batch with no frames is a plain JSON response with none of the three headers. And because the decision is taken after the renders, a guard that refuses an update, or an error, still answers with its own status and body: no frame was written before the refusal was known.</p>
+<p>The handler turns each frame and the final payload into one chunk, wraps them in <code>Body::from_stream</code>, and sets the four headers. A batch with no frames is a plain JSON response with none of them.</p>
+    <p>Two consequences follow. One component with frames makes the whole batch a stream, and a batch with no frames is a plain JSON response with none of the four headers. And because the decision is taken after the renders, a guard that refuses an update, or an error, still answers with its own status and body: no frame was written before the refusal was known.</p>
     <p>Asset injection also leaves a stream alone. The middleware that injects the runtime into a page runs only on responses whose content type contains <code>text/html</code>; a stream is <code>text/event-stream</code>, so its body is never buffered or rewritten.</p>
 
     <h2 id="example">A worked example</h2>
-    <p>The component below streams three lines and keeps them. Its view has a <code>wire:stream="log"</code> element and a button that calls <code>run</code>.</p>
+    <p>The component below streams three lines and keeps them. Its view has a <code>wire:stream="log"</code> element and a button that calls <code>run</code>; the <em>Targets</em> button calls <code>stream_element</code> and <code>stream_ref</code>.</p>
 <pre><code class="language-rust"><span class="cp">#[derive(Default, LivewireComponent)]</span>
 <span class="cp">#[livewire(view = </span><span class="s">"livewire.streamer"</span><span class="cp">)]</span>
 <span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Streamer</span><span class="w"> </span><span class="p">{</span>

@@ -82,6 +82,9 @@ pub fn configure() -> ApplicationBuilder {
                         .register::<crate::livewire::lab::LabEffects>("lab-effects")
                         .expect("the effects demo is registered once");
                     components
+                        .register::<crate::livewire::locale::LocaleDemo>("locale")
+                        .expect("the locale demo is registered once");
+                    components
                         .register::<crate::livewire::lab::LabTeleport>("lab-teleport")
                         .expect("the teleport demo is registered once");
                     components.persistent(crate::livewire::guard::PausedUpdates);

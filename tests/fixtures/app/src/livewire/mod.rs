@@ -4,6 +4,7 @@ pub mod counter;
 pub mod deferred;
 pub mod guard;
 pub mod lab;
+pub mod locale;
 pub mod model_shapes;
 pub mod modelable;
 pub mod nested;

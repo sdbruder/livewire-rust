@@ -1,0 +1,7 @@
+<div class="card" data-locale>
+    <h2>Locale</h2>
+    <p class="muted">The request locale is stored in the snapshot and restored on every update.</p>
+    <p>Current: <strong data-locale-value>{{ locale }}</strong></p>
+    <button type="button" wire:click="portuguese" data-locale-pt>Português</button>
+    <button type="button" wire:click="english" data-locale-en>English</button>
+</div>

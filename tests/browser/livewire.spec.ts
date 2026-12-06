@@ -158,6 +158,17 @@ test('an image upload gets a signed preview', async ({ page }) => {
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('a stream reaches an element and a ref target', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/streamer')
+  await page.locator('[data-run-targets]').click()
+
+  await expect(page.locator('[data-target-content]')).toHaveText('element', { timeout: 10_000 })
+  await expect(page.locator('[data-ref-content]')).toHaveText('ref')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('a file uploads through the signed URL', async ({ page }) => {
   const errors = await watchConsole(page)
 

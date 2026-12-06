@@ -25,8 +25,8 @@ test('the lab mounts every point and logs nothing', async ({ page }) => {
   await page.goto('/livewire/lab')
 
   await expect(page.locator('h1')).toHaveText('Feature lab')
-  await expect(page.locator('[data-point]')).toHaveCount(15)
-  await expect(page.locator('.snippet')).toHaveCount(15)
+  await expect(page.locator('[data-point]')).toHaveCount(16)
+  await expect(page.locator('.snippet')).toHaveCount(16)
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
@@ -147,8 +147,8 @@ test('the lab is the home page, and the demo pages it replaced are gone', async 
 
   await page.goto('/')
   await expect(page.locator('h1')).toHaveText('Feature lab')
-  await expect(page.locator('[data-point]')).toHaveCount(15)
-  await expect(page.locator('.snippet')).toHaveCount(15)
+  await expect(page.locator('[data-point]')).toHaveCount(16)
+  await expect(page.locator('.snippet')).toHaveCount(16)
   await expect(page.locator('[data-point="07"]')).toContainText('Rendered on the second request')
 
   // The page itself is clean; a visit to a removed page logs the browser's own 404, so record the

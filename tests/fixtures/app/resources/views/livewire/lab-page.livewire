@@ -196,4 +196,15 @@
     
         {{ code("rust", "15-page-guard.rs") }}
     </section>
+    <section data-point="16">
+        <h2>16 · Locale</h2>
+        <p class="muted">
+            The request locale lives in the snapshot. <code>context.set_locale(..)</code> changes it,
+            and the next update restores it before the view renders.
+        </p>
+        <livewire:locale wire:key="lab-locale" />
+
+        {{ code("rust", "16-locale.rs") }}
+    </section>
+
 </div>

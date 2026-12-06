@@ -48,6 +48,8 @@ pub struct LivewireConfig {
     pub pagination_theme: PaginationTheme,
     /// The token in each snapshot that a redeployment changes.
     pub release_token: String,
+    /// The locale a component starts with, kept in the snapshot and restored on every update.
+    pub locale: String,
     /// Whether to serve and run the CSP-safe Alpine build.
     pub csp_safe: bool,
     /// A base URL that serves the frontend assets from somewhere other than the application.
@@ -83,6 +85,7 @@ impl Default for LivewireConfig {
             smart_wire_keys: true,
             pagination_theme: PaginationTheme::Tailwind,
             release_token: "a".to_owned(),
+            locale: "en".to_owned(),
             csp_safe: false,
             asset_url: None,
             update_uri: None,

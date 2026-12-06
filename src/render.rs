@@ -153,6 +153,9 @@ fn mount_with(
         });
     }
     context.request_metadata = forwarded.clone();
+    let locale = registry.config().locale.clone();
+    request.set_locale(locale.clone());
+    context.memo.insert("locale".to_owned(), Value::from(locale));
 
     // The page this component renders on is part of the snapshot, so an update can replay the
     // route it was mounted from.
@@ -646,6 +649,9 @@ fn render_component(
     let view = component.render()?;
 
     let mut data = Map::new();
+    if let Some(locale) = request.locale() {
+        data.insert("locale".to_owned(), Value::from(locale));
+    }
     component.render_values(&mut data);
     data.remove("__meta__");
     data.extend(component.computed_values(id));
@@ -1375,6 +1381,10 @@ pub async fn update(
     }
     if let Some(attributes) = snapshot.memo_value("attributes").and_then(Value::as_object) {
         context.request_metadata = attributes.clone();
+    }
+    if let Some(locale) = snapshot.memo_value("locale").and_then(Value::as_str) {
+        request.set_locale(locale.to_owned());
+        context.memo.insert("locale".to_owned(), Value::from(locale));
     }
 
     // A modelable child keeps its link to the parent across every snapshot.

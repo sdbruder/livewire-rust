@@ -741,18 +741,34 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                     }
                 },
                 ModelShape::List => quote! {
-                    let mut resolved = ::std::vec::Vec::with_capacity(self.#ident.len());
-                    for reference in &self.#ident {
-                        let mut reference = reference.clone();
-                        if let ::core::option::Option::Some(key) = reference.unresolved().cloned() {
-                            let found = <#model>::query().find(key).await.map_err(|error| {
-                                ::livewire::error::LivewireError::Database { message: error.to_string() }
-                            })?;
-                            reference.found(found)?;
+                    let keys: ::std::vec::Vec<_> = self
+                        .#ident
+                        .iter()
+                        .filter_map(|reference| reference.unresolved().cloned())
+                        .collect();
+
+                    if !keys.is_empty() {
+                        let rows = <#model>::query().find_many(keys.clone()).await.map_err(|error| {
+                            ::livewire::error::LivewireError::Database { message: error.to_string() }
+                        })?;
+                        let mut by_key = ::std::collections::HashMap::new();
+                        for row in rows {
+                            by_key.insert(
+                                <#model as ::laravel::model::Model>::META.key.get(&row).clone(),
+                                row,
+                            );
                         }
-                        resolved.push(reference);
+
+                        let mut resolved = ::std::vec::Vec::with_capacity(self.#ident.len());
+                        for reference in &self.#ident {
+                            let mut reference = reference.clone();
+                            if let ::core::option::Option::Some(key) = reference.unresolved().cloned() {
+                                reference.found(by_key.remove(&key))?;
+                            }
+                            resolved.push(reference);
+                        }
+                        self.#ident = resolved;
                     }
-                    self.#ident = resolved;
                 },
             })
         })

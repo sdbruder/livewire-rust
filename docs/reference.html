@@ -89,6 +89,7 @@
         <tr><td><code>smart_wire_keys</code></td><td><code>true</code></td><td>derived keys for components inside loops</td></tr>
         <tr><td><code>pagination_theme</code></td><td><code>Tailwind</code></td><td>the CSS framework the pagination views target</td></tr>
         <tr><td><code>release_token</code></td><td><code>"a"</code></td><td>the token a redeployment changes, which expires old snapshots</td></tr>
+        <tr><td><code>locale</code></td><td><code>"en"</code></td><td>the request locale a component starts with, stored in <code>memo.locale</code></td></tr>
         <tr><td><code>csp_safe</code></td><td><code>false</code></td><td>serve and run the CSP-safe build</td></tr>
         <tr><td><code>asset_url</code></td><td><code>None</code></td><td>a base URL for the runtime, when it is not served by the application</td></tr>
         <tr><td><code>update_uri</code></td><td><code>None</code></td><td>a path for the update endpoint other than the default</td></tr>
@@ -183,9 +184,9 @@
         <tr><td>Components: derive, attributes, lifecycle, actions, validation, events, effects</td><td>done</td></tr>
         <tr><td>Composition: nesting, slots, forwarded attributes, reactive props, modelable bindings, lazy placeholders and their slots, islands, SFC, component modules, script and asset effects</td><td>done</td></tr>
         <tr><td>Uploads, signed previews, the stream response, cleanup schedule</td><td>done; streaming is buffered</td></tr>
-        <tr><td>Pages, route context, origin check, persistent guards, back-button cache headers</td><td>done</td></tr>
-        <tr><td>Model references, pagination, computed properties</td><td>done behind <code>database</code></td></tr>
-        <tr><td>Form objects: a nested struct with <code>#[livewire(form)]</code></td><td>done; the client updates <code>field.subfield</code> paths</td></tr>
+        <tr><td>Pages, route context, origin check, persistent guards, back-button cache headers, request locale</td><td>done</td></tr>
+        <tr><td>Model references (batched lists), pagination, computed properties</td><td>done behind <code>database</code></td></tr>
+        <tr><td>Form objects: a nested struct with <code>#[livewire(form)]</code></td><td>done; the client updates <code>field.subfield</code> paths; tagged <code>form</code>, <code>fil</code>, <code>wrbl</code>, and <code>enm</code> wrappers are available</td></tr>
         <tr><td>S3 storage</td><td>temporary uploads use any configured disk; previews redirect to a bucket temporary URL; lifecycle cleanup needs the <code>s3</code> feature; direct presigned uploads are absent</td></tr>
       </tbody>
     </table></div>

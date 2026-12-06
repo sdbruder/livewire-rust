@@ -222,6 +222,8 @@
         <tr><td><code>computed</code></td><td>The method's value is available to the template like a field, memoized for the request. It is not dispatchable. <code>computed(..)</code> with options is refused at compile time.</td></tr>
       </tbody>
     </table></div>
+    <p>The tagged wrappers <code>synthesizers::Form&lt;T&gt;</code>, <code>File</code>, <code>WireableValue&lt;T&gt;</code>, and <code>Enum&lt;T&gt;</code> supply the <code>form</code>, <code>fil</code>, <code>wrbl</code>, and <code>enm</code> keys. Mark a field with <code>#[livewire(synth(livewire::synthesizers::Form&lt;MyForm&gt;))]</code> when it must carry that tag; the existing <code>#[livewire(form)]</code> and upload string fields still cross as plain JSON.</p>
+
     <p>A method named <code>authorize</code> in the impl is refused: the macro generates the trait's method from the actions' policy paths and gates. A private method is ignored rather than published.</p>
 
     <h2>Lifecycle</h2>

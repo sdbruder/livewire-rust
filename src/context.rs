@@ -143,6 +143,8 @@ pub struct LivewireRequest {
     checksum_checked: AtomicBool,
     /// Whether the response must tell the browser not to cache the page.
     back_button_cache_disabled: AtomicBool,
+    /// The locale the current request renders with.
+    locale: Mutex<Option<String>>,
     /// Whether the page rendered the styles or scripts itself.
     styles_rendered: AtomicBool,
     scripts_rendered: AtomicBool,
@@ -195,6 +197,17 @@ impl LivewireRequest {
     #[must_use]
     pub fn back_button_cache_disabled(&self) -> bool {
         self.back_button_cache_disabled.load(Ordering::Relaxed)
+    }
+
+    /// Sets the locale this request renders with.
+    pub fn set_locale(&self, locale: impl Into<String>) {
+        *Self::lock(&self.locale) = Some(locale.into());
+    }
+
+    /// The locale this request renders with.
+    #[must_use]
+    pub fn locale(&self) -> Option<String> {
+        Self::lock(&self.locale).clone()
     }
 
     /// Marks a component as mounting, and returns a guard that unmarks it when dropped.

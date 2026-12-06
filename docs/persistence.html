@@ -125,7 +125,7 @@
     <p>An empty reference crosses as <code>null</code>. Hydration checks the class against the field's type; a reference to another class is a hydration failure (<code>419</code>).</p>
 
     <h2>When the row is fetched</h2>
-    <p>Fetching is part of the update pipeline, not of hydration. <code>ModelRef</code> only writes and reads the reference; the derive generates one async fetch per model field, and the pipeline calls it twice.</p>
+    <p>Fetching is part of the update pipeline, not of hydration. <code>ModelRef</code> only writes and reads the reference; the derive generates the async fetch for each model field, and the pipeline calls it twice. A <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code> fetches all unresolved keys with one <code>find_many</code> query and keeps the list's order.</p>
     <ol>
       <li>After the snapshot hydrates the fields and the <code>hydrate</code> lifecycle runs, before <code>updating</code>, <code>updated</code>, and any action.</li>
       <li>After the actions run, before the render, for references still unresolved. An action or a <code>$set</code>-style update that writes a new key is fetched before that same response renders.</li>

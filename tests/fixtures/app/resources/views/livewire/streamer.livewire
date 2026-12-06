@@ -4,6 +4,10 @@
     <p class="muted">The action writes three frames before the response's own payload.</p>
 
     <button type="button" wire:click="run" data-run>Run</button>
+    <button type="button" wire:click="run_targets" data-run-targets>Targets</button>
+
+    <div data-target>{% if target %}<b data-target-content>{{ target }}</b>{% else %}element target{% endif %}</div>
+    <div wire:ref="target-ref" data-ref>{% if reference %}<b data-ref-content>{{ reference }}</b>{% else %}ref target{% endif %}</div>
 
     <div wire:stream="log" data-log>{% for line in lines %}<div data-line>{{ line }}</div>{% endfor %}</div>
 </div>
