@@ -128,9 +128,9 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
   a mount prop is stored in `memo.attributes` and exposed to the child view as `{{ attributes }}`.
   Upstream's `$attributes` bag is not ported as a mergeable object; a template prints the attributes
   where it wants them.
-- **Form and file tags are automatic; wireable and enum tags are opt-in.** `#[livewire(form)]`
-  crosses as a `form` tuple, and upload fields use `File` (`fil`). `WireableValue<T>` and `Enum<T>`
-  supply `wrbl` and `enm`; paginator state still crosses as plain fields.
+- **Form and file tags are automatic; wireable, enum, and paginator tags are explicit.** `#[livewire(form)]`
+  crosses as a `form` tuple, upload fields use `File` (`fil`), and `Paginator<T>` supplies `pgn`.
+  `WireableValue<T>` and `Enum<T>` supply `wrbl` and `enm`.
 - **Locale is a Livewire-level request value.** `memo.locale` stores it, `{{ locale }}` renders it,
   and `ComponentContext::set_locale` changes it. The framework has no translator, so this does not
   change framework messages.
