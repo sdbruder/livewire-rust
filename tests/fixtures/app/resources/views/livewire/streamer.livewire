@@ -4,6 +4,7 @@
     <p class="muted">The action writes three frames before the response's own payload.</p>
 
     <button type="button" wire:click="run" data-run>Run</button>
+    <button type="button" wire:click="run_slow" data-run-slow>Run slowly</button>
     <button type="button" wire:click="run_targets" data-run-targets>Targets</button>
 
     <div data-target>{% if target %}<b data-target-content>{{ target }}</b>{% else %}element target{% endif %}</div>

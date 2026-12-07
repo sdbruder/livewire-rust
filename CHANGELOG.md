@@ -7,6 +7,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Streamed frames reach the browser as the action writes them; the handler starts the event stream
+  on the first frame and appends the final payload when the batch finishes.
 - `#[livewire(computed(cache, persist, seconds, key))]` reads the stored value before the render and
   writes the value the render computed; `cache` keys by component name, `persist` by component ID,
   and `tags` is refused because the framework's cache has no tagged stores.

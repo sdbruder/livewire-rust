@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use laravel::http::Response;
 use laravel_core::context::{Context, Internals};
 use serde_json::{Map, Value};
 
@@ -131,6 +132,19 @@ impl ComponentState {
     }
 }
 
+/// One item the update task sends to the response body while it runs.
+#[derive(Debug)]
+pub enum StreamItem {
+    /// A frame the browser applies as it arrives.
+    Frame(Value),
+    /// The final response body, sent once the batch finishes.
+    Payload(Vec<u8>),
+    /// The batch failed before it could answer.
+    Error(crate::error::LivewireError),
+    /// A persistent guard refused the update.
+    Refused(Response),
+}
+
 /// One request's mutable Livewire state.
 #[derive(Debug, Default)]
 pub struct LivewireRequest {
@@ -157,6 +171,8 @@ pub struct LivewireRequest {
     mounted_modules: Mutex<Vec<(String, u32)>>,
     /// The chunks a streamed action sent.
     streams: Mutex<Vec<Stream>>,
+    /// The sink the response body reads while an update runs, when the handler streams it.
+    stream_sink: Mutex<Option<tokio::sync::mpsc::UnboundedSender<StreamItem>>>,
     /// Computed property values memoized for this request, keyed by `{component id}:{name}`.
     computed: Mutex<BTreeMap<String, Value>>,
     /// The computed properties this request calculated rather than read from the cache, so a
@@ -391,6 +407,24 @@ impl LivewireRequest {
     /// Marks an asset as rendered in this request, returning `false` when it already was.
     pub fn first_asset_render(&self, asset: &str) -> bool {
         Self::lock(&self.rendered_assets).insert(asset.to_owned())
+    }
+
+    /// Installs the sink the update task writes frames to, so the response body can send them as
+    /// they are produced.
+    pub fn set_stream_sink(&self, sink: tokio::sync::mpsc::UnboundedSender<StreamItem>) {
+        *Self::lock(&self.stream_sink) = Some(sink);
+    }
+
+    /// Drops the sink, so the receiver sees the channel close after the final item.
+    pub fn clear_stream_sink(&self) {
+        *Self::lock(&self.stream_sink) = None;
+    }
+
+    /// Sends a frame to the response body, when the handler is streaming this request.
+    pub fn emit_stream(&self, frame: Value) {
+        if let Some(sink) = Self::lock(&self.stream_sink).as_ref() {
+            let _ = sink.send(StreamItem::Frame(frame));
+        }
     }
 
     /// Records a streamed chunk.

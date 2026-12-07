@@ -2,13 +2,14 @@
 
 use std::sync::Arc;
 
+use futures_util::StreamExt;
 use laravel::container::Inject;
 use laravel::http::{Request, Response, StatusCode};
 use serde_json::{Map, Value};
 
 use crate::checksum;
 use crate::component::{Call, Params};
-use crate::context::LivewireRequest;
+use crate::context::{LivewireRequest, StreamItem};
 use crate::error::LivewireError;
 use crate::registry::ComponentRegistry;
 use crate::snapshot::Snapshot;
@@ -100,7 +101,7 @@ pub async fn update(registry: Inject<Arc<ComponentRegistry>>, request: Request) 
             }
         }
 
-        parsed.push((snapshot, updates.clone(), decoded));
+        parsed.push((snapshot.to_owned(), updates.clone(), decoded));
     }
 
     if let Some(max) = config.payload.max_components
@@ -127,28 +128,124 @@ pub async fn update(registry: Inject<Arc<ComponentRegistry>>, request: Request) 
     let state = LivewireRequest::current().unwrap_or_default();
     state.set_http_request(Arc::new(request));
 
-    let mut responses = Vec::with_capacity(parsed.len());
-    let mut frames: Vec<Value> = Vec::new();
+    // The batch runs in its own task so the response can start on the first frame. The task
+    // shares this request's context, so `LivewireRequest::current()` and the action's services
+    // still reach the same state.
+    let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
+    state.set_stream_sink(sender.clone());
 
-    for (json, updates, calls) in parsed {
-        let snapshot = match Snapshot::parse(json) {
-            Ok(snapshot) => snapshot,
-            Err(error) => return error.into_response(config_is_debug(&registry)),
+    let task_registry = Arc::clone(&registry);
+    let task_state = Arc::clone(&state);
+    laravel::task::spawn(async move {
+        let _guard = SinkGuard(Arc::clone(&task_state));
+        let item = match batch(task_registry, Arc::clone(&task_state), parsed).await {
+            Ok(payload) => StreamItem::Payload(payload),
+            Err(BatchError::Livewire(error)) => StreamItem::Error(error),
+            Err(BatchError::Refused(response)) => StreamItem::Refused(response),
         };
+        let _ = sender.send(item);
+    });
 
-        let result = update_one(&registry, &state, &snapshot, updates, calls).await;
+    // The first item decides the response: a frame starts the event stream, anything else is the
+    // whole answer. A refusal or an error that arrives before the first frame keeps its status.
+    let Some(first) = receiver.recv().await else {
+        return empty(StatusCode::INTERNAL_SERVER_ERROR);
+    };
 
-        match result {
-            Ok(Answer::Updated(response, streamed)) => {
-                responses.push(response);
-                frames.extend(streamed);
+    match first {
+        StreamItem::Frame(frame) => streaming_response(frame, receiver),
+        StreamItem::Payload(payload) => {
+            let mut response = Response::new(payload);
+            if let Ok(value) = "application/json".parse() {
+                response.headers_mut().insert("content-type", value);
             }
-            Ok(Answer::Refused(response)) => return response,
-            Err(error) => return error.into_response(config_is_debug(&registry)),
+            response
+        }
+        StreamItem::Error(error) => error.into_response(config_is_debug(&registry)),
+        StreamItem::Refused(response) => response,
+    }
+}
+
+/// The event-stream response: the first frame, then every later item, ending after the payload.
+fn streaming_response(first: Value, receiver: tokio::sync::mpsc::UnboundedReceiver<StreamItem>) -> Response {
+    let items = futures_util::stream::once(async move { StreamItem::Frame(first) })
+        .chain(futures_util::stream::unfold(receiver, |mut receiver| async move {
+            receiver.recv().await.map(|item| (item, receiver))
+        }))
+        .filter_map(|item| async move {
+            let bytes = match item {
+                StreamItem::Frame(value) => serde_json::to_vec(&value).ok()?,
+                StreamItem::Payload(bytes) => bytes,
+                StreamItem::Error(_) | StreamItem::Refused(_) => return None,
+            };
+
+            Some(Ok::<_, std::convert::Infallible>(bytes::Bytes::from(bytes)))
+        });
+
+    let mut response = Response::new(laravel::axum::body::Body::from_stream(items));
+    for (name, value) in [
+        // The browser reads the frames as they arrive; nothing may buffer or cache them.
+        ("content-type", "text/event-stream"),
+        ("cache-control", "no-cache"),
+        ("x-livewire-stream", "true"),
+        ("x-accel-buffering", "no"),
+    ] {
+        if let Ok(value) = value.parse() {
+            response.headers_mut().insert(name, value);
         }
     }
 
-    let assets: serde_json::Map<String, Value> = state
+    response
+}
+
+/// Clears the request's stream sink when the update task ends, so the response body's receiver
+/// sees the channel close even if the task panicked.
+struct SinkGuard(Arc<LivewireRequest>);
+
+impl Drop for SinkGuard {
+    fn drop(&mut self) {
+        self.0.clear_stream_sink();
+    }
+}
+
+/// Why the batch did not produce a response body.
+enum BatchError {
+    /// The update failed; the handler answers with its status.
+    Livewire(LivewireError),
+    /// A guard refused the update, and its response is the answer.
+    Refused(Response),
+}
+
+/// Runs the batch's checks and updates, and returns the final response body.
+async fn batch(
+    registry: Arc<ComponentRegistry>,
+    state: Arc<LivewireRequest>,
+    parsed: Vec<(String, Map<String, Value>, Vec<Call>)>,
+) -> Result<Vec<u8>, BatchError> {
+    let prepared = preflight(&registry, &state, parsed).await?;
+
+    let mut responses = Vec::with_capacity(prepared.len());
+    for (snapshot, updates, calls) in prepared {
+        if crate::render::should_skip(&registry, &snapshot, &updates, &calls) {
+            let id = snapshot.id().map_err(BatchError::Livewire)?.to_owned();
+            responses.push(serde_json::json!({"skip": true, "id": id}));
+            continue;
+        }
+
+        let http = state.http_request();
+        let updated = crate::render::update(&registry, &snapshot, updates, calls, http)
+            .await
+            .map_err(BatchError::Livewire)?;
+
+        let mut entry = Map::new();
+        if let Some(snapshot) = &updated.snapshot {
+            entry.insert("snapshot".to_owned(), Value::from(snapshot.encode()));
+        }
+        entry.insert("effects".to_owned(), Value::Object(updated.effects));
+        responses.push(Value::Object(entry));
+    }
+
+    let assets: Map<String, Value> = state
         .take_assets()
         .into_iter()
         .map(|(key, html)| (key, Value::from(html)))
@@ -159,49 +256,42 @@ pub async fn update(registry: Inject<Arc<ComponentRegistry>>, request: Request) 
         "assets": Value::Object(assets),
     });
 
-    let payload = match serde_json::to_vec(&body) {
-        Ok(bytes) => bytes,
-        Err(_) => return empty(StatusCode::INTERNAL_SERVER_ERROR),
-    };
+    serde_json::to_vec(&body).map_err(|error| {
+        BatchError::Livewire(LivewireError::MalformedPayload(format!(
+            "the response could not be encoded: {error}"
+        )))
+    })
+}
 
-    // A streamed answer is its frames, in order, followed by the payload a plain answer would
-    // have carried. The body is a stream so a proxy does not hold the frames until the payload.
-    let streamed = !frames.is_empty();
-    let mut response = if streamed {
-        let mut chunks: Vec<Result<bytes::Bytes, std::convert::Infallible>> = Vec::with_capacity(frames.len() + 1);
-        for frame in &frames {
-            match serde_json::to_vec(frame) {
-                Ok(frame) => chunks.push(Ok(bytes::Bytes::from(frame))),
-                Err(_) => return empty(StatusCode::INTERNAL_SERVER_ERROR),
+/// Checks every component's checksum and guards before any action runs, so a refusal or a
+/// malformed snapshot keeps its own status instead of truncating a stream.
+async fn preflight(
+    registry: &Arc<ComponentRegistry>,
+    state: &Arc<LivewireRequest>,
+    parsed: Vec<(String, Map<String, Value>, Vec<Call>)>,
+) -> Result<Vec<(Snapshot, Map<String, Value>, Vec<Call>)>, BatchError> {
+    let mut prepared = Vec::with_capacity(parsed.len());
+
+    for (json, updates, calls) in parsed {
+        let snapshot = Snapshot::parse(&json).map_err(BatchError::Livewire)?;
+        verify_checksum(registry, state, &snapshot)
+            .await
+            .map_err(BatchError::Livewire)?;
+
+        if let Some(page) = page_of(&snapshot)
+            && let Some(http) = state.http_request()
+        {
+            for guard in registry.persistent_guards() {
+                if let Some(response) = guard.handle(&http, &page).await {
+                    return Err(BatchError::Refused(response));
+                }
             }
         }
-        chunks.push(Ok(bytes::Bytes::from(payload)));
 
-        let body = laravel::axum::body::Body::from_stream(futures_util::stream::iter(chunks));
-        Response::new(body)
-    } else {
-        Response::new(payload)
-    };
-
-    let headers: &[(&str, &str)] = if streamed {
-        // The browser reads the frames as they arrive; nothing may buffer or cache them.
-        &[
-            ("content-type", "text/event-stream"),
-            ("cache-control", "no-cache"),
-            ("x-livewire-stream", "true"),
-            ("x-accel-buffering", "no"),
-        ]
-    } else {
-        &[("content-type", "application/json")]
-    };
-
-    for (name, value) in headers {
-        if let Ok(value) = value.parse() {
-            response.headers_mut().insert(*name, value);
-        }
+        prepared.push((snapshot, updates, calls));
     }
 
-    response
+    Ok(prepared)
 }
 
 /// Whether the application renders detailed errors, which its debug mode decides.
@@ -255,57 +345,6 @@ fn http_request(
     bytes: bytes::Bytes,
 ) -> laravel::axum::http::Request<laravel::axum::body::Body> {
     laravel::axum::http::Request::from_parts(parts, laravel::axum::body::Body::from(bytes))
-}
-
-/// Updates one component and produces its entry in the response.
-async fn update_one(
-    registry: &Arc<ComponentRegistry>,
-    state: &Arc<LivewireRequest>,
-    snapshot: &Snapshot,
-    updates: Map<String, Value>,
-    calls: Vec<Call>,
-) -> Result<Answer, LivewireError> {
-    let id = snapshot.id()?.to_owned();
-
-    // A batch with no calls at all must still prove its snapshot, so the checksum comes first.
-    verify_checksum(registry, state, snapshot).await?;
-
-    // An unchanged reactive child is answered without a render, but only after its snapshot is
-    // verified: a caller that cannot prove it owns the component learns nothing.
-    if crate::render::should_skip(registry, snapshot, &updates, &calls) {
-        return Ok(Answer::Updated(serde_json::json!({"skip": true, "id": id}), Vec::new()));
-    }
-
-    let http = state.http_request();
-    // A guard the application registered runs for the page the component was mounted from, so a
-    // route's check holds while the browser drives the component.
-    if let Some(page) = page_of(snapshot)
-        && let Some(http) = state.http_request()
-    {
-        for guard in registry.persistent_guards() {
-            if let Some(response) = guard.handle(&http, &page).await {
-                return Ok(Answer::Refused(response));
-            }
-        }
-    }
-
-    let updated = crate::render::update(registry, snapshot, updates, calls, http).await?;
-
-    let mut entry = Map::new();
-    if let Some(snapshot) = &updated.snapshot {
-        entry.insert("snapshot".to_owned(), Value::from(snapshot.encode()));
-    }
-    entry.insert("effects".to_owned(), Value::Object(updated.effects));
-
-    Ok(Answer::Updated(Value::Object(entry), updated.frames))
-}
-
-/// What one component's answer is: its response, or the refusal a guard answered with.
-enum Answer {
-    /// The component updated.
-    Updated(Value, Vec<Value>),
-    /// A guard refused the update, and its response is the answer.
-    Refused(Response),
 }
 
 /// The page a snapshot was mounted from, when it recorded one.

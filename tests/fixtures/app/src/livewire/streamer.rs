@@ -26,6 +26,18 @@ impl Streamer {
         context.stream_ref("target-ref", "<b data-ref-content>ref</b>", true);
     }
 
+    /// Writes three lines with a pause between them, so the browser sees each frame arrive.
+    pub async fn run_slow(&mut self, context: &mut ComponentContext) {
+        for (index, line) in ["one", "two", "three"].into_iter().enumerate() {
+            context.stream("log", format!("<div data-line>{line}</div>"));
+            self.lines.push(line.to_owned());
+
+            if index < 2 {
+                tokio::time::sleep(std::time::Duration::from_millis(900)).await;
+            }
+        }
+    }
+
     /// Writes three lines into the element marked `wire:stream="log"`.
     pub fn run(&mut self, context: &mut ComponentContext) {
         for line in ["one", "two", "three"] {

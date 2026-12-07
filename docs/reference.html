@@ -186,7 +186,7 @@
         <tr><td>Protocol: snapshots, checksum, release tokens, limits, error statuses</td><td>done</td></tr>
         <tr><td>Components: derive, attributes, lifecycle, actions, validation, events, effects</td><td>done</td></tr>
         <tr><td>Composition: nesting, slots, forwarded attributes, reactive props, modelable bindings, lazy placeholders and their slots, islands, SFC, component modules, script and asset effects</td><td>done</td></tr>
-        <tr><td>Uploads, signed previews, the stream response, cleanup schedule</td><td>done; streaming is buffered</td></tr>
+        <tr><td>Uploads, signed previews, the stream response, cleanup schedule</td><td>done; frames flush while the action runs</td></tr>
         <tr><td>Pages, route context, origin check, persistent guards, back-button cache headers, request locale</td><td>done</td></tr>
         <tr><td>Model references (batched lists, lazy model and collection), pagination, computed properties (request memo or cache)</td><td>done behind <code>database</code></td></tr>
         <tr><td>Form objects: a nested struct with <code>#[livewire(form)]</code></td><td>done; the field crosses as <code>[object, {"s":"form"}]</code> and the client updates <code>field.subfield</code> paths; tagged <code>fil</code>, <code>wrbl</code>, and <code>enm</code> wrappers are available</td></tr>

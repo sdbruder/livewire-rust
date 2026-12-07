@@ -151,6 +151,23 @@ test('an action streams its output into the page', async ({ page }) => {
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('a streamed frame arrives while its action is still running', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/streamer')
+  await page.locator('[data-run-slow]').click()
+
+  const lines = page.locator('[data-log] [data-line]')
+  await expect(lines).toHaveCount(1, { timeout: 10_000 })
+
+  // The action sleeps between frames, so a buffered response would deliver all three at once.
+  await page.waitForTimeout(300)
+  expect(await lines.count(), 'the first frame arrived before the action finished').toBe(1)
+
+  await expect(lines).toHaveCount(3, { timeout: 10_000 })
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('an over-size upload shows its error', async ({ page }) => {
   const errors = await watchConsole(page)
 

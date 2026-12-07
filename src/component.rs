@@ -367,11 +367,20 @@ impl ComponentContext {
             body.insert("ref".to_owned(), Value::from(reference));
         }
 
-        self.streamed.push(Value::Object(Map::from_iter([
+        let frame = Value::Object(Map::from_iter([
             ("stream".to_owned(), Value::Bool(true)),
             ("body".to_owned(), Value::Object(body)),
             ("endStream".to_owned(), Value::Bool(true)),
-        ])));
+        ]));
+
+        // The handler's response body reads this sink while the action runs, so a long action's
+        // frames reach the browser before it finishes. Without a sink (a mount or a unit test),
+        // the frame is only recorded for the final response.
+        if let Some(request) = crate::context::LivewireRequest::current() {
+            request.emit_stream(frame.clone());
+        }
+
+        self.streamed.push(frame);
     }
 
     /// Adds `value` under `name`, replacing any value already there.

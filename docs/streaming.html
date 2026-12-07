@@ -103,9 +103,8 @@
     <p>The body is a chunked stream: each frame is a chunk, then the final payload, and the response sends <code>X-Accel-Buffering: no</code> so a proxy does not hold the frames back.</p>
 
     <h2 id="decision">Where the server decides</h2>
-    <p>An update handles every component in the batch first. Each component's action collects its frames into the request's state; the handler then joins them in component order, appends the payload, and only then picks the headers:</p>
-<p>The handler turns each frame and the final payload into one chunk, wraps them in <code>Body::from_stream</code>, and sets the four headers. A batch with no frames is a plain JSON response with none of them.</p>
-    <p>Two consequences follow. One component with frames makes the whole batch a stream, and a batch with no frames is a plain JSON response with none of the four headers. And because the decision is taken after the renders, a guard that refuses an update, or an error, still answers with its own status and body: no frame was written before the refusal was known.</p>
+    <p>The handler installs a frame sink on the request, spawns the batch, and waits for the first item. A frame starts the event stream; the body sends each later frame as the action writes it and appends the final payload when the batch finishes. A batch that never streams is a plain JSON response with none of the four headers.</p>
+    <p>Checksums and persistent guards run for every component before any action runs, so a refusal or an error that arrives before the first frame still answers with its own status and body. Once a frame has been sent the status is already on the wire: a later failure ends the stream without a payload, and the client reports the error. The batch runs in a task that shares the request's context, so the action's services and the request-local state are the same ones the handler used.</p>
     <p>Asset injection also leaves a stream alone. The middleware that injects the runtime into a page runs only on responses whose content type contains <code>text/html</code>; a stream is <code>text/event-stream</code>, so its body is never buffered or rewritten.</p>
 
     <h2 id="example">A worked example</h2>
