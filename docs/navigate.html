@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPA navigation — livewire·rust</title>
+<meta name="description" content="wire:navigate, its variants, livewire:navigated, @persist, @assets, and redirecting.">
+<link rel="canonical" href="https://localdev.it/livewire-rust/navigate.html">
+<meta property="og:url" content="https://localdev.it/livewire-rust/navigate.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="SPA navigation — livewire·rust">
+<meta property="og:description" content="wire:navigate, its variants, livewire:navigated, @persist, @assets, and redirecting.">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=6890d149">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#7c3aed"/></svg><span>livewire<span class="brand-dim">·rust</span></span></a>
+  <nav class="site">
+    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://livewire-rust-example.bruder.com.br/">Live example ↗</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
+  </nav>
+</div></header>
+<div class="wrap docs-layout">
+  <aside class="toc">
+    <p class="toc-title">Guide</p>
+    <a href="docs.html">Getting started</a>
+    <a href="components.html">Components</a>
+    <a href="actions.html">Actions &amp; validation</a>
+    <a href="composition.html">Composition</a>
+    <a href="properties.html">Properties</a>
+    <a href="events.html">Events &amp; lifecycle</a>
+    <a href="uploads.html">File uploads</a>
+    <a href="streaming.html">Streaming</a>
+    <a href="pages.html">Pages &amp; guards</a>
+    <a href="navigate.html" aria-current="page">Navigation</a>
+    <a href="loading.html">Loading &amp; redirects</a>
+    <a href="downloads.html">Downloads</a>
+    <a href="pagination.html">Pagination</a>
+    <a href="alpine.html">Alpine</a>
+    <a href="persistence.html">Models &amp; persistence</a>
+    <a href="testing.html">Testing</a>
+    <a href="security.html">Security</a>
+    <a href="troubleshooting.html">Troubleshooting</a>
+    <a href="internals.html">Protocol internals</a>
+    <a href="reference.html">Reference</a>
+  </aside>
+  <article class="prose">
+    <h1>SPA navigation</h1>
+    <p class="lede"><code>wire:navigate</code> swaps the body of a page without a reload. The client is upstream; the server answers an ordinary page GET.</p>
+    <div class="run">
+      <div class="code"><div class="kind">A page with a wire:navigate link</div><pre><code class="language-html"><span class="p">&lt;</span><span class="nt">a</span> <span class="na">href</span><span class="o">=</span><span class="s">"page-deferred"</span> <span class="na">wire:navigate</span><span class="p">&gt;</span>Open the deferred page<span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;</span>
+<span class="p">&lt;</span><span class="nt">a</span> <span class="na">href</span><span class="o">=</span><span class="s">"/livewire/lab"</span> <span class="na">wire:navigate</span><span class="err">.</span><span class="na">hover</span><span class="p">&gt;</span>Feature lab<span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;</span>
+
+@persist('player')
+  <span class="p">&lt;</span><span class="nt">audio</span> <span class="na">src</span><span class="o">=</span><span class="s">"/episode.mp3"</span> <span class="na">controls</span><span class="p">&gt;&lt;/</span><span class="nt">audio</span><span class="p">&gt;</span>
+@endpersist</code></pre></div>
+      <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/livewire/page-demo" target="_blank" rel="noopener">open ↗</a></header><iframe title="A page with a wire:navigate link" src="https://livewire-rust-example.bruder.com.br/livewire/page-demo" height="350" loading="lazy"></iframe></div>
+    </div>
+    <h2 id="variants">Variants</h2>
+    <p><code>wire:navigate</code>, <code>wire:navigate.hover</code> (prefetch on hover), and <code>wire:navigate.preserve-scroll</code> are all client-side. The target must be a full document from the crate's page path.</p>
+    <h2 id="events">Events</h2>
+    <p>The client fires <code>livewire:navigating</code>, <code>livewire:navigated</code>, and <code>livewire:navigate</code>; listen with <code>document.addEventListener</code> or Alpine's <code>x-on</code>.</p>
+    <h2 id="persist">Persist and assets</h2>
+    <p><code>@persist('name') ... @endpersist</code> compiles to <code>x-persist</code>, so the element survives the swap. <code>@assets</code> and <code>@script</code> add head assets and scripts that the client merges after the visit.</p>
+    <h2 id="redirects">Redirecting</h2>
+    <p><code>context.add_effect("redirect", url)</code> is a normal redirect; <code>context.add_effect("redirectUsingNavigate", url)</code> makes the client navigate instead. The update path recognises both and skips the render.</p>
+    <div class="callout"><p>The target route must return a full document (a page component or a layout with <code>livewire:scripts</code>). A partial fragment is not a navigation target.</p></div>
+  </article>
+</div>
+<footer class="site"><div class="wrap">
+  <p>livewire-rust — the Livewire 4 protocol, implemented in Rust for Laravel Rust.</p>
+  <p class="muted">Content follows the upstream documentation; behaviour follows the pinned Livewire 4.x source.</p>
+</div></footer>
+  <script src="copy.js" defer></script>
+</body>
+</html>

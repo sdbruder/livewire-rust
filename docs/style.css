@@ -45,6 +45,9 @@ code, kbd, pre { font-family: var(--mono); font-size: .92em; }
 code { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: .1em .35em; }
 pre { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem 1rem; overflow-x: auto; margin: 0 0 1rem; }
 pre code { background: none; border: 0; padding: 0; }
+pre { position: relative; }
+.code-copy { position: sticky; top: .5rem; float: right; z-index: 1; margin: -.25rem 0 .25rem .5rem; padding: .2rem .5rem; border: 1px solid var(--line); border-radius: .35rem; background: var(--panel); color: var(--muted); font: 600 .68rem/1.2 var(--sans); cursor: pointer; }
+.code-copy:hover { color: var(--fg); border-color: var(--muted); }
 hr { border: 0; border-top: 1px solid var(--line); margin: 3rem 0; }
 .muted { color: var(--muted); }
 

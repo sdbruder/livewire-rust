@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downloads — livewire·rust</title>
+<meta name="description" content="An action that answers with a file instead of markup.">
+<link rel="canonical" href="https://localdev.it/livewire-rust/downloads.html">
+<meta property="og:url" content="https://localdev.it/livewire-rust/downloads.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Downloads — livewire·rust">
+<meta property="og:description" content="An action that answers with a file instead of markup.">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=6890d149">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#7c3aed"/></svg><span>livewire<span class="brand-dim">·rust</span></span></a>
+  <nav class="site">
+    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://livewire-rust-example.bruder.com.br/">Live example ↗</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
+  </nav>
+</div></header>
+<div class="wrap docs-layout">
+  <aside class="toc">
+    <p class="toc-title">Guide</p>
+    <a href="docs.html">Getting started</a>
+    <a href="components.html">Components</a>
+    <a href="actions.html">Actions &amp; validation</a>
+    <a href="composition.html">Composition</a>
+    <a href="properties.html">Properties</a>
+    <a href="events.html">Events &amp; lifecycle</a>
+    <a href="uploads.html">File uploads</a>
+    <a href="streaming.html">Streaming</a>
+    <a href="pages.html">Pages &amp; guards</a>
+    <a href="navigate.html">Navigation</a>
+    <a href="loading.html">Loading &amp; redirects</a>
+    <a href="downloads.html" aria-current="page">Downloads</a>
+    <a href="pagination.html">Pagination</a>
+    <a href="alpine.html">Alpine</a>
+    <a href="persistence.html">Models &amp; persistence</a>
+    <a href="testing.html">Testing</a>
+    <a href="security.html">Security</a>
+    <a href="troubleshooting.html">Troubleshooting</a>
+    <a href="internals.html">Protocol internals</a>
+    <a href="reference.html">Reference</a>
+  </aside>
+  <article class="prose">
+    <h1>Downloads</h1>
+    <p class="lede">An action can answer with a file instead of markup.</p>
+    <div class="run">
+      <div class="code"><div class="kind">The effects demo, which includes a download</div><pre><code class="language-rust"><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">export</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">ComponentContext</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">context</span><span class="p">.</span><span class="n">download</span><span class="p">(</span>
+<span class="w">        </span><span class="s">"counter.csv"</span><span class="p">,</span>
+<span class="w">        </span><span class="fm">format!</span><span class="p">(</span><span class="s">"count,{}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">count</span><span class="p">),</span>
+<span class="w">        </span><span class="s">"text/csv"</span><span class="p">,</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span></code></pre></div>
+      <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/effects" target="_blank" rel="noopener">open ↗</a></header><iframe title="The effects demo, which includes a download" src="https://livewire-rust-example.bruder.com.br/examples/effects" height="380" loading="lazy"></iframe></div>
+    </div>
+    <h2 id="effect">The effect</h2>
+    <p><code>context.download(name, content, content_type)</code> stores the file in the component's state and adds a <code>download</code> effect with the name, the content type, and the content base64-encoded. The render is skipped.</p>
+    <h2 id="response">What the browser receives</h2>
+    <p>The update response carries <code>effects.download = {name, content, contentType}</code>; the runtime saves the decoded file. The snapshot still carries the state, so the next request continues from it.</p>
+  </article>
+</div>
+<footer class="site"><div class="wrap">
+  <p>livewire-rust — the Livewire 4 protocol, implemented in Rust for Laravel Rust.</p>
+  <p class="muted">Content follows the upstream documentation; behaviour follows the pinned Livewire 4.x source.</p>
+</div></footer>
+  <script src="copy.js" defer></script>
+</body>
+</html>
