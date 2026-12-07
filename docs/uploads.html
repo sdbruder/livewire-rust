@@ -38,7 +38,7 @@
   </aside>
   <article class="prose">
     <h1>File uploads</h1>
-    <p class="lede">The browser uploads to a signed URL, the server keeps the file in a temporary directory, and the component's field holds only its name.</p>
+    <p class="lede">The browser uploads to a signed URL — the application's endpoint, or the bucket directly on S3 — and the component's field holds only the temporary name.</p>
 
     <div class="run">
   <div class="code"><div class="kind">upload.rs</div><pre><code class="language-rust"><span class="cp">#[derive(Default, LivewireComponent)]</span>
@@ -171,7 +171,7 @@
     <p>The command upstream uses for S3 exists for parity, and answers about the disk it finds:</p>
 <pre><code class="language-bash">cargo<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>livewire:configure-s3-upload-cleanup</code></pre>
     <p>On a disk that is not S3-backed, it prints upstream's own error, <code>Configuration ['livewire.temporary_file_upload.disk'] is not set to a disk with an S3 driver.</code>, and exits zero. On an S3 disk it reads the bucket lifecycle, adds a one-day expiry rule for <code>livewire-tmp/</code> when one is missing, and leaves every other rule alone. Running it twice reports the existing rule instead of writing again. Build the crate with its <code>s3</code> feature; a build without it reports that S3 support is absent.</p>
-    <p>Direct S3 uploads are the remaining difference. Upstream answers <code>_startUpload</code> with <code>upload:generatedSignedUrlForS3</code>: the browser PUTs the file to a presigned bucket URL, and multiple files are refused. This port always answers with its own signed multipart endpoint and writes the object server-side, which works but sends every byte through the application. That direct-upload path is not implemented.</p>
+    <p>On an S3 disk the browser uploads directly. <code>_startUpload</code> answers with <code>upload:generatedSignedUrlForS3</code>: a presigned PUT URL from the framework's <code>Disk::temporary_upload_url</code>, the signed temporary path, and the headers the signature covers. The browser PUTs the file to the bucket, then calls <code>_finishUpload</code> with the signed path, so the bytes never cross the application. A <code>multiple</code> input is refused with upstream's message, <code>S3 temporary file upload driver only supports single file uploads. Remove the [multiple] HTML attribute from your input tag.</code> The upload endpoint's rule check does not run for a direct upload, because the server never sees the file; the component's own validation still runs against the field.</p>
     <p>On S3, previews redirect to a 24-hour temporary bucket URL. The scheduled cleanup above can call <code>livewire::uploads::prune_disk(config, age)</code> instead of the path-based <code>prune</code>; an S3 application normally lets the lifecycle rule do that work.</p>
   </article>
 </div>

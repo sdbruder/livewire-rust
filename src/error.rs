@@ -207,6 +207,11 @@ pub enum LivewireError {
     /// A temporary upload failed its validation.
     #[error("the uploaded file is invalid: {0}")]
     UploadValidation(String),
+    /// The S3 temporary upload disk accepts one file per upload.
+    #[error(
+        "S3 temporary file upload driver only supports single file uploads. Remove the [multiple] HTML attribute from your input tag."
+    )]
+    S3MultipleFiles,
     /// A component resolved to a view that does not exist.
     #[error("Unable to render component's view: [{view}]")]
     ViewNotFound {
@@ -248,6 +253,7 @@ impl LivewireError {
             Self::PolicyFailed { .. }
             | Self::Database { .. }
             | Self::Storage { .. }
+            | Self::S3MultipleFiles
             | Self::ComponentNotFound { .. }
             | Self::SynthNotFound { .. }
             | Self::UnknownProperty { .. }
@@ -362,6 +368,15 @@ mod tests {
         assert_eq!(
             LivewireError::UploadValidation("too large".to_owned()).status(),
             StatusCode::UNPROCESSABLE_ENTITY
+        );
+        assert_eq!(
+            LivewireError::S3MultipleFiles.status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+        assert!(
+            LivewireError::S3MultipleFiles
+                .to_string()
+                .contains("only supports single file uploads")
         );
     }
 

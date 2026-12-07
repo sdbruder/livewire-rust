@@ -1504,7 +1504,7 @@ pub async fn update(
         // never reach an action of the same name.
         if crate::uploads::is_upload_call(&call.method) {
             let outcome = match call.method.as_str() {
-                "_startUpload" => crate::uploads::start_upload(&mut context, registry.config(), &call)?,
+                "_startUpload" => crate::uploads::start_upload(&mut context, registry.config(), &call).await?,
                 "_finishUpload" => crate::uploads::finish_upload(&mut *component, &mut context, &call)?,
                 "_uploadErrored" => crate::uploads::upload_errored(&mut context, &call)?,
                 _ => crate::uploads::remove_upload(&mut context, registry.config(), &call).await?,

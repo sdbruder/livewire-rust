@@ -7,6 +7,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- An S3 temporary upload disk presigns a direct single-file PUT; the browser uploads to the bucket
+  and the bytes never cross the application, while `multiple` is refused with upstream's message.
 - Streamed frames reach the browser as the action writes them; the handler starts the event stream
   on the first frame and appends the final payload when the batch finishes.
 - `#[livewire(computed(cache, persist, seconds, key))]` reads the stored value before the render and

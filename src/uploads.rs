@@ -176,17 +176,69 @@ fn dispatch(name: &str, params: Value) -> Value {
     ]))
 }
 
-/// Handles `_startUpload`, which answers with the URL the browser posts to.
+/// The file facts the browser sends before an upload, which S3 presigning needs.
+#[derive(Debug, Deserialize)]
+struct FileInfo {
+    #[serde(default)]
+    name: String,
+    #[serde(default, rename = "type")]
+    content_type: String,
+}
+
+/// Handles `_startUpload`, which answers with the URL the browser posts or PUTs to.
+///
+/// An S3 disk answers with a presigned bucket URL, so the browser uploads the bytes directly. A
+/// local disk answers with the application's own signed endpoint.
 ///
 /// # Errors
 ///
-/// Fails when the application key is unavailable.
-pub fn start_upload(
+/// Fails when the application key is unavailable, an S3 disk cannot sign the URL, or the S3 disk is
+/// asked for more than one file.
+pub async fn start_upload(
     context: &mut ComponentContext,
     config: &LivewireConfig,
     call: &Call,
 ) -> Result<Option<Value>, LivewireError> {
     let name: String = call.params.arg("name", 0)?;
+    let files: Vec<FileInfo> = call.params.optional("files", 1)?.unwrap_or_default();
+    let multiple: bool = call.params.optional("multiple", 2)?.unwrap_or(false);
+
+    if uses_s3(config) {
+        if multiple {
+            return Err(LivewireError::S3MultipleFiles);
+        }
+
+        let file = files
+            .first()
+            .ok_or_else(|| LivewireError::MalformedPayload("the upload names no file".to_owned()))?;
+
+        let filename = temporary_name(&file.name);
+        let key = upload_key(config, &filename);
+        let expiration =
+            std::time::Duration::from_secs(config.temporary_file_upload.max_upload_time.saturating_mul(60));
+        let request = upload_disk(config)?
+            .temporary_upload_url(&key, expiration)
+            .await
+            .map_err(|error| LivewireError::Storage {
+                message: error.to_string(),
+            })?;
+
+        let payload = s3_payload(sign_path(&filename)?, request.url, &request.headers, &file.content_type);
+
+        context.push_effect(
+            "dispatches",
+            dispatch(
+                "upload:generatedSignedUrlForS3",
+                Value::Object(Map::from_iter([
+                    ("name".to_owned(), Value::from(name)),
+                    ("payload".to_owned(), payload),
+                ])),
+            ),
+        );
+
+        return Ok(None);
+    }
+
     let url = signed_url(config, &context.id)?;
 
     context.push_effect(
@@ -201,6 +253,38 @@ pub fn start_upload(
     );
 
     Ok(None)
+}
+
+/// The payload the browser PUTs to S3: the signed temporary path, the URL, and the headers.
+///
+/// The browser owns the host header, and a presigned request's host is the bucket's, so it is
+/// dropped. The content type is the file's own, which the signature does not cover.
+fn s3_payload(signed_path: String, url: String, headers: &laravel::axum::http::HeaderMap, content_type: &str) -> Value {
+    let mut signed = Map::new();
+    for (name, value) in headers {
+        if name.as_str().eq_ignore_ascii_case("host") {
+            continue;
+        }
+        if let Ok(value) = value.to_str() {
+            signed.insert(name.as_str().to_owned(), Value::from(value));
+        }
+    }
+
+    let content_type = if content_type.is_empty() {
+        "application/octet-stream"
+    } else {
+        content_type
+    };
+    let has_content_type = signed.keys().any(|name| name.eq_ignore_ascii_case("content-type"));
+    if !has_content_type {
+        signed.insert("Content-Type".to_owned(), Value::from(content_type));
+    }
+
+    Value::Object(Map::from_iter([
+        ("path".to_owned(), Value::from(signed_path)),
+        ("url".to_owned(), Value::from(url)),
+        ("headers".to_owned(), Value::Object(signed)),
+    ]))
 }
 
 /// The token upstream puts in front of a temporary path: the first eight hex characters of an
@@ -1107,6 +1191,52 @@ mod tests {
     use super::{filename_is_safe, max_bytes, temporary_name};
 
     #[test]
+    fn the_s3_payload_drops_the_host_and_carries_the_signed_headers() {
+        use laravel::axum::http::{HeaderMap, HeaderValue};
+        use serde_json::json;
+
+        let mut headers = HeaderMap::new();
+        headers.insert("host", HeaderValue::from_static("bucket.example"));
+        headers.insert("x-amz-content-sha256", HeaderValue::from_static("abc"));
+        headers.insert("x-amz-date", HeaderValue::from_static("20261207T000000Z"));
+
+        let payload = super::s3_payload(
+            "token:photo.png".to_owned(),
+            "https://bucket.example/livewire-tmp/photo.png?X-Amz-Signature=x".to_owned(),
+            &headers,
+            "image/png",
+        );
+
+        assert_eq!(payload["path"], json!("token:photo.png"));
+        assert_eq!(
+            payload["url"],
+            json!("https://bucket.example/livewire-tmp/photo.png?X-Amz-Signature=x")
+        );
+        assert!(
+            payload["headers"].get("host").is_none(),
+            "the browser owns the host header"
+        );
+        assert_eq!(payload["headers"]["x-amz-content-sha256"], json!("abc"));
+        assert_eq!(payload["headers"]["x-amz-date"], json!("20261207T000000Z"));
+        assert_eq!(payload["headers"]["Content-Type"], json!("image/png"));
+    }
+
+    #[test]
+    fn the_s3_payload_defaults_a_missing_content_type() {
+        use laravel::axum::http::HeaderMap;
+        use serde_json::json;
+
+        let payload = super::s3_payload(
+            "token:file.bin".to_owned(),
+            "https://bucket.example/file.bin".to_owned(),
+            &HeaderMap::new(),
+            "",
+        );
+
+        assert_eq!(payload["headers"]["Content-Type"], json!("application/octet-stream"));
+    }
+
+    #[test]
     fn the_file_rules_are_interpreted() {
         use super::{FileFacts, rule_error_for};
 
@@ -1277,6 +1407,14 @@ mod tests {
         assert!(!filename_is_safe("../x"));
         assert!(!filename_is_safe("a/b"));
         assert!(!filename_is_safe("a\\b"));
+    }
+
+    #[test]
+    fn a_disk_named_s3_is_detected_without_an_application() {
+        let mut config = crate::config::LivewireConfig::default();
+        config.temporary_file_upload.disk = Some("s3".to_owned());
+
+        assert!(super::uses_s3(&config));
     }
 }
 

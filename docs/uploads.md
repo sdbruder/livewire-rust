@@ -1,13 +1,14 @@
 # Temporary uploads, and streamed responses
 
-**Status.** The local upload path is implemented: the signed URL, temporary storage on any configured disk, the four client
-calls, the configured size limit, the preview route, byte and age pruning, and the demo with its
-browser test. An S3 disk stores the object server-side, redirects previews to a bucket temporary
-URL, and gets a lifecycle rule from the cleanup command. Upstream's direct presigned S3 upload is
-not implemented: the browser still posts to Livewire's multipart endpoint. Streaming is implemented as described
-below. The configured file rules are
-enforced before a byte is written: `required`, `file`, `image`, `mimes`, `mimetypes`, `max`, `min`,
-and `between`; a rule the port does not know is still ignored rather than guessed.
+**Status.** The upload path is implemented: the signed URL, temporary storage on any configured disk,
+the four client calls, the configured size limit, the preview route, byte and age pruning, and the
+demo with its browser test. An S3 disk presigns a direct PUT, redirects previews to a bucket
+temporary URL, and gets a lifecycle rule from the cleanup command. The direct PUT is single-file
+only, as upstream refuses `multiple` on S3; the upload endpoint's rule check does not run because
+the server never sees the bytes. Streaming is implemented as described below. The configured file
+rules are enforced before a byte is written on the local path: `required`, `file`, `image`, `mimes`,
+`mimetypes`, `max`, `min`, and `between`; a rule the port does not know is still ignored rather than
+guessed.
 
 Uploads put a file on the server through a signed URL; streaming sends a component's response as it
 renders. This document pins the client contract and the server pieces for both.
@@ -47,16 +48,19 @@ without `_finishUpload` the property never holds the file.
 1. **`_startUpload`** (a magic action, like `$set`): build
    `/livewire-<hash>/upload-file?expires=<unix>&signature=<hex>` where the signature is an
    HMAC-SHA256 of `"<component id>|<expires>"` under the application key, and dispatch
-   `upload:generatedSignedUrl` `{name, url}`. Nothing is stored yet.
+   `upload:generatedSignedUrl` `{name, url}`. On an S3 disk it instead presigns
+   `temporary_upload_url` for `livewire-tmp/<name>` and dispatches `upload:generatedSignedUrlForS3`
+   `{name, payload}` with the signed path, the URL, and the headers; `multiple` is refused with
+   upstream's message. Nothing is stored yet.
 2. **`POST upload-file`**: verify the signature and the expiry first — an invalid one is `401`,
    as upstream answers it — then read `files[]`, refuse a file larger than the configured
    `max:<kilobytes>` (`422`, naming the limit in both `message` and `errors.files.N`, the shape the
    browser passes back to `_uploadErrored`), store each file in
    `temporary_file_upload.directory` on the configured `filesystems` disk under a random name, and
    answer `{paths: ["<token>:<name>", …]}`. The token is the first eight hex characters of an
-   HMAC-SHA256 over the name under the application key, as upstream signs a temporary path. The URL
-   is still Livewire's own endpoint, not an S3 presigned PUT: the server writes the object after the
-   browser posts the form.
+   HMAC-SHA256 over the name under the application key, as upstream signs a temporary path. This is
+   the local path: on an S3 disk the browser PUTs to the bucket instead, and this endpoint never
+   sees the bytes.
 3. **`_finishUpload(name, tmpFilenames, multiple, append)`**: verify every signed reference and
    answer `403` when one does not hold, then write the field with the bare file names. A single
    file replaces; `multiple` with `append` extends; the stored value is the names, which need no

@@ -190,7 +190,7 @@
         <tr><td>Pages, route context, origin check, persistent guards, back-button cache headers, request locale</td><td>done</td></tr>
         <tr><td>Model references (batched lists, lazy model and collection), pagination, computed properties (request memo or cache)</td><td>done behind <code>database</code></td></tr>
         <tr><td>Form objects: a nested struct with <code>#[livewire(form)]</code></td><td>done; the field crosses as <code>[object, {"s":"form"}]</code> and the client updates <code>field.subfield</code> paths; tagged <code>fil</code>, <code>wrbl</code>, and <code>enm</code> wrappers are available</td></tr>
-        <tr><td>S3 storage</td><td>temporary uploads use any configured disk; previews redirect to a bucket temporary URL; lifecycle cleanup needs the <code>s3</code> feature; direct presigned uploads are absent</td></tr>
+        <tr><td>S3 storage</td><td>temporary uploads use any configured disk; an S3 disk presigns a direct single-file PUT; previews redirect to a bucket temporary URL; lifecycle cleanup needs the <code>s3</code> feature</td></tr>
       </tbody>
     </table></div>
 

@@ -106,7 +106,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | An update's snapshot carries the page's path, method, and origin — whatever method rendered the page — and another origin is refused | done | `tests/livewire.rs` |
 | A `PersistentMiddleware` guard runs on every update of the page it names | done | `tests/livewire.rs` |
 | Expired temporary uploads are pruned, and a fresh one survives | done | `src/uploads.rs` (unit) |
-| S3/disk storage: writes, deletes, previews, and scheduled pruning go through the configured `filesystems` disk; S3 uploads are server-proxied | done | `cargo test --test livewire upload`, `cargo test --lib s3` |
+| S3/disk storage: writes, deletes, previews, and scheduled pruning go through the configured `filesystems` disk; an S3 disk presigns a direct single-file PUT, and `multiple` is refused | done | `cargo test --lib uploads`, `cargo test --lib s3`, `cargo check --features s3` |
 | `livewire:configure-s3-upload-cleanup` adds a one-day bucket lifecycle for the temporary prefix | done | `cargo check --all-features`, `cargo test --lib s3` |
 | Lifecycle hooks run in registration order and report what each event knows | done | `cargo test --lib hooks` |
 | `page::render_page` names the component it could not find | done | `cargo test --lib page` |
@@ -144,14 +144,10 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 Ordered by return over effort: the first item buys the most parity for the least work. Each is a
 gap, not a placeholder; nothing below is faked or stubbed.
 
-1. **Direct S3 uploads.** (return medium / effort high) Upstream answers with
-   `upload:generatedSignedUrlForS3`, and the browser PUTs to a presigned bucket URL; it also refuses
-   multiple files. This port writes every upload through its own multipart endpoint, so the bytes
-   cross the application and that path is unused.
-2. **Non-optional legacy model fields.** (return low / effort high) `Option<Post>` and `Vec<Post>`
+1. **Non-optional legacy model fields.** (return low / effort high) `Option<Post>` and `Vec<Post>`
    work; a bare `Post` starts at the model's default key (zero), which the first update fetches and
    `404`s, so it needs initialization before the first snapshot.
-3. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
+2. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
    sources, cited per field; no PHP application was executed.
 
 ## Running it
