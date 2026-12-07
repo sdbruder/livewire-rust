@@ -97,7 +97,10 @@ The recurring remote work has scripts, so it is not retyped each time:
 - `scripts/watch.sh ci|pages|publish|crates` — wait for one of them and fail on a bad conclusion.
 - `scripts/site.sh "message"` — check docs links, commit `docs/`, wait for Pages, probe the live site.
 - `scripts/release.sh X.Y.Z` — grouped release: bump, gate, tag, publish, verify (dry-run supported).
-- `scripts/deploy-example.sh` — cross-build and deploy the lab, syncing the runtime views too.
+- `scripts/deploy-example.sh` — cross-build and deploy the lab. The lab runs as the `livewire`
+  Coolify Service on `cax21.bruder.com.br`; the script delegates to
+  `../cax21/scripts/update-livewire.sh`, which packages the binary, `resources/` and
+  `database/`, builds the image and deploys it. `--check` reports what would ship.
 
 `AGENTS.md` records the conventions these gates enforce, and `.github/workflows/ci.yml` runs the same
 checks for every push.
