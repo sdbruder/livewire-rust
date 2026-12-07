@@ -1,0 +1,19 @@
+<div class="podcast" data-podcast>
+    <label class="podcast-search">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.3 3.3"/></svg>
+        <input type="search" wire:model.live="search" placeholder="Search episodes" data-podcast-search>
+    </label>
+
+    <div class="podcast-list">
+        {% for episode in episodes %}
+            <article class="podcast-episode" data-podcast-episode>
+                <p class="podcast-meta">{{ episode.published }} · {{ episode.duration }}</p>
+                <h3>{{ episode.title }}</h3>
+            </article>
+        {% endfor %}
+
+        {% if not episodes %}
+            <p class="podcast-empty" data-podcast-empty>No results found.</p>
+        {% endif %}
+    </div>
+</div>

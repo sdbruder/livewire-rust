@@ -40,6 +40,16 @@
   @media (prefers-color-scheme: dark) { body { color: #e9edf3; } }
   dialog { color: inherit; }
   p, div, form, ul, ol { margin-block: .5rem; }
+  .podcast { max-width: 34rem; }
+  .podcast-search { display: flex; align-items: center; gap: .55rem; padding: .6rem .75rem; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: .65rem; background: color-mix(in srgb, currentColor 4%, transparent); }
+  .podcast-search svg { width: 1rem; height: 1rem; flex: none; opacity: .6; }
+  .podcast-search input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; outline: none; }
+  .podcast-search input::placeholder { color: color-mix(in srgb, currentColor 45%, transparent); }
+  .podcast-list { display: grid; gap: .5rem; margin-top: .7rem; }
+  .podcast-episode { padding: .7rem .8rem; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: .55rem; background: color-mix(in srgb, currentColor 3%, transparent); }
+  .podcast-episode h3 { margin: 0; font-size: .95rem; font-weight: 600; line-height: 1.35; }
+  .podcast-meta { margin: 0 0 .2rem; font-size: .72rem; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); }
+  .podcast-empty { margin: .25rem 0; padding: .5rem .25rem; font-size: .85rem; color: color-mix(in srgb, currentColor 55%, transparent); }
 </style>
 </head>
 <body>
@@ -69,6 +79,8 @@
 {% elif demo == "scripts" %}
   {{ livewire("counter", {"count": 10}, "embed-script-a") }}
   {{ livewire("counter", {"count": 20}, "embed-script-b") }}
+{% elif demo == "podcast" %}
+  {{ livewire("podcast", {}, "embed-podcast") }}
 {% else %}
   <p>Unknown example. Try <code>counter</code>, <code>effects</code>, or <code>nested</code>.</p>
 {% endif %}

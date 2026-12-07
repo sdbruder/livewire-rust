@@ -41,6 +41,9 @@ pub fn configure() -> ApplicationBuilder {
                         .register::<crate::livewire::counter::Counter>("counter")
                         .expect("the counter component is registered once");
                     components
+                        .register::<crate::livewire::podcast::Podcast>("podcast")
+                        .expect("the podcast component is registered once");
+                    components
                         .register::<crate::livewire::profile::Profile>("profile")
                         .expect("the profile component is registered once");
                     components

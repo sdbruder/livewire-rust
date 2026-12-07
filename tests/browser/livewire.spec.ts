@@ -159,6 +159,25 @@ test('a bare legacy model field starts empty and round-trips a row', async ({ pa
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('the podcast example filters by a URL-bound search', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/examples/podcast')
+  await expect(page.locator('[data-podcast-episode]')).toHaveCount(4)
+  await expect(page.locator('[data-podcast-episode]').first()).toContainText('How to Finish Things')
+
+  await page.locator('[data-podcast-search]').fill('finish')
+  await expect(page.locator('[data-podcast-episode]')).toHaveCount(1)
+  await expect(page.locator('[data-podcast-episode]')).toContainText('How to Finish Things')
+  await expect(page).toHaveURL(/\?search=finish/)
+
+  await page.locator('[data-podcast-search]').fill('zzz')
+  await expect(page.locator('[data-podcast-empty]')).toHaveText('No results found.')
+  await expect(page.locator('[data-podcast-episode]')).toHaveCount(0)
+
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('an action streams its output into the page', async ({ page }) => {
   const errors = await watchConsole(page)
 

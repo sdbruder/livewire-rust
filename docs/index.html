@@ -44,6 +44,44 @@
   </p>
 </div></section>
 
+<section id="podcast"><div class="wrap">
+  <p class="kicker">The first example, ported</p>
+  <h2>The podcast example, in Rust.</h2>
+  <p class="section-lede">The Livewire homepage's first example: a search field, a URL-bound query, and a computed episode list. This is the same component, running on livewire-rust.</p>
+  <div class="run">
+    <div class="code">
+      <div class="kind">podcast.rs</div>
+      <pre><code class="language-rust">#[derive(Default, LivewireComponent)]
+#[livewire(view = "livewire.podcast")]
+pub struct Podcast {
+    #[livewire(url)]
+    pub search: String,
+}
+
+#[component]
+impl Podcast {
+    #[livewire(computed)]
+    pub fn episodes(&amp;self) -&gt; Vec&lt;Episode&gt; {
+        Episode::search(&amp;self.search)
+    }
+}</code></pre>
+      <div class="kind">podcast.livewire</div>
+      <pre><code class="language-html+jinja">&lt;div&gt;
+  &lt;input wire:model.live="search"&gt;
+
+  {% for episode in episodes %}
+    &lt;div&gt;{{ episode.title }}&lt;/div&gt;
+  {% endfor %}
+&lt;/div&gt;</code></pre>
+    </div>
+    <div class="live">
+      <header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/podcast" target="_blank" rel="noopener">open ↗</a></header>
+      <iframe title="The podcast example" src="https://livewire-rust-example.bruder.com.br/examples/podcast" height="460" loading="lazy"></iframe>
+    </div>
+  </div>
+  <p class="muted">The original is Livewire's <code>podcast.blade.php</code>. The port keeps <code>wire:model.live</code>, the URL binding, and the computed list; the PHP class becomes a Rust type, and Blade becomes Jinja. The demo's <code>Episode::search</code> filters a small static catalog; a real query resolves in the update's async phase.</p>
+</div></section>
+
 <section id="release"><div class="wrap">
   <p class="kicker">Latest release</p>
   <h2>Async state, direct S3 uploads, and a verified protocol.</h2>
