@@ -63,7 +63,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `livewire:stubs` publishes the templates `make:livewire` then copies | done | `cargo test --lib commands`, `tests/commands.rs` |
 | Component modules: `/js/{file}`, `/css/{file}` and `.global.css` routes; `scriptModule`, `childScriptModules`, `styleModule`, `globalStyleModule`; scoped CSS | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/browser/lab.spec.ts` |
 | `@script` blocks are captured into `effects.scripts` per component instance; `@assets` into the response `assets` object once per page, skipped when the memo already carries the key; lazy loads run both | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/browser/lab.spec.ts`, `tests/browser/livewire.spec.ts` |
-| Protocol fixtures: the envelope, effects, and memo shapes, each citing its pinned PHP source | done | `tests/protocol.rs` in both crates |
+| Protocol fixtures: the envelope, effects, and memo shapes, each citing its pinned PHP source, plus a captured PHP oracle response | done | `tests/protocol.rs`, `tests/fixtures/protocol/php_oracle.json` |
 | Hydration: dotted paths, session fields, and `#[livewire(form)]` objects updated by path | done | `tests/forms.rs`, `tests/livewire.rs` |
 | `testing::Testable`: mount, set, call, and assert without HTTP, with marker-aware text assertions | done | `src/testing.rs`, `tests/testing.rs` |
 | Lifecycle hooks: `registry.hook(..)` sees before/after mount, update, and call | done | `src/hooks.rs`, `tests/testing.rs` |
@@ -145,11 +145,9 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 
 ## Not implemented yet
 
-Ordered by return over effort: the first item buys the most parity for the least work. Each is a
-gap, not a placeholder; nothing below is faked or stubbed.
-
-1. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
-   sources, cited per field; no PHP application was executed.
+None. The differences from upstream are the by-design deviations above. The protocol fixtures are
+checked against a response captured from the pinned PHP code
+(`tests/fixtures/protocol/php_oracle.json`), not only against its source text.
 
 ## Running it
 

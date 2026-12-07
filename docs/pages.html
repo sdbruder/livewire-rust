@@ -135,6 +135,16 @@
     the fragment is markup, not text. The component's root carries <code>wire:id</code>, so an
     update morphs that element and never the layout's <code>&lt;html&gt;</code>.</p>
 
+    <h2 id="defer">Deferred pages</h2>
+    <p>A page component marked <code>#[component(defer)]</code> (or <code>lazy</code>) answers the
+    first <code>GET</code> with its placeholder inside the layout, not its body. The placeholder
+    carries <code>wire:init="__lazyLoad"</code>; the update it asks for renders the body, and the
+    layout is not rendered again. The configured <code>component_placeholder</code> view is the
+    placeholder, and it can print the parent's <code>{{ slot }}</code>.</p>
+    <p>The fixture application's <code>page-deferred</code> component is the test case: its view is
+    the body, <code>#[component(defer, title = "A deferred page")]</code> supplies the title, and
+    <code>render_page</code> wraps the placeholder first.</p>
+
     <h2>Route parameters as mount props</h2>
     <p>Params reach the component through <code>Params::Named</code>. The derive matches each key to a wire-public field, through <code>camel_case</code>, and hydrates the field before <code>mount</code> runs. The declared <code>mount</code> arguments are read from the same params, by name or by position, and a parameter declared <code>Option&lt;T&gt;</code> may be absent.</p>
     <pre><code class="language-rust"><span class="k">use</span><span class="w"> </span><span class="n">laravel</span><span class="p">::</span><span class="n">container</span><span class="p">::</span><span class="n">Inject</span><span class="p">;</span>

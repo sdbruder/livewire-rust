@@ -3,7 +3,8 @@
     "snapshot": "src/Mechanisms/HandleComponents/HandleComponents.php:266-284 (snapshot())",
     "checksum": "src/Mechanisms/HandleComponents/Checksum.php:generate()",
     "release": "src/Features/SupportReleaseTokens/ReleaseToken.php:generate()",
-    "children": "src/Features/SupportNestingComponents/SupportNestingComponents.php:110-113"
+    "children": "src/Features/SupportNestingComponents/SupportNestingComponents.php:110-113",
+    "oracle": "php_oracle.json (captured: PHP 8.6.0, livewire e8ffabec)"
   },
   "snapshot": {
     "data": { "count": 3, "label": "Counter" },

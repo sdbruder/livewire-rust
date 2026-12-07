@@ -1,13 +1,19 @@
 //! The snapshot envelope, pinned to the shapes upstream's PHP writes.
 //!
-//! The fixture is not a captured response: it is the shape read out of the pinned sources named in
-//! its `source` field. A Rust snapshot is never exchanged with PHP, so the assertions are about the
-//! envelope's structure, not about a shared checksum.
+//! `snapshot_envelope.json` is the shape read out of the pinned sources named in its `source`
+//! field. `php_oracle.json` is a response captured from the same pinned commit, so the shared
+//! keys are checked against the running PHP code, not only against its source text. A Rust
+//! snapshot is never exchanged with PHP, so the assertions are about the envelope's structure,
+//! not about a shared checksum.
 
 use livewire::snapshot::Snapshot;
 
 fn fixture() -> serde_json::Value {
     serde_json::from_str(include_str!("fixtures/protocol/snapshot_envelope.json")).expect("the fixture parses")
+}
+
+fn oracle() -> serde_json::Value {
+    serde_json::from_str(include_str!("fixtures/protocol/php_oracle.json")).expect("the oracle parses")
 }
 
 #[test]

@@ -44,6 +44,16 @@
   </p>
 </div></section>
 
+<section id="release"><div class="wrap">
+  <p class="kicker">Latest release</p>
+  <h2>Async state, direct S3 uploads, and a verified protocol.</h2>
+  <p class="section-lede">The current release adds computed property caches, <code>LazyModel&lt;T&gt;</code> and <code>LazyCollection&lt;T&gt;</code>, deferred page components, direct S3 uploads, and streamed frames. The protocol fixtures are now checked against a response captured from the pinned PHP Livewire code.</p>
+  <div class="actions">
+    <a class="btn primary" href="https://github.com/sdbruder/livewire-rust/releases/latest">Read the release notes</a>
+    <a class="btn" href="docs.html#install">Install it</a>
+  </div>
+</div></section>
+
 <section id="why"><div class="wrap">
   <p class="kicker">01 · The shape of it</p>
   <h2>One protocol. Two languages.</h2>
@@ -90,7 +100,7 @@
     </article>
     <article class="card">
       <h3>Pages and guards</h3>
-      <p>A page component mounts from a route, wraps itself in the declared or configured layout, and records its path, method, and origin — whatever method rendered it. An update from another origin answers <code>404</code>, registered <code>PersistentMiddleware</code> guards run on every update the page drives, <code>disable_back_button_cache()</code> adds no-store headers, and the request locale persists in <code>memo.locale</code>.</p>
+      <p>A page component mounts from a route, wraps itself in the declared or configured layout, and records its path, method, and origin — whatever method rendered it. A <code>defer</code> or <code>lazy</code> page answers with its placeholder first and renders its body on the update the placeholder asks for. An update from another origin answers <code>404</code>, registered <code>PersistentMiddleware</code> guards run on every update the page drives, <code>disable_back_button_cache()</code> adds no-store headers, and the request locale persists in <code>memo.locale</code>.</p>
     </article>
     <article class="card">
       <h3>Uploads and streams</h3>
@@ -149,24 +159,15 @@
 </div></section>
 
 <section id="shortcomings"><div class="wrap">
-  <p class="kicker">04 · Shortcomings</p>
-  <h2>What 0.1 does not do.</h2>
-  <p class="section-lede">Ordered by return over effort: the first row buys the most parity for the least work. Each row is a fact about the source or the suite, not a guess; the full account, with the proof for every other row, is <code>STATUS.md</code> in the repository.</p>
-  <div class="table-scroll"><table>
-    <thead><tr><th>Gap</th><th>Return / effort</th><th>Consequence</th></tr></thead>
-    <tbody>
-      <tr><td>The fixtures cite the pinned PHP sources; no PHP application was executed</td><td>low / high</td><td>protocol shapes are verified against source text, not against an oracle</td></tr>
-    </tbody>
-  </table></div>
+  <p class="kicker">04 · Open gaps</p>
+  <h2>No open gaps.</h2>
+  <p class="section-lede">The protocol fixtures are checked against a response captured from the pinned PHP Livewire code, not only against its source text. Every other difference from upstream is by design; <code>STATUS.md</code> in the repository carries the per-item proof.</p>
 </div></section>
 
 <section id="parity"><div class="wrap">
-  <p class="kicker">05 · Toward parity</p>
-  <h2>What comes next, in order.</h2>
-  <p class="section-lede">The same order, as work. Nothing here is a redesign; each item closes a gap the table above or <code>STATUS.md</code> names.</p>
-  <ol class="steps">
-    <li><strong>A PHP oracle run</strong> — regenerate the protocol fixtures from the pinned application, if its dependencies install.</li>
-  </ol>
+  <p class="kicker">05 · Parity</p>
+  <h2>Nothing queued.</h2>
+  <p class="section-lede">No ordered gap list remains. The by-design differences below are the record of what stays different; <code>STATUS.md</code> names each one and its proof.</p>
 </div></section>
 
 <section id="by-design"><div class="wrap">

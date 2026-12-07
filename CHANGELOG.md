@@ -5,14 +5,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.13] 2026-12-07
+
+Async state, direct S3 uploads, and a verified protocol.
+
 ### Added
 
-- A bare legacy model field (`Post`, not `Option<Post>`) crosses a default row without a key and
-  hydrates as `Default`, so the first update no longer queries key zero and answers `404`.
-- An S3 temporary upload disk presigns a direct single-file PUT; the browser uploads to the bucket
-  and the bytes never cross the application, while `multiple` is refused with upstream's message.
-- Streamed frames reach the browser as the action writes them; the handler starts the event stream
-  on the first frame and appends the final payload when the batch finishes.
 - `#[livewire(computed(cache, persist, seconds, key))]` reads the stored value before the render and
   writes the value the render computed; `cache` keys by component name, `persist` by component ID,
   and `tags` is refused because the framework's cache has no tagged stores.
@@ -20,19 +18,31 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   async phase, one `find_many` for a collection.
 - A page component with `lazy` or `defer` answers with its placeholder in the layout, then renders
   its body on the update the placeholder asks for.
-- `#[livewire(form)]` fields cross as a tagged `form` tuple; upload fields use the tagged `File` wrapper.
-- `Paginator<T>` fields cross as a `pgn`-tagged value and the demo pages through the wrapper.
-- Legacy direct `Option<Post>` and `Vec<Post>` fields hydrate before the synchronous hook when `legacy_model_binding` is enabled.
+- A bare legacy model field (`Post`, not `Option<Post>`) crosses a default row without a key and
+  hydrates as `Default`, so the first update no longer queries key zero and answers `404`.
 - List model references resolve with one `find_many` query instead of one query per row.
-- Streaming uses a chunked body with `X-Accel-Buffering: no`; `stream_element` and `stream_ref` write element and ref frames.
+- Legacy direct `Option<Post>` and `Vec<Post>` fields hydrate before the synchronous hook when
+  `legacy_model_binding` is enabled.
+- An S3 temporary upload disk presigns a direct single-file PUT; the browser uploads to the bucket
+  and the bytes never cross the application, while `multiple` is refused with upstream's message.
+- Streamed frames reach the browser as the action writes them; the handler starts the event stream
+  on the first frame and appends the final payload when the batch finishes.
+- Streaming uses a chunked body with `X-Accel-Buffering: no`; `stream_element` and `stream_ref` write
+  element and ref frames.
 - Upload rules interpret `dimensions` for PNG, GIF, JPEG, and BMP headers, and the exact `size` rule.
-- The request locale is stored in `memo.locale`, exposed as `{{ locale }}`, and changed with `ComponentContext::set_locale`.
+- `#[livewire(form)]` fields cross as a tagged `form` tuple; upload fields use the tagged `File` wrapper.
 - Tagged `Form`, `File`, `WireableValue`, and `Enum` synthesizers provide the `form`, `fil`, `wrbl`, and `enm` keys.
+- `Paginator<T>` fields cross as a `pgn`-tagged value and the demo pages through the wrapper.
 - Forwarded HTML attributes are available to a component view as `{{ attributes }}` and survive
   updates in `memo.attributes`; a configured placeholder view receives them too.
 - A configured `component_placeholder` can print the parent's `{{ slot }}`.
+- The request locale is stored in `memo.locale`, exposed as `{{ locale }}`, and changed with
+  `ComponentContext::set_locale`.
 - `disable_back_button_cache()` and `enable_back_button_cache()` add or clear the no-store response
   headers for a page.
+- The protocol fixtures are checked against a response captured from the pinned PHP code
+  (`tests/fixtures/protocol/php_oracle.json`): the mount and update envelopes, their memo keys, the
+  signed bytes, and the update effects.
 
 ## [0.1.12] 2026-12-06
 

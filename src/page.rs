@@ -1,13 +1,21 @@
-//! Page components: a component whose view renders the whole document.
+//! Page components: a component whose view is the page's body.
 //!
 //! An embedded component is mounted from a page template with `{{ livewire(..) }}`. A page
-//! component has no page template: its own `.livewire` view extends the application layout, and the
-//! route answers with the component's rendered markup.
+//! component has no page template: its own `.livewire` view is a fragment with one root element,
+//! and `render_page` wraps it in the component's `layout` or the configured `component_layout`.
 //!
 //! ```text
 //! {# resources/views/livewire/post-browser.livewire #}
-//! {% extends "layouts.app" %}
-//! {% block content %}<h1>Posts</h1>{% endblock %}
+//! <div>
+//!   <h1>Posts</h1>
+//! </div>
+//! ```
+//!
+//! The layout is declared on the component's `#[component]` impl:
+//!
+//! ```text
+//! #[component(layout = "layouts.app", title = "Posts")]
+//! impl PostBrowser { .. }
 //! ```
 //!
 //! The route then mounts it exactly as a page would:
@@ -26,7 +34,7 @@
 //! # What a component gains, and does not
 //!
 //! The mount lifecycle, props, and the update endpoint are the same as an embedded component's; only
-//! the surrounding document comes from the component. Route parameters and persistent middleware
+//! the surrounding document comes from the layout. Route parameters and persistent middleware
 //! belong to the application's routing layer, which passes them as props.
 
 use std::sync::Arc;

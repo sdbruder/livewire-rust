@@ -1,0 +1,71 @@
+{
+  "source": {
+    "php": "8.6.0",
+    "livewire": "e8ffabec",
+    "test": "a temporary Testbench test (Orchestra\\Testbench\\TestCase) at tests/OracleTest.php, not committed to the PHP repository",
+    "command": "vendor/bin/phpunit --configuration phpunit.xml.dist tests/OracleTest.php",
+    "component": "anonymous Livewire component: public int $count = 0; public string $label = 'a'; mount() sets count = 1; increment() increments; render() returns '<div>{{ $count }}</div>'",
+    "note": "mount is the initial render; update is one increment() call. Captured from the pinned PHP code, not read out of source text."
+  },
+  "mount": {
+    "snapshot": {
+      "data": {
+        "count": 1,
+        "label": "a"
+      },
+      "memo": {
+        "id": "7jTgpKVL2I9ZgTUbPYsk",
+        "name": "DR72eozhNd",
+        "path": "livewire-unit-test-endpoint/yEtnAACmt1C7L9pRuHGh",
+        "method": "GET",
+        "origin": "http://localhost",
+        "route": {
+          "uri": "livewire-unit-test-endpoint/yEtnAACmt1C7L9pRuHGh",
+          "domain": null
+        },
+        "release": "a-a-a",
+        "children": [],
+        "scripts": [],
+        "assets": [],
+        "errors": [],
+        "locale": "en",
+        "islands": []
+      },
+      "checksum": "c76e488a6801a05a344e2c37c122f363ac493a85b66a2506484d77d114ef2c48"
+    },
+    "effects": []
+  },
+  "update": {
+    "snapshot": {
+      "data": {
+        "count": 2,
+        "label": "a"
+      },
+      "memo": {
+        "id": "7jTgpKVL2I9ZgTUbPYsk",
+        "name": "DR72eozhNd",
+        "path": "livewire-unit-test-endpoint/yEtnAACmt1C7L9pRuHGh",
+        "method": "GET",
+        "origin": "http://localhost",
+        "route": {
+          "uri": "livewire-unit-test-endpoint/yEtnAACmt1C7L9pRuHGh",
+          "domain": null
+        },
+        "release": "a-a-a",
+        "children": [],
+        "scripts": [],
+        "assets": [],
+        "errors": [],
+        "locale": "en",
+        "islands": []
+      },
+      "checksum": "caf5d77f645eee30cfef24387e78aa6daba1d61e75e1890eccf903f093f29d1c"
+    },
+    "effects": {
+      "returns": [
+        null
+      ],
+      "html": "<div wire:id=\"7jTgpKVL2I9ZgTUbPYsk\" wire:name=\"DR72eozhNd\">2</div>"
+    }
+  }
+}
