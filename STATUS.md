@@ -93,7 +93,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Upload rules include `dimensions` (PNG/GIF/JPEG/BMP) and exact `size`, in addition to the earlier list | done | `cargo test --lib uploads` |
 | Locale is a request value stored in `memo.locale`, exposed as `{{ locale }}`, and changed with `ComponentContext::set_locale` | done | `tests/lab.rs` |
 | Form fields cross as `[object, {"s":"form"}]`; upload fields use the tagged `File` wrapper | done | `tests/livewire.rs`, `tests/lab.rs` |
-| Legacy direct `Option<Post>` and `Vec<Post>` hydrate before the synchronous hook when `legacy_model_binding` is on | done | `tests/lab.rs` |
+| Legacy direct `Post`, `Option<Post>`, and `Vec<Post>` hydrate before the synchronous hook when `legacy_model_binding` is on; a default row crosses without a key and hydrates as `Default`, so the first update does not 404 | done | `cargo test --lib models`, `tests/browser/livewire.spec.ts` |
 | Tagged synth wrappers provide `wrbl` and `enm` keys for fields that opt in | done | `cargo test --lib tagged_tests` |
 | A `wire:model` form string reads into a typed field, so `"4"` reaches an `i32` | done | `cargo test --lib coerce`, `tests/browser` |
 | An update's markup carries `wire:id`, `wire:snapshot`, and `wire:effects`, so the client keeps the component | done | `tests/browser` |
@@ -148,10 +148,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 Ordered by return over effort: the first item buys the most parity for the least work. Each is a
 gap, not a placeholder; nothing below is faked or stubbed.
 
-1. **Non-optional legacy model fields.** (return low / effort high) `Option<Post>` and `Vec<Post>`
-   work; a bare `Post` starts at the model's default key (zero), which the first update fetches and
-   `404`s, so it needs initialization before the first snapshot.
-2. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
+1. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
    sources, cited per field; no PHP application was executed.
 
 ## Running it

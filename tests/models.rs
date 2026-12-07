@@ -8,6 +8,7 @@ use livewire::synthesizers::Synth;
 use serde_json::{Map, Value, json};
 
 #[laravel::model::model(table = "widgets")]
+#[derive(Default)]
 struct Widget {
     id: i64,
     name: String,
@@ -191,6 +192,15 @@ fn hydrating_rebuilds_an_unresolved_lazy_collection() {
     assert_eq!(collection.keys(), &[4, 5]);
     assert!(collection.get().is_empty(), "the rows are fetched in the async phase");
     assert_eq!(collection.unresolved(), &[4, 5]);
+}
+
+#[test]
+fn a_default_model_crosses_without_a_key() {
+    let value = livewire::models::legacy_value(&Widget::default());
+    assert_eq!(livewire::models::legacy_key(&value), &Value::Null);
+
+    let list = livewire::models::legacy_list_value(&[Widget::default()]);
+    assert_eq!(livewire::models::legacy_key(&list), &json!([null]));
 }
 
 #[test]

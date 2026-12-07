@@ -863,20 +863,26 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                     if context.legacy_model_binding()
                         && let ::core::option::Option::Some(value) = data.get(#field_name)
                     {
-                        let key = ::livewire::__private::serde_json::from_value::<
-                            <#model as ::laravel::model::Model>::Key,
-                        >(::livewire::models::legacy_key(value).clone()).map_err(|error| {
-                            ::livewire::error::LivewireError::MalformedPayload(format!(
-                                "the model key is malformed: {error}"
-                            ))
-                        })?;
-                        let row = <#model>::query().find(key.clone()).await.map_err(|error| {
-                            ::livewire::error::LivewireError::Database { message: error.to_string() }
-                        })?;
-                        self.#ident = row.ok_or(::livewire::error::LivewireError::ModelNotFound {
-                            class: <#model as ::laravel::model::Model>::META.morph.to_owned(),
-                            key: key.to_string(),
-                        })?;
+                        let key_value = ::livewire::models::legacy_key(value).clone();
+                        if key_value.is_null() {
+                            // A default row crossed without a key; it is not a lookup.
+                            self.#ident = <#model as ::core::default::Default>::default();
+                        } else {
+                            let key = ::livewire::__private::serde_json::from_value::<
+                                <#model as ::laravel::model::Model>::Key,
+                            >(key_value).map_err(|error| {
+                                ::livewire::error::LivewireError::MalformedPayload(format!(
+                                    "the model key is malformed: {error}"
+                                ))
+                            })?;
+                            let row = <#model>::query().find(key.clone()).await.map_err(|error| {
+                                ::livewire::error::LivewireError::Database { message: error.to_string() }
+                            })?;
+                            self.#ident = row.ok_or(::livewire::error::LivewireError::ModelNotFound {
+                                class: <#model as ::laravel::model::Model>::META.morph.to_owned(),
+                                key: key.to_string(),
+                            })?;
+                        }
                     }
                 },
                 ModelShape::DirectOptional => quote! {
@@ -913,32 +919,52 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                             .as_array()
                             .cloned()
                             .unwrap_or_default();
+
                         let keys = values
                             .into_iter()
                             .map(|value| {
+                                if value.is_null() {
+                                    return ::core::result::Result::Ok(::core::option::Option::None);
+                                }
+
                                 ::livewire::__private::serde_json::from_value::<
                                     <#model as ::laravel::model::Model>::Key,
-                                >(value).map_err(|error| {
+                                >(value)
+                                .map(::core::option::Option::Some)
+                                .map_err(|error| {
                                     ::livewire::error::LivewireError::MalformedPayload(format!(
                                         "the model key is malformed: {error}"
                                     ))
                                 })
                             })
                             .collect::<::core::result::Result<::std::vec::Vec<_>, _>>()?;
-                        let rows = <#model>::query().find_many(keys.clone()).await.map_err(|error| {
-                            ::livewire::error::LivewireError::Database { message: error.to_string() }
-                        })?;
+
+                        let fetch = keys.iter().flatten().cloned().collect::<::std::vec::Vec<_>>();
+                        let rows = if fetch.is_empty() {
+                            ::std::vec::Vec::new()
+                        } else {
+                            <#model>::query().find_many(fetch).await.map_err(|error| {
+                                ::livewire::error::LivewireError::Database { message: error.to_string() }
+                            })?
+                        };
+
                         let mut by_key = ::std::collections::HashMap::new();
                         for row in rows {
                             by_key.insert(<#model as ::laravel::model::Model>::META.key.get(&row).clone(), row);
                         }
+
                         self.#ident = keys
                             .into_iter()
-                            .map(|key| {
-                                by_key.remove(&key).ok_or(::livewire::error::LivewireError::ModelNotFound {
-                                    class: <#model as ::laravel::model::Model>::META.morph.to_owned(),
-                                    key: key.to_string(),
-                                })
+                            .map(|key| match key {
+                                ::core::option::Option::None => ::core::result::Result::Ok(
+                                    <#model as ::core::default::Default>::default(),
+                                ),
+                                ::core::option::Option::Some(key) => by_key
+                                    .remove(&key)
+                                    .ok_or(::livewire::error::LivewireError::ModelNotFound {
+                                        class: <#model as ::laravel::model::Model>::META.morph.to_owned(),
+                                        key: key.to_string(),
+                                    }),
                             })
                             .collect::<::core::result::Result<::std::vec::Vec<_>, _>>()?;
                     }

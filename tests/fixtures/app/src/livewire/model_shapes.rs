@@ -19,6 +19,9 @@ pub struct ModelShapes {
     /// A legacy direct nullable row, enabled by `legacy_model_binding`.
     #[livewire(model)]
     pub legacy: Option<Post>,
+    /// A bare legacy direct row: a default row crosses without a key.
+    #[livewire(model)]
+    pub legacy_one: Post,
     /// A legacy direct list.
     #[livewire(model)]
     pub legacy_many: Vec<Post>,
@@ -34,6 +37,13 @@ impl ModelShapes {
     /// Points the list at two posts.
     pub fn load_pair(&mut self, first: i64, second: i64) {
         self.many = vec![ModelRef::referencing(first), ModelRef::referencing(second)];
+    }
+
+    /// Loads the first post into the bare direct field.
+    pub async fn load_one(&mut self) {
+        if let Ok(Some(row)) = Post::query().find(1).await {
+            self.legacy_one = row;
+        }
     }
 
     /// Loads rows into the legacy direct fields.

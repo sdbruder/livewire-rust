@@ -7,6 +7,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A bare legacy model field (`Post`, not `Option<Post>`) crosses a default row without a key and
+  hydrates as `Default`, so the first update no longer queries key zero and answers `404`.
 - An S3 temporary upload disk presigns a direct single-file PUT; the browser uploads to the bucket
   and the bytes never cross the application, while `multiple` is refused with upstream's message.
 - Streamed frames reach the browser as the action writes them; the handler starts the event stream

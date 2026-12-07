@@ -107,10 +107,34 @@ impl<T: Model> ModelRef<T> {
     }
 }
 
+/// Whether a model key is the type's unset value: zero, an empty string, or a nil UUID/ULID.
+///
+/// A Rust model has no `exists` flag, so a default-constructed row is the one with the key type's
+/// default. A default row crosses without a key, as upstream's legacy synthesizer writes one.
+fn key_is_unset<K: serde::Serialize>(key: &K) -> bool {
+    match serde_json::to_value(key) {
+        Ok(Value::Number(number)) => number.as_i64() == Some(0) || number.as_u64() == Some(0),
+        Ok(Value::String(text)) => {
+            text.is_empty() || text == "00000000-0000-0000-0000-000000000000" || text == "00000000000000000000000000"
+        }
+        Ok(Value::Null) | Err(_) => true,
+        _ => false,
+    }
+}
+
 /// The wire value of a direct legacy model field.
+///
+/// A default row (its key is the type's unset value) crosses as `null`, so the next request
+/// hydrates a default row instead of fetching a key no row has.
 #[must_use]
 pub fn legacy_value<T: Model>(row: &T) -> Value {
-    legacy_tuple("elmdl", T::META.key.get(row), T::META.morph)
+    let key = T::META.key.get(row);
+
+    if key_is_unset(key) {
+        legacy_tuple("elmdl", &Value::Null, T::META.morph)
+    } else {
+        legacy_tuple("elmdl", key, T::META.morph)
+    }
 }
 
 /// The wire value of a nullable direct legacy model field.
@@ -120,11 +144,20 @@ pub fn legacy_optional_value<T: Model>(row: &Option<T>) -> Value {
 }
 
 /// The wire value of a direct legacy model list.
+///
+/// A default row in the list crosses as a `null` key, so it hydrates back to a default row.
 #[must_use]
 pub fn legacy_list_value<T: Model>(rows: &[T]) -> Value {
     let keys = rows
         .iter()
-        .map(|row| serde_json::to_value(T::META.key.get(row)).unwrap_or(Value::Null))
+        .map(|row| {
+            let key = T::META.key.get(row);
+            if key_is_unset(key) {
+                Value::Null
+            } else {
+                serde_json::to_value(key).unwrap_or(Value::Null)
+            }
+        })
         .collect();
     let mut meta = Map::new();
     meta.insert("s".to_owned(), Value::from("elcl"));
@@ -518,5 +551,20 @@ impl<T: Model> Synth for LazyCollection<T> {
             .collect::<SynthResult<Vec<_>>>()?;
 
         Ok(Self::referencing(keys))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::key_is_unset;
+
+    #[test]
+    fn a_default_key_is_unset() {
+        assert!(key_is_unset(&0i64));
+        assert!(key_is_unset(&String::new()));
+        assert!(key_is_unset(&"00000000-0000-0000-0000-000000000000".to_owned()));
+        assert!(key_is_unset(&"00000000000000000000000000".to_owned()));
+        assert!(!key_is_unset(&1i64));
+        assert!(!key_is_unset(&"abc".to_owned()));
     }
 }

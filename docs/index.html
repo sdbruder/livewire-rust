@@ -155,7 +155,6 @@
   <div class="table-scroll"><table>
     <thead><tr><th>Gap</th><th>Return / effort</th><th>Consequence</th></tr></thead>
     <tbody>
-      <tr><td>Non-optional legacy model fields</td><td>low / high</td><td><code>Option&lt;Post&gt;</code> and <code>Vec&lt;Post&gt;</code> work; a bare <code>Post</code> starts at key zero and needs initialization</td></tr>
       <tr><td>The fixtures cite the pinned PHP sources; no PHP application was executed</td><td>low / high</td><td>protocol shapes are verified against source text, not against an oracle</td></tr>
     </tbody>
   </table></div>
@@ -166,7 +165,6 @@
   <h2>What comes next, in order.</h2>
   <p class="section-lede">The same order, as work. Nothing here is a redesign; each item closes a gap the table above or <code>STATUS.md</code> names.</p>
   <ol class="steps">
-    <li><strong>Bare model fields</strong> — a non-optional legacy <code>Post</code> field that starts from a real key.</li>
     <li><strong>A PHP oracle run</strong> — regenerate the protocol fixtures from the pinned application, if its dependencies install.</li>
   </ol>
 </div></section>

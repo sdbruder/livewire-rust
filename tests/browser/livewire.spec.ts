@@ -138,6 +138,27 @@ test('a reactive child renders when its parent moves the prop', async ({ page })
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('a bare legacy model field starts empty and round-trips a row', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/model-shapes')
+  await expect(page.locator('[data-direct-one]')).toHaveText('default')
+
+  // The first update carries the default row without a key; it must not 404.
+  await page.locator('[data-swap]').click()
+  await expect(page.locator('[data-many-title]')).toHaveText('Two tables, one eager load')
+  await expect(page.locator('[data-direct-one]')).toHaveText('default')
+
+  // A real row crosses by key and survives the next update.
+  await page.locator('[data-load-one]').click()
+  await expect(page.locator('[data-direct-one]')).toHaveText('Why this example exists')
+
+  await page.locator('[data-choose]').click()
+  await expect(page.locator('[data-maybe-title]')).toHaveText('Why this example exists')
+  await expect(page.locator('[data-direct-one]')).toHaveText('Why this example exists')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('an action streams its output into the page', async ({ page }) => {
   const errors = await watchConsole(page)
 

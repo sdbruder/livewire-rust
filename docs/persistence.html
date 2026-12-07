@@ -91,7 +91,7 @@
 <span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">post</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ModelRef</span><span class="p">::</span><span class="n">referencing</span><span class="p">(</span><span class="n">id</span><span class="p">);</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="p">}</span></code></pre>
-    <p><code>#[livewire(model)]</code> takes a <code>ModelRef&lt;T&gt;</code>, <code>Option&lt;ModelRef&lt;T&gt;&gt;</code>, <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code>, <code>LazyModel&lt;T&gt;</code>, or <code>LazyCollection&lt;T&gt;</code> field; the derive rejects any other type, and rejects combining it with <code>synth</code>, <code>session</code>, or <code>skip</code>. The model type comes from the field, so the class name in a snapshot is always the field's own type, never a name the input chose.</p>
+    <p><code>#[livewire(model)]</code> takes a <code>ModelRef&lt;T&gt;</code>, <code>Option&lt;ModelRef&lt;T&gt;&gt;</code>, <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code>, <code>LazyModel&lt;T&gt;</code>, or <code>LazyCollection&lt;T&gt;</code> field; with <code>legacy_model_binding</code>, a direct <code>Post</code> or <code>Vec&lt;Post&gt;</code> is also accepted. The derive rejects any other type, and rejects combining it with <code>synth</code>, <code>session</code>, or <code>skip</code>. The model type comes from the field, so the class name in a snapshot is always the field's own type, never a name the input chose.</p>
     <p><code>ModelRef&lt;T&gt;</code> keeps a key and an optional row:</p>
     <div class="table-scroll"><table>
       <thead><tr><th>Method</th><th>Meaning</th></tr></thead>
@@ -114,6 +114,9 @@
 <span class="k">pub</span><span class="w"> </span><span class="n">many</span><span class="p">:</span><span class="w"> </span><span class="nc">Vec</span><span class="p">&lt;</span><span class="nc">ModelRef</span><span class="p">&lt;</span><span class="nc">Post</span><span class="p">&gt;&gt;,</span></code></pre>
     <p>The demo application renders both shapes live at <a href="https://livewire-rust-example.bruder.com.br/livewire/model-shapes">/livewire/model-shapes ↗</a>.</p>
 
+    <h2>Direct legacy fields</h2>
+    <p>With <code>legacy_model_binding</code>, a field may also be a direct <code>Post</code> or <code>Vec&lt;Post&gt;</code>. A default row — its key is zero, an empty string, or a nil UUID/ULID — crosses without a key and hydrates as the model's <code>Default</code>, so the first update does not query a row that cannot exist. A real row crosses by key and is fetched before the synchronous hook. The model must implement <code>Default</code>.</p>
+
 <h2>The wire form of a reference</h2>
     <p>The key is the field's value, and the metadata rides beside it in <code>data.__meta__</code>. The row is not sent.</p>
     <pre><code class="language-json"><span class="nt">"data"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -135,7 +138,6 @@
 
     <h2>What is not there</h2>
     <ul>
-      <li><strong>No bare model field.</strong> A component cannot hold a <code>Post</code> directly. The field must be a reference (<code>ModelRef&lt;Post&gt;</code>, <code>Option&lt;ModelRef&lt;T&gt;&gt;</code>, <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code>, <code>LazyModel&lt;T&gt;</code>, or <code>LazyCollection&lt;T&gt;</code>); a bare <code>Post</code> is refused at compile time. Write an empty reference as <code>ModelRef::default()</code>.</li>
       <li><strong>Lazy references, not PHP proxies.</strong> <code>LazyModel&lt;T&gt;</code> and <code>LazyCollection&lt;T&gt;</code> cross as keys and resolve in the two pipeline passes above, one <code>find_many</code> for a collection. There is no object that proxies a row before it is fetched.</li>
       <li><strong>No <code>mdl</code> entry in the runtime table.</strong> The derive names <code>ModelRef&lt;T&gt;</code> itself, so nothing resolves a model type from input. <code>registry.has_synth("mdl")</code> is false.</li>
     </ul>
