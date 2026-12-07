@@ -51,28 +51,28 @@
   <div class="run">
     <div class="code">
       <div class="kind">podcast.rs</div>
-      <pre><code class="language-rust">#[derive(Default, LivewireComponent)]
-#[livewire(view = "livewire.podcast")]
-pub struct Podcast {
-    #[livewire(url)]
-    pub search: String,
-}
+      <pre><code class="language-rust"><span class="cp">#[derive(Default, LivewireComponent)]</span>
+<span class="cp">#[livewire(view = </span><span class="s">"livewire.podcast"</span><span class="cp">)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Podcast</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="cp">#[livewire(url)]</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">search</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
+<span class="p">}</span>
 
-#[component]
-impl Podcast {
-    #[livewire(computed)]
-    pub fn episodes(&amp;self) -&gt; Vec&lt;Episode&gt; {
-        Episode::search(&amp;self.search)
-    }
-}</code></pre>
+<span class="cp">#[component]</span>
+<span class="k">impl</span><span class="w"> </span><span class="n">Podcast</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="cp">#[livewire(computed)]</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">episodes</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="n">Episode</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">Episode</span><span class="p">::</span><span class="n">search</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">.</span><span class="n">search</span><span class="p">)</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span></code></pre>
       <div class="kind">podcast.livewire</div>
-      <pre><code class="language-html+jinja">&lt;div&gt;
-  &lt;input wire:model.live="search"&gt;
+      <pre><code class="language-html+jinja"><span class="p">&lt;</span><span class="nt">div</span><span class="p">&gt;</span>
+  <span class="p">&lt;</span><span class="nt">input</span> <span class="na">wire:model</span><span class="err">.</span><span class="na">live</span><span class="o">=</span><span class="s">"search"</span><span class="p">&gt;</span>
 
-  {% for episode in episodes %}
-    &lt;div&gt;{{ episode.title }}&lt;/div&gt;
-  {% endfor %}
-&lt;/div&gt;</code></pre>
+  <span class="cp">{%</span> <span class="k">for</span> <span class="nv">episode</span> <span class="k">in</span> <span class="nv">episodes</span> <span class="cp">%}</span>
+    <span class="p">&lt;</span><span class="nt">div</span><span class="p">&gt;</span><span class="cp">{{</span> <span class="nv">episode.title</span> <span class="cp">}}</span><span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span>
+  <span class="cp">{%</span> <span class="k">endfor</span> <span class="cp">%}</span>
+<span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span></code></pre>
     </div>
     <div class="live">
       <header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/podcast" target="_blank" rel="noopener">open ↗</a></header>
