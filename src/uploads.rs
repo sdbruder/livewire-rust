@@ -256,7 +256,8 @@ pub fn finish_upload(
     };
 
     let root = name.split('.').next().unwrap_or(&name);
-    let replaced = if let Value::Array(mut existing) = component_field(component, root) {
+    let (existing, _) = crate::synthesizers::split_tuple(&component_field(component, root));
+    let replaced = if let Value::Array(mut existing) = existing {
         existing.extend(value.as_array().cloned().unwrap_or_default());
         Value::Array(existing)
     } else {

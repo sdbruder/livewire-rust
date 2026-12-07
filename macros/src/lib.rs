@@ -774,6 +774,24 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
         })
         .collect::<syn::Result<Vec<_>>>()?;
 
+    let render_forms = fields
+        .iter()
+        .filter(|(_, _, options)| options.form)
+        .map(|(ident, ty, _)| {
+            let field_name = ident.to_string();
+            quote! {
+                {
+                    let mut fields = ::livewire::__private::serde_json::Map::new();
+                    <#ty as ::livewire::component::LivewireState>::dehydrate_fields(&self.#ident, &mut fields);
+                    data.insert(
+                        ::std::string::String::from(#field_name),
+                        ::livewire::__private::serde_json::Value::Object(fields),
+                    );
+                }
+            }
+        })
+        .collect::<Vec<_>>();
+
     let render_models = fields
         .iter()
         .filter(|(_, _, options)| options.model)
@@ -855,9 +873,13 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                 }
             };
 
-            let synth = match synth_by_name.get(&field_name) {
-                None => quote!(::core::option::Option::None),
-                Some(path) => quote!(::core::option::Option::Some(<#path as ::livewire::synthesizers::Synth>::KEY)),
+            let synth = if options.form {
+                quote!(::core::option::Option::Some("form"))
+            } else {
+                match synth_by_name.get(&field_name) {
+                    None => quote!(::core::option::Option::None),
+                    Some(path) => quote!(::core::option::Option::Some(<#path as ::livewire::synthesizers::Synth>::KEY)),
+                }
             };
 
             let rules = &options.rules;
@@ -905,7 +927,15 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                         <#ty as ::livewire::component::LivewireState>::dehydrate_fields(&self.#ident, &mut fields);
                         data.insert(
                             ::std::string::String::from(#field_name),
-                            ::livewire::__private::serde_json::Value::Object(fields),
+                            ::livewire::__private::serde_json::Value::Array(vec![
+                                ::livewire::__private::serde_json::Value::Object(fields),
+                                ::livewire::__private::serde_json::Value::Object(
+                                    ::livewire::__private::serde_json::Map::from_iter([(
+                                        ::std::string::String::from("s"),
+                                        ::livewire::__private::serde_json::Value::from("form"),
+                                    )]),
+                                ),
+                            ]),
                         );
                     }
                 };
@@ -969,10 +999,14 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                 // Only the fields present are read, so a consolidated update that carries one path
                 // of the form leaves its siblings alone.
                 return quote! {
-                    if let ::core::option::Option::Some(::livewire::__private::serde_json::Value::Object(fields)) =
-                        data.get(#field_name)
-                    {
-                        <#ty as ::livewire::component::LivewireState>::hydrate_fields(&mut self.#ident, fields)?;
+                    if let ::core::option::Option::Some(value) = data.get(#field_name) {
+                        let value = match value {
+                            ::livewire::__private::serde_json::Value::Array(parts) if parts.len() == 2 => &parts[0],
+                            value => value,
+                        };
+                        if let ::livewire::__private::serde_json::Value::Object(fields) = value {
+                            <#ty as ::livewire::component::LivewireState>::hydrate_fields(&mut self.#ident, fields)?;
+                        }
                     }
                 };
             }
@@ -1043,6 +1077,10 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
             if options.form {
                 return quote! {
                     #field_name => {
+                        let value = match value {
+                            ::livewire::__private::serde_json::Value::Array(parts) if parts.len() == 2 => parts[0].clone(),
+                            value => value,
+                        };
                         if let ::livewire::__private::serde_json::Value::Object(fields) = value {
                             <#ty as ::livewire::component::LivewireState>::hydrate_fields(&mut self.#ident, &fields)?;
                         } else {
@@ -1198,6 +1236,8 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                 data: &mut ::livewire::__private::serde_json::Map<::std::string::String, ::livewire::__private::serde_json::Value>,
             ) {
                 <Self as ::livewire::component::LivewireState>::dehydrate_fields(self, data);
+
+                #(#render_forms)*
 
                 // A model field shows its row to the template, while the snapshot keeps the
                 // reference, so the browser never receives the row.

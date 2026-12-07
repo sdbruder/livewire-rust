@@ -178,6 +178,12 @@ impl Testable {
     pub fn assert_set(&self, path: &str, expected: Value) {
         let mut segments = path.split('.');
         let mut actual = segments.next().and_then(|first| self.rendered.snapshot.data.get(first));
+        if let Some(Value::Array(parts)) = actual
+            && parts.len() == 2
+            && parts[1].get("s").and_then(Value::as_str) == Some("form")
+        {
+            actual = parts.first();
+        }
         for segment in segments {
             actual = actual.and_then(|value| value.get(segment));
         }

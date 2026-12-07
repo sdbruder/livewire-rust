@@ -179,7 +179,7 @@
         <tr><td><code>reactive</code></td><td>yes</td><td>A value the parent passed in this request replaces the field before the child renders, and an unchanged child answers <code>{"skip":true}</code>.</td></tr>
         <tr><td><code>synth(path::to::Synth)</code></td><td>yes</td><td>The field's value goes through that synthesizer, whose <code>KEY</code> the snapshot records. The field declares the adapter's own type.</td></tr>
         <tr><td><code>model</code></td><td>yes</td><td>Shorthand for the model reference: declare <code>ModelRef&lt;Post&gt;</code>, the snapshot keeps a key, and the row is fetched before the hooks and the render.</td></tr>
-        <tr><td><code>form</code></td><td>yes</td><td>A struct of wire-public fields crosses as one plain JSON object. Dotted updates are consolidated into the object path.</td></tr>
+        <tr><td><code>form</code></td><td>yes</td><td>A struct of wire-public fields crosses as <code>[object, {"s": "form"}]</code>. Dotted updates are consolidated into the object path.</td></tr>
         <tr><td><code>url(..)</code></td><td>yes</td><td>Reads its first value from the page's query string and describes itself to the client in <code>effects.url</code>.</td></tr>
         <tr><td><code>session(..)</code></td><td>no</td><td>Renders on the page, persists in the session, and is removed from <code>data</code> before the snapshot is signed.</td></tr>
         <tr><td><code>validate(..)</code></td><td>yes</td><td>Rules the component runs against itself. See <a href="actions.html">Actions &amp; validation</a>.</td></tr>

@@ -1224,6 +1224,12 @@ pub fn apply_update(
     let mut current = Map::new();
     component.dehydrate_fields(&mut current);
     let mut document = current.remove(root).unwrap_or(Value::Null);
+    if field.synth == Some("form") {
+        document = match document {
+            Value::Array(parts) if parts.len() == 2 => parts[0].clone(),
+            document => document,
+        };
+    }
 
     set_in_place(&mut document, &segments[1..], value)?;
     component.set_field(root, document)?;

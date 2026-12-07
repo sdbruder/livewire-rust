@@ -121,8 +121,21 @@ where
 }
 
 /// A temporary upload name, tagged as a file.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
 pub struct File(pub String);
+
+impl std::fmt::Display for File {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl AsRef<str> for File {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
 
 impl Synth for File {
     const KEY: &'static str = "fil";
