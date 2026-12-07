@@ -22,4 +22,8 @@
     <button type="button" wire:click="choose(1)" data-choose>Choose post 1</button>
     <button type="button" wire:click="load_pair(1, 2)" data-pair>Load 1 and 2</button>
     <button type="button" wire:click="swap(3)" data-swap>Swap to 3</button>
+    <button type="button" wire:click="load_legacy" data-legacy>Load legacy</button>
+
+    <p class="muted" data-legacy-one>{% if legacy %}{{ legacy.title }}{% else %}none{% endif %}</p>
+    <p class="muted" data-legacy-many>{% for row in legacy_many %}{{ row.title }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
 </div>

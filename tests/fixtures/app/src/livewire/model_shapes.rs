@@ -16,6 +16,12 @@ pub struct ModelShapes {
     /// A list of references: one key per row, fetched in order.
     #[livewire(model)]
     pub many: Vec<ModelRef<Post>>,
+    /// A legacy direct nullable row, enabled by `legacy_model_binding`.
+    #[livewire(model)]
+    pub legacy: Option<Post>,
+    /// A legacy direct list.
+    #[livewire(model)]
+    pub legacy_many: Vec<Post>,
 }
 
 #[component]
@@ -28,6 +34,16 @@ impl ModelShapes {
     /// Points the list at two posts.
     pub fn load_pair(&mut self, first: i64, second: i64) {
         self.many = vec![ModelRef::referencing(first), ModelRef::referencing(second)];
+    }
+
+    /// Loads rows into the legacy direct fields.
+    pub async fn load_legacy(&mut self) {
+        if let Ok(row) = Post::query().find(1).await {
+            self.legacy = row;
+        }
+        if let Ok(rows) = Post::query().find_many([1, 2]).await {
+            self.legacy_many = rows;
+        }
     }
 
     /// Points the list at one post and clears the optional relation.

@@ -14,6 +14,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_config(|config, _| {
             let mut livewire = config.get::<livewire::LivewireConfig>().cloned().unwrap_or_default();
             livewire.component_placeholder = Some("livewire.placeholder".to_owned());
+            livewire.legacy_model_binding = true;
             config.set(livewire);
         })
         // An upload the browser never finished is nobody's after its signed URL expires, so the

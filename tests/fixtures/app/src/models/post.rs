@@ -4,6 +4,7 @@ use laravel::time::Timestamp;
 use crate::models::User;
 
 #[model]
+#[derive(Default)]
 pub struct Post {
     pub id: i64,
     pub user_id: i64,

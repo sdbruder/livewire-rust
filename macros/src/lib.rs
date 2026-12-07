@@ -531,9 +531,15 @@ fn synth_type(ty: &syn::Type, options: &FieldOptions) -> syn::Result<Option<Toke
         return Ok(None);
     }
 
-    // Every shape over `ModelRef` implements `Synth`, so the declared type is the synthesizer.
-    model_type(ty)?;
+    let (_, shape) = model_type(ty)?;
+    if matches!(
+        shape,
+        ModelShape::Direct | ModelShape::DirectOptional | ModelShape::DirectList
+    ) {
+        return Ok(None);
+    }
 
+    // Every shape over `ModelRef` implements `Synth`, so the declared type is the synthesizer.
     Ok(Some(quote!(#ty)))
 }
 
@@ -546,6 +552,20 @@ enum ModelShape {
     Optional,
     /// `Vec<ModelRef<T>>`.
     List,
+    /// A direct `T`.
+    Direct,
+    /// A direct `Option<T>`.
+    DirectOptional,
+    /// A direct `Vec<T>`.
+    DirectList,
+}
+
+fn is_model_ref(ty: &syn::Type) -> bool {
+    let syn::Type::Path(path) = ty else { return false };
+    path.path
+        .segments
+        .last()
+        .is_some_and(|segment| segment.ident == "ModelRef")
 }
 
 /// The model type inside a `model` field's declaration, and the shape around it.
@@ -582,20 +602,33 @@ fn model_type(ty: &syn::Type) -> syn::Result<(syn::Type, ModelShape)> {
     match segment.ident.to_string().as_str() {
         "ModelRef" => Ok((single_type(segment)?, ModelShape::Plain)),
         "Option" | "Vec" => {
-            let shape = if segment.ident == "Option" {
-                ModelShape::Optional
-            } else {
-                ModelShape::List
-            };
+            let optional = segment.ident == "Option";
             let inner = single_type(segment)?;
-            let (model, inner_shape) = model_type(&inner)?;
-            if inner_shape != ModelShape::Plain {
-                return Err(wrong());
+            if is_model_ref(&inner) {
+                let (model, inner_shape) = model_type(&inner)?;
+                if inner_shape != ModelShape::Plain {
+                    return Err(wrong());
+                }
+                Ok((
+                    model,
+                    if optional {
+                        ModelShape::Optional
+                    } else {
+                        ModelShape::List
+                    },
+                ))
+            } else {
+                Ok((
+                    inner,
+                    if optional {
+                        ModelShape::DirectOptional
+                    } else {
+                        ModelShape::DirectList
+                    },
+                ))
             }
-
-            Ok((model, shape))
         }
-        _ => Err(wrong()),
+        _ => Ok((ty.clone(), ModelShape::Direct)),
     }
 }
 
@@ -740,6 +773,7 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                         self.#ident = ::core::option::Option::Some(reference);
                     }
                 },
+                ModelShape::Direct | ModelShape::DirectOptional | ModelShape::DirectList => quote! {},
                 ModelShape::List => quote! {
                     let keys: ::std::vec::Vec<_> = self
                         .#ident
@@ -792,6 +826,104 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
         })
         .collect::<Vec<_>>();
 
+    let legacy_blocks = fields
+        .iter()
+        .filter(|(_, _, options)| options.model)
+        .map(|(ident, ty, _)| {
+            let field_name = ident.to_string();
+            let Ok((model, shape)) = model_type(ty) else {
+                return quote! {};
+            };
+            match shape {
+                ModelShape::Direct => quote! {
+                    if context.legacy_model_binding()
+                        && let ::core::option::Option::Some(value) = data.get(#field_name)
+                    {
+                        let key = ::livewire::__private::serde_json::from_value::<
+                            <#model as ::laravel::model::Model>::Key,
+                        >(::livewire::models::legacy_key(value).clone()).map_err(|error| {
+                            ::livewire::error::LivewireError::MalformedPayload(format!(
+                                "the model key is malformed: {error}"
+                            ))
+                        })?;
+                        let row = <#model>::query().find(key.clone()).await.map_err(|error| {
+                            ::livewire::error::LivewireError::Database { message: error.to_string() }
+                        })?;
+                        self.#ident = row.ok_or(::livewire::error::LivewireError::ModelNotFound {
+                            class: <#model as ::laravel::model::Model>::META.morph.to_owned(),
+                            key: key.to_string(),
+                        })?;
+                    }
+                },
+                ModelShape::DirectOptional => quote! {
+                    if context.legacy_model_binding()
+                        && let ::core::option::Option::Some(value) = data.get(#field_name)
+                    {
+                        if ::livewire::models::legacy_key(value).is_null() {
+                            self.#ident = ::core::option::Option::None;
+                        } else {
+                            let key = ::livewire::__private::serde_json::from_value::<
+                                <#model as ::laravel::model::Model>::Key,
+                            >(::livewire::models::legacy_key(value).clone()).map_err(|error| {
+                                ::livewire::error::LivewireError::MalformedPayload(format!(
+                                    "the model key is malformed: {error}"
+                                ))
+                            })?;
+                            let row = <#model>::query().find(key.clone()).await.map_err(|error| {
+                                ::livewire::error::LivewireError::Database { message: error.to_string() }
+                            })?;
+                            self.#ident = ::core::option::Option::Some(row.ok_or(
+                                ::livewire::error::LivewireError::ModelNotFound {
+                                    class: <#model as ::laravel::model::Model>::META.morph.to_owned(),
+                                    key: key.to_string(),
+                                },
+                            )?);
+                        }
+                    }
+                },
+                ModelShape::DirectList => quote! {
+                    if context.legacy_model_binding()
+                        && let ::core::option::Option::Some(value) = data.get(#field_name)
+                    {
+                        let values = ::livewire::models::legacy_key(value)
+                            .as_array()
+                            .cloned()
+                            .unwrap_or_default();
+                        let keys = values
+                            .into_iter()
+                            .map(|value| {
+                                ::livewire::__private::serde_json::from_value::<
+                                    <#model as ::laravel::model::Model>::Key,
+                                >(value).map_err(|error| {
+                                    ::livewire::error::LivewireError::MalformedPayload(format!(
+                                        "the model key is malformed: {error}"
+                                    ))
+                                })
+                            })
+                            .collect::<::core::result::Result<::std::vec::Vec<_>, _>>()?;
+                        let rows = <#model>::query().find_many(keys.clone()).await.map_err(|error| {
+                            ::livewire::error::LivewireError::Database { message: error.to_string() }
+                        })?;
+                        let mut by_key = ::std::collections::HashMap::new();
+                        for row in rows {
+                            by_key.insert(<#model as ::laravel::model::Model>::META.key.get(&row).clone(), row);
+                        }
+                        self.#ident = keys
+                            .into_iter()
+                            .map(|key| {
+                                by_key.remove(&key).ok_or(::livewire::error::LivewireError::ModelNotFound {
+                                    class: <#model as ::laravel::model::Model>::META.morph.to_owned(),
+                                    key: key.to_string(),
+                                })
+                            })
+                            .collect::<::core::result::Result<::std::vec::Vec<_>, _>>()?;
+                    }
+                },
+                _ => quote! {},
+            }
+        })
+        .collect::<Vec<_>>();
+
     let render_models = fields
         .iter()
         .filter(|(_, _, options)| options.model)
@@ -829,6 +961,28 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                         .filter_map(|row| ::livewire::__private::serde_json::to_value(row).ok())
                         .collect::<::std::vec::Vec<_>>();
                     data.insert(::std::string::String::from(#name), ::livewire::__private::serde_json::Value::Array(rows));
+                },
+                ModelShape::Direct => quote! {
+                    if let ::core::result::Result::Ok(value) = ::livewire::__private::serde_json::to_value(&self.#ident) {
+                        data.insert(::std::string::String::from(#name), value);
+                    }
+                },
+                ModelShape::DirectOptional => quote! {
+                    match &self.#ident {
+                        ::core::option::Option::Some(row) => {
+                            if let ::core::result::Result::Ok(value) = ::livewire::__private::serde_json::to_value(row) {
+                                data.insert(::std::string::String::from(#name), value);
+                            }
+                        }
+                        ::core::option::Option::None => {
+                            data.insert(::std::string::String::from(#name), ::livewire::__private::serde_json::Value::Null);
+                        }
+                    }
+                },
+                ModelShape::DirectList => quote! {
+                    if let ::core::result::Result::Ok(value) = ::livewire::__private::serde_json::to_value(&self.#ident) {
+                        data.insert(::std::string::String::from(#name), value);
+                    }
                 },
             })
         })
@@ -917,10 +1071,25 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                 };
             }
 
+            if options.model {
+                let Ok((model, shape)) = model_type(ty) else {
+                    return quote! {};
+                };
+                let value = match shape {
+                    ModelShape::Direct => quote!(::livewire::models::legacy_value::<#model>(&self.#ident)),
+                    ModelShape::DirectOptional => quote!(::livewire::models::legacy_optional_value::<#model>(&self.#ident)),
+                    ModelShape::DirectList => quote!(::livewire::models::legacy_list_value::<#model>(&self.#ident)),
+                    _ => quote!(::livewire::__private::serde_json::Value::Null),
+                };
+                if matches!(shape, ModelShape::Direct | ModelShape::DirectOptional | ModelShape::DirectList) {
+                    return quote! {
+                        data.insert(::std::string::String::from(#field_name), #value);
+                    };
+                }
+            }
+
             if options.form {
-                // A form object crosses the wire as a plain object of its own fields, as
-                // `FormObjectSynth` writes it; there is no `s:` envelope and no reference, because
-                // the form is a value the component owns.
+                // A form object crosses as a tagged tuple of its fields and the form key.
                 return quote! {
                     {
                         let mut fields = ::livewire::__private::serde_json::Map::new();
@@ -993,6 +1162,16 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                         })?;
                     }
                 };
+            }
+
+            if options.model
+                && let Ok((_, shape)) = model_type(ty)
+                && matches!(
+                    shape,
+                    ModelShape::Direct | ModelShape::DirectOptional | ModelShape::DirectList
+                )
+            {
+                return quote! {};
             }
 
             if options.form {
@@ -1072,6 +1251,25 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                         });
                     }
                 };
+            }
+
+            if options.model
+                && let Ok((_, shape)) = model_type(ty)
+                && matches!(shape, ModelShape::Direct | ModelShape::DirectOptional | ModelShape::DirectList)
+            {
+                {
+                    return quote! {
+                        #field_name => {
+                            return ::core::result::Result::Err(::livewire::error::LivewireError::HydrationFailed {
+                                property: ::std::string::String::from(#field_name),
+                                component: ::std::string::String::from(
+                                    <Self as ::livewire::component::LivewireState>::component_name(),
+                                ),
+                                message: ::std::string::String::from("a direct model field is not writable from the wire"),
+                            });
+                        }
+                    };
+                }
             }
 
             if options.form {
@@ -1173,6 +1371,16 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
             pub(crate) async fn resolve_model_refs(&mut self) -> ::livewire::component::Result<()> {
                 #(#model_blocks)*
 
+                ::core::result::Result::Ok(())
+            }
+
+            /// Fetches legacy direct model fields before the synchronous hydrate hook.
+            pub(crate) async fn resolve_legacy_models(
+                &mut self,
+                data: &::livewire::__private::serde_json::Map<::std::string::String, ::livewire::__private::serde_json::Value>,
+                context: &mut ::livewire::component::ComponentContext,
+            ) -> ::livewire::component::Result<()> {
+                #(#legacy_blocks)*
                 ::core::result::Result::Ok(())
             }
         }
@@ -1891,6 +2099,14 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
                 _context: &mut ::livewire::component::ComponentContext,
             ) -> ::livewire::component::Result<()> {
                 self.resolve_model_refs().await
+            }
+
+            async fn hydrate_legacy_models(
+                &mut self,
+                data: &::livewire::__private::serde_json::Map<::std::string::String, ::livewire::__private::serde_json::Value>,
+                context: &mut ::livewire::component::ComponentContext,
+            ) -> ::livewire::component::Result<()> {
+                self.resolve_legacy_models(data, context).await
             }
             #(#hooks)*
             #listeners

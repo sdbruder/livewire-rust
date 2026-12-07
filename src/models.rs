@@ -107,6 +107,50 @@ impl<T: Model> ModelRef<T> {
     }
 }
 
+/// The wire value of a direct legacy model field.
+#[must_use]
+pub fn legacy_value<T: Model>(row: &T) -> Value {
+    legacy_tuple("elmdl", T::META.key.get(row), T::META.morph)
+}
+
+/// The wire value of a nullable direct legacy model field.
+#[must_use]
+pub fn legacy_optional_value<T: Model>(row: &Option<T>) -> Value {
+    row.as_ref().map_or(Value::Null, legacy_value)
+}
+
+/// The wire value of a direct legacy model list.
+#[must_use]
+pub fn legacy_list_value<T: Model>(rows: &[T]) -> Value {
+    let keys = rows
+        .iter()
+        .map(|row| serde_json::to_value(T::META.key.get(row)).unwrap_or(Value::Null))
+        .collect();
+    let mut meta = Map::new();
+    meta.insert("s".to_owned(), Value::from("elcl"));
+    meta.insert("class".to_owned(), Value::from(T::META.morph));
+    Value::Array(vec![Value::Array(keys), Value::Object(meta)])
+}
+
+fn legacy_tuple<K: serde::Serialize>(key: &'static str, key_value: &K, class: &'static str) -> Value {
+    let mut meta = Map::new();
+    meta.insert("s".to_owned(), Value::from(key));
+    meta.insert("class".to_owned(), Value::from(class));
+    Value::Array(vec![
+        serde_json::to_value(key_value).unwrap_or(Value::Null),
+        Value::Object(meta),
+    ])
+}
+
+/// The key inside a legacy tuple, or the value itself when it is bare.
+#[must_use]
+pub fn legacy_key(value: &Value) -> &Value {
+    match value {
+        Value::Array(parts) if parts.len() == 2 => &parts[0],
+        value => value,
+    }
+}
+
 /// The metadata a model reference carries: the key and the class.
 fn meta<T: Model>() -> Map<String, Value> {
     let mut meta = Map::new();

@@ -207,6 +207,14 @@ impl ComponentContext {
         crate::context::LivewireRequest::current().and_then(|request| request.locale())
     }
 
+    /// Whether the application opted into direct legacy model fields.
+    #[must_use]
+    pub fn legacy_model_binding(&self) -> bool {
+        self.registry
+            .as_ref()
+            .is_some_and(|registry| registry.config().legacy_model_binding)
+    }
+
     /// Sets the locale for this request and the snapshot's next one.
     pub fn set_locale(&mut self, locale: impl Into<String>) {
         let locale = locale.into();
@@ -707,6 +715,13 @@ pub trait Component: LivewireState {
     /// default, which resolves nothing.
     async fn hydrate_models(&mut self, context: &mut ComponentContext) -> Result<()> {
         let _ = context;
+
+        Ok(())
+    }
+
+    /// Fetches legacy direct model fields before the synchronous hydration hook runs.
+    async fn hydrate_legacy_models(&mut self, data: &Map<String, Value>, context: &mut ComponentContext) -> Result<()> {
+        let _ = (data, context);
 
         Ok(())
     }

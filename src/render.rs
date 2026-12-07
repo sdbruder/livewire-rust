@@ -1422,6 +1422,7 @@ pub async fn update(
         );
     }
 
+    component.hydrate_legacy_models(&snapshot.data, &mut context).await?;
     component.hydrate_fields(&snapshot.data)?;
     {
         let _guard = request.push_mounting(&id);

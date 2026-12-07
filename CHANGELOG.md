@@ -7,6 +7,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `#[livewire(form)]` fields cross as a tagged `form` tuple; upload fields use the tagged `File` wrapper.
+- Legacy direct `Option<Post>` and `Vec<Post>` fields hydrate before the synchronous hook when `legacy_model_binding` is enabled.
 - List model references resolve with one `find_many` query instead of one query per row.
 - Streaming uses a chunked body with `X-Accel-Buffering: no`; `stream_element` and `stream_ref` write element and ref frames.
 - Upload rules interpret `dimensions` for PNG, GIF, JPEG, and BMP headers, and the exact `size` rule.
