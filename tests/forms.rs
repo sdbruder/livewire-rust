@@ -1,7 +1,7 @@
-//! Form objects: a struct of wire-public fields that crosses the wire as one plain object.
+//! Form objects: a struct of wire-public fields that crosses the wire as a tagged tuple.
 //!
-//! The shape is upstream's `FormObjectSynth`: no `s:` envelope, no reference, just the fields — so
-//! a browser updates `preferences.step` and the component rehydrates the object around it.
+//! The shape is upstream's `FormObjectSynth`: the object of fields and `{"s":"form"}`, so a browser
+//! updates `preferences.step` and the component rehydrates the object around it.
 
 use livewire::LivewireComponent;
 use livewire::component::LivewireState;
@@ -40,7 +40,7 @@ fn preferences(step: i64, label: Option<&str>) -> Preferences {
 }
 
 #[test]
-fn a_form_object_crosses_the_wire_as_the_object_of_its_fields() {
+fn a_form_object_crosses_the_wire_as_a_tagged_tuple() {
     let contact = Contact {
         name: "Ada".to_owned(),
         preferences: preferences(1, Some("first")),
@@ -50,7 +50,7 @@ fn a_form_object_crosses_the_wire_as_the_object_of_its_fields() {
         dehydrate(&contact),
         json!({
             "name": "Ada",
-            "preferences": { "step": 1, "label": "first" },
+            "preferences": [{ "step": 1, "label": "first" }, { "s": "form" }],
         })
     );
 }
@@ -100,7 +100,7 @@ fn a_scalar_cannot_become_a_form_object() {
 }
 
 #[test]
-fn a_form_inside_a_form_still_writes_plain_objects() {
+fn a_form_inside_a_form_writes_tagged_tuples() {
     #[derive(Default, LivewireComponent)]
     #[livewire(inline = "<div></div>")]
     struct Advanced {
@@ -124,8 +124,8 @@ fn a_form_inside_a_form_still_writes_plain_objects() {
     assert_eq!(
         dehydrate(&nested),
         json!({
-            "preferences": { "step": 2, "label": null },
-            "advanced": { "audit": true },
+            "preferences": [{ "step": 2, "label": null }, { "s": "form" }],
+            "advanced": [{ "audit": true }, { "s": "form" }],
         })
     );
 
