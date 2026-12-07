@@ -9,5 +9,5 @@
         page number lives in the URL.
     </p>
 
-    {{ livewire("post-list", {"page": 1, "last_page": last_page, "posts": posts}, "post-list-1") }}
+    {{ livewire("post-list", {"page": 1, "paginator": paginator}, "post-list-1") }}
 {% endblock %}

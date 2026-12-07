@@ -120,6 +120,36 @@ where
     }
 }
 
+/// A page of rows, tagged so the snapshot names its wire form.
+///
+/// The wrapper holds what the page shows and how many pages exist. The page number stays a
+/// component field of its own when the URL carries it, so the browser can move between pages
+/// without the wrapper repeating the number.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Paginator<T> {
+    /// The rows of the current page.
+    pub items: Vec<T>,
+    /// The last page that exists.
+    pub last_page: i64,
+}
+
+impl<T> Synth for Paginator<T>
+where
+    T: Serialize + DeserializeOwned + Send + Sync + 'static,
+{
+    const KEY: &'static str = "pgn";
+
+    fn dehydrate(&self) -> Option<(Value, Map<String, Value>)> {
+        let value = serde_json::to_value(self).ok()?;
+        Some((value, with_key(Self::KEY, Map::new())))
+    }
+
+    fn hydrate(value: &Value, _meta: Option<&Map<String, Value>>) -> Result<Self> {
+        serde_json::from_value(value.clone())
+            .map_err(|error| SynthError::corrupt(format!("a paginator object: {error}")))
+    }
+}
+
 /// A temporary upload name, tagged as a file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]
@@ -141,13 +171,13 @@ impl Synth for File {
     const KEY: &'static str = "fil";
 
     fn dehydrate(&self) -> Option<(Value, Map<String, Value>)> {
-        Some((Value::from(self.0.clone()), with_key(Self::KEY, Map::new())))
+        Some((Value::String(self.0.clone()), with_key(Self::KEY, Map::new())))
     }
 
     fn hydrate(value: &Value, _meta: Option<&Map<String, Value>>) -> Result<Self> {
         value
             .as_str()
-            .map(|value| Self(value.to_owned()))
+            .map(|name| Self(name.to_owned()))
             .ok_or_else(|| SynthError::corrupt("a temporary file name"))
     }
 }
@@ -344,6 +374,21 @@ mod tests {
         let (value, meta) = original.dehydrate().expect("a tuple");
 
         assert_eq!(Std::hydrate(&value, Some(&meta)).expect("hydrates"), original);
+    }
+
+    #[test]
+    fn a_paginator_round_trips_with_its_key() {
+        let original = Paginator {
+            items: vec![1, 2],
+            last_page: 4,
+        };
+        let (value, meta) = original.dehydrate().expect("a paginator");
+
+        assert_eq!(meta[SYNTH_KEY], serde_json::json!("pgn"));
+        assert_eq!(
+            Paginator::<i64>::hydrate(&value, Some(&meta)).expect("hydrates"),
+            original
+        );
     }
 }
 

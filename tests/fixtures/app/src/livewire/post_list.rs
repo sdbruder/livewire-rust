@@ -2,6 +2,7 @@
 
 use laravel::Result;
 use livewire::component;
+use livewire::synthesizers::Paginator;
 use livewire::{LivewireComponent, WithPagination};
 use serde::{Deserialize, Serialize};
 
@@ -26,10 +27,9 @@ pub struct PostList {
     /// The page the browser is on, which the URL carries.
     #[livewire(url(as = "page", use = "push", always_show = true))]
     pub page: i64,
-    /// The rows of the current page.
-    pub posts: Vec<Row>,
-    /// The last page that exists.
-    pub last_page: i64,
+    /// The rows of the current page and how many pages exist.
+    #[livewire(synth(livewire::synthesizers::Paginator<Row>))]
+    pub paginator: Paginator<Row>,
 }
 
 #[component(paginate)]
@@ -37,7 +37,7 @@ impl PostList {
     /// Keeps the page inside the pages that exist.
     pub fn mount(&mut self) {
         self.page = self.page.max(1);
-        self.last_page = self.last_page.max(1);
+        self.paginator.last_page = self.paginator.last_page.max(1);
     }
 
     /// Fetches the current page from the database.
@@ -48,15 +48,17 @@ impl PostList {
             .page(self.page as u64)
             .await?;
 
-        self.posts = paginator
-            .items()
-            .iter()
-            .map(|post| Row {
-                id: post.id,
-                title: post.title.clone(),
-            })
-            .collect();
-        self.last_page = paginator.last_page() as i64;
+        self.paginator = Paginator {
+            items: paginator
+                .items()
+                .iter()
+                .map(|post| Row {
+                    id: post.id,
+                    title: post.title.clone(),
+                })
+                .collect(),
+            last_page: paginator.last_page() as i64,
+        };
 
         Ok(())
     }
@@ -69,7 +71,7 @@ impl WithPagination for PostList {
     }
 
     fn last_page(&self) -> i64 {
-        self.last_page
+        self.paginator.last_page
     }
 
     fn set_page(&mut self, page: i64) {

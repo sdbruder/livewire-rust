@@ -42,17 +42,19 @@ pub async fn post_list() -> laravel::Result<View> {
     use laravel::prelude::*;
 
     let paginator = Post::query().order_by(Post::id.desc()).paginate(2).page(1).await?;
-    let posts: Vec<_> = paginator
-        .items()
-        .iter()
-        .map(|post| crate::livewire::post_list::Row {
-            id: post.id,
-            title: post.title.clone(),
-        })
-        .collect();
-    let last_page = paginator.last_page();
+    let paginator = livewire::synthesizers::Paginator {
+        items: paginator
+            .items()
+            .iter()
+            .map(|post| crate::livewire::post_list::Row {
+                id: post.id,
+                title: post.title.clone(),
+            })
+            .collect(),
+        last_page: paginator.last_page() as i64,
+    };
 
-    Ok(view("livewire.post-list-page", data! { posts, last_page }))
+    Ok(view("livewire.post-list-page", data! { paginator }))
 }
 
 /// Renders a parent that passes a reactive prop to a child.

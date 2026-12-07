@@ -48,7 +48,10 @@
 <span class="k">pub</span><span class="w"> </span><span class="n">search</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
 
 <span class="cp">#[livewire(model)]</span>
-<span class="k">pub</span><span class="w"> </span><span class="n">post</span><span class="p">:</span><span class="w"> </span><span class="nc">ModelRef</span><span class="o">&lt;</span><span class="n">Post</span><span class="o">&gt;</span><span class="p">,</span></code></pre></div>
+<span class="k">pub</span><span class="w"> </span><span class="n">post</span><span class="p">:</span><span class="w"> </span><span class="nc">ModelRef</span><span class="o">&lt;</span><span class="n">Post</span><span class="o">&gt;</span><span class="p">,</span>
+
+<span class="cp">#[livewire(synth(livewire::synthesizers::Paginator&lt;Row&gt;))]</span>
+<span class="k">pub</span><span class="w"> </span><span class="n">paginator</span><span class="p">:</span><span class="w"> </span><span class="nc">Paginator</span><span class="o">&lt;</span><span class="n">Row</span><span class="o">&gt;</span><span class="p">,</span></code></pre></div>
   <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/counter" target="_blank" rel="noopener">open ↗</a></header><iframe title="A live component" src="https://livewire-rust-example.bruder.com.br/examples/counter" height="460" loading="lazy"></iframe></div>
 </div>
 <p class="muted">The tables name each attribute and what it does; the live lab renders the common ones below.</p>

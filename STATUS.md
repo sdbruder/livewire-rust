@@ -87,6 +87,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `#[livewire(validate(..))]` rules run against the component, and a failure renders with `memo.errors` | done | `tests/validation.rs`, `tests/livewire.rs` |
 | An `async fn` action is awaited, so its body runs rather than being dropped | done | `tests/async_actions.rs` |
 | Pagination: a component pages with the framework's `paginate`, and a page past the end clamps; `#[component(paginate)]` plus `WithPagination` publishes the four page actions | done | `tests/livewire.rs` |
+| `Paginator<T>` crosses as a `pgn`-tagged field and the template reads `items` and `last_page` | done | `src/synthesizers/mod.rs`, `tests/livewire.rs` |
 | Model synths: `#[livewire(model)]` sends a reference, fetches the row before render, and 404s a missing row; `Option<ModelRef<T>>` crosses as `null` or a key, and `Vec<ModelRef<T>>` as its keys; a list resolves in one `find_many` query | done | `tests/models.rs`, `tests/lab.rs`, `tests/livewire.rs` |
 | A streamed answer is a chunked body with `X-Accel-Buffering: no`; `stream_element` and `stream_ref` write element and ref targets | done | `tests/livewire.rs`, `tests/browser/livewire.spec.ts` |
 | Upload rules include `dimensions` (PNG/GIF/JPEG/BMP) and exact `size`, in addition to the earlier list | done | `cargo test --lib uploads` |
@@ -152,13 +153,12 @@ gap, not a placeholder; nothing below is faked or stubbed.
 3. **Full-page `lazy`/`defer`.** (return medium / effort high) Embedded components lazy-load through
    the placeholder; a page component renders its document on the first request. Upstream defers the
    page body too.
-4. **Automatic paginator tag.** (return low / effort high) Paginator state still crosses as plain
-   fields; a `Paginator<T>` wrapper and the demo migration are not done.
-5. **Non-optional legacy model fields.** (return low / effort high) `Option<Post>` and `Vec<Post>`
-   work; a bare `Post` needs an initialized row and a `Default` model, so it is not demoed.
-6. **No model collection, lazy proxy, or bare model field.** (return low / effort high)
-   `ModelRef<T>` is the only model field form; `Post` itself is refused at compile time.
-7. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
+4. **Non-optional legacy model fields.** (return low / effort high) `Option<Post>` and `Vec<Post>`
+   work; a bare `Post` starts at the model's default key (zero), which the first update fetches and
+   `404`s, so it needs initialization before the first snapshot.
+5. **No model collection or lazy proxy.** (return low / effort high) `ModelRef<T>` remains the
+   reference form; the collection and proxy types are absent.
+6. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
    sources, cited per field; no PHP application was executed.
 
 ## Running it

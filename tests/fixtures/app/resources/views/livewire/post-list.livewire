@@ -2,14 +2,14 @@
     <h2>Posts</h2>
 
     <ul class="posts">
-        {% for post in posts %}
+        {% for post in paginator.items %}
             <li data-row="{{ post.id }}">{{ post.title }}</li>
         {% endfor %}
     </ul>
 
     <p>
         <button type="button" wire:click="previousPage" data-prev>Previous</button>
-        <span class="muted" data-page>{{ page }} / {{ last_page }}</span>
+        <span class="muted" data-page>{{ page }} / {{ paginator.last_page }}</span>
         <button type="button" wire:click="nextPage" data-next>Next</button>
     </p>
 </div>

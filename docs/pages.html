@@ -106,24 +106,24 @@
     <h2>Mounting the page</h2>
     <p>There is no router extension in this port. The route handler calls
     <code>livewire::page::render_page</code> and answers with the document it returns:</p>
-    <pre><code class="language-rust">use std::sync::Arc;
+    <pre><code class="language-rust"><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">sync</span><span class="p">::</span><span class="n">Arc</span><span class="p">;</span>
 
-use laravel::container::Inject;
-use laravel::view::Html;
-use livewire::ComponentRegistry;
-use livewire::component::Params;
-use serde_json::{Map, json};
+<span class="k">use</span><span class="w"> </span><span class="n">laravel</span><span class="p">::</span><span class="n">container</span><span class="p">::</span><span class="n">Inject</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">laravel</span><span class="p">::</span><span class="n">view</span><span class="p">::</span><span class="n">Html</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">ComponentRegistry</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">livewire</span><span class="p">::</span><span class="n">component</span><span class="p">::</span><span class="n">Params</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">serde_json</span><span class="p">::{</span><span class="n">Map</span><span class="p">,</span><span class="w"> </span><span class="n">json</span><span class="p">};</span>
 
-pub async fn page_demo(registry: Inject&lt;Arc&lt;ComponentRegistry&gt;&gt;) -> Html {
-    let params = Params::Named(Map::from_iter([
-        ("title".to_owned(), json!("A page component")),
-    ]));
+<span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">page_demo</span><span class="p">(</span><span class="n">registry</span><span class="p">:</span><span class="w"> </span><span class="nc">Inject</span><span class="o">&lt;</span><span class="n">Arc</span><span class="o">&lt;</span><span class="n">ComponentRegistry</span><span class="o">&gt;&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Html</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">params</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Params</span><span class="p">::</span><span class="n">Named</span><span class="p">(</span><span class="n">Map</span><span class="p">::</span><span class="n">from_iter</span><span class="p">([</span>
+<span class="w">        </span><span class="p">(</span><span class="s">"title"</span><span class="p">.</span><span class="n">to_owned</span><span class="p">(),</span><span class="w"> </span><span class="n">json</span><span class="o">!</span><span class="p">(</span><span class="s">"A page component"</span><span class="p">)),</span>
+<span class="w">    </span><span class="p">]));</span>
 
-    Html::raw(
-        livewire::page::render_page(&amp;registry, "page-demo", params)
-            .expect("the page component renders"),
-    )
-}</code></pre>
+<span class="w">    </span><span class="n">Html</span><span class="p">::</span><span class="n">raw</span><span class="p">(</span>
+<span class="w">        </span><span class="n">livewire</span><span class="p">::</span><span class="n">page</span><span class="p">::</span><span class="n">render_page</span><span class="p">(</span><span class="o">&amp;</span><span class="n">registry</span><span class="p">,</span><span class="w"> </span><span class="s">"page-demo"</span><span class="p">,</span><span class="w"> </span><span class="n">params</span><span class="p">)</span>
+<span class="w">            </span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="s">"the page component renders"</span><span class="p">),</span>
+<span class="w">    </span><span class="p">)</span>
+<span class="p">}</span></code></pre>
     <p><code>render_page</code> mounts the component, then wraps its fragment when a layout is
     configured: the class's <code>layout</code> wins, <code>component_layout</code> from the
     configuration is the fallback, and the class's <code>title</code> (or the component name) is

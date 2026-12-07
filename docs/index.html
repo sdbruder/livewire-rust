@@ -159,8 +159,7 @@
       <tr><td>S3 uploads are server-proxied</td><td>medium / high</td><td>upstream presigns a direct bucket PUT and refuses multiple files; this port streams every upload through the app</td></tr>
       <tr><td>No full-page <code>lazy</code>/<code>defer</code></td><td>medium / high</td><td>a page component renders its document on the first request</td></tr>
       <tr><td>No model collection, lazy proxy, or bare model field</td><td>low / high</td><td><code>ModelRef&lt;T&gt;</code> is the only model field form</td></tr>
-      <tr><td>Automatic paginator tag</td><td>low / high</td><td>paginator state still crosses as plain fields</td></tr>
-      <tr><td>Non-optional legacy model fields</td><td>low / high</td><td><code>Option&lt;Post&gt;</code> and <code>Vec&lt;Post&gt;</code> work; a bare <code>Post</code> needs an initialized row</td></tr>
+      <tr><td>Non-optional legacy model fields</td><td>low / high</td><td><code>Option&lt;Post&gt;</code> and <code>Vec&lt;Post&gt;</code> work; a bare <code>Post</code> starts at key zero and needs initialization</td></tr>
       <tr><td>The fixtures cite the pinned PHP sources; no PHP application was executed</td><td>low / high</td><td>protocol shapes are verified against source text, not against an oracle</td></tr>
     </tbody>
   </table></div>

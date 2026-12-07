@@ -8,6 +8,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `#[livewire(form)]` fields cross as a tagged `form` tuple; upload fields use the tagged `File` wrapper.
+- `Paginator<T>` fields cross as a `pgn`-tagged value and the demo pages through the wrapper.
 - Legacy direct `Option<Post>` and `Vec<Post>` fields hydrate before the synchronous hook when `legacy_model_binding` is enabled.
 - List model references resolve with one `find_many` query instead of one query per row.
 - Streaming uses a chunked body with `X-Accel-Buffering: no`; `stream_element` and `stream_ref` write element and ref frames.

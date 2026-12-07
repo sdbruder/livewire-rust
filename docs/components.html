@@ -209,6 +209,7 @@
         <tr><td><code>transition = "fade"</code></td><td>Every render adds <code>effects.transition = {"type": "fade"}</code>.</td></tr>
         <tr><td><code>layout = "layouts.app"</code>, <code>title = "Posts"</code></td><td>A page component wraps its fragment in this layout, with this title; <code>component_layout</code> is the fallback.</td></tr>
         <tr><td><code>paginate</code></td><td>Publishes the <code>WithPagination</code> actions: <code>nextPage</code>, <code>previousPage</code>, <code>gotoPage</code>, and <code>resetPage</code>.</td></tr>
+        <tr><td><code>synth(livewire::synthesizers::Paginator&lt;T&gt;)</code></td><td>Marks a paginator field; the rows and last page cross as a <code>pgn</code>-tagged value, and the template reads <code>items</code> and <code>last_page</code>.</td></tr>
       </tbody>
     </table></div>
     <div class="table-scroll"><table>
