@@ -115,7 +115,7 @@
     <p>The demo application renders both shapes live at <a href="https://livewire-rust-example.bruder.com.br/livewire/model-shapes">/livewire/model-shapes ↗</a>.</p>
 
     <h2>Direct legacy fields</h2>
-    <p>With <code>legacy_model_binding</code>, a field may also be a direct <code>Post</code> or <code>Vec&lt;Post&gt;</code>. A default row — its key is zero, an empty string, or a nil UUID/ULID — crosses without a key and hydrates as the model's <code>Default</code>, so the first update does not query a row that cannot exist. A real row crosses by key and is fetched before the synchronous hook. The model must implement <code>Default</code>.</p>
+    <p>With <code>legacy_model_binding</code>, a field may also be a direct <code>Post</code> or <code>Vec&lt;Post&gt;</code>. A default row — its key is zero, an empty string, or a nil UUID/ULID — crosses without a key and hydrates as the model's <code>Default</code>, so the first update does not query a row that cannot exist. A real row crosses by key and is fetched before the synchronous hook. The model must implement <code>Default</code>. An <code>Option&lt;Post&gt;</code> holding a default row crosses as <code>null</code> and hydrates as <code>None</code>, because the optional shape does not require the model to implement <code>Default</code>.</p>
 
 <h2>The wire form of a reference</h2>
     <p>The key is the field's value, and the metadata rides beside it in <code>data.__meta__</code>. The row is not sent.</p>
