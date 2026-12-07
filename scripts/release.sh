@@ -111,7 +111,11 @@ fi
 if ((example)); then
     if [[ -x "$ROOT/scripts/deploy-example.sh" ]]; then
         say "deploy the example lab"
-        "$ROOT/scripts/deploy-example.sh"
+        # The release is already published at this point; a failed lab deploy
+        # must not hide that. Retry with the command printed below.
+        if ! "$ROOT/scripts/deploy-example.sh"; then
+            note "the lab was not redeployed; retry with scripts/deploy-example.sh"
+        fi
     else
         note "no scripts/deploy-example.sh; the lab was not redeployed"
     fi
