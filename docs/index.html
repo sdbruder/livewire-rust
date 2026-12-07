@@ -14,7 +14,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#0a0c10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M12 3v18' stroke='%237c3aed' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=8ae5a730">
+<link rel="stylesheet" href="style.css?v=eb096c96">
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -70,7 +70,10 @@
   <span class="p">&lt;</span><span class="nt">input</span> <span class="na">wire:model</span><span class="err">.</span><span class="na">live</span><span class="o">=</span><span class="s">"search"</span><span class="p">&gt;</span>
 
   <span class="cp">{%</span> <span class="k">for</span> <span class="nv">episode</span> <span class="k">in</span> <span class="nv">episodes</span> <span class="cp">%}</span>
-    <span class="p">&lt;</span><span class="nt">div</span><span class="p">&gt;</span><span class="cp">{{</span> <span class="nv">episode.title</span> <span class="cp">}}</span><span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span>
+    <span class="p">&lt;</span><span class="nt">div</span><span class="p">&gt;</span>
+      <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="cp">{{</span> <span class="nv">episode.published</span> <span class="cp">}}</span> · <span class="cp">{{</span> <span class="nv">episode.duration</span> <span class="cp">}}</span><span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+      <span class="p">&lt;</span><span class="nt">div</span><span class="p">&gt;</span><span class="cp">{{</span> <span class="nv">episode.title</span> <span class="cp">}}</span><span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span>
+    <span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span>
   <span class="cp">{%</span> <span class="k">endfor</span> <span class="cp">%}</span>
 <span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span></code></pre>
     </div>

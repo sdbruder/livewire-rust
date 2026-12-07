@@ -150,6 +150,7 @@ pre code .o, pre code .p, pre code .ow { color: var(--fg); }
 .run .code { min-width: 0; display: flex; flex-direction: column; }
 .run .kind { padding: .5rem .9rem; border-bottom: 1px solid var(--line); font: 600 .74rem/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .run .code pre { margin: 0; border: 0; border-radius: 0; flex: 1; font-size: .82rem; max-height: 26rem; overflow: auto; }
+#podcast .run .code pre { flex: 0 0 auto; max-height: none; overflow: visible; }
 .run .live { min-width: 0; border-left: 1px solid var(--line); display: flex; flex-direction: column; }
 .run .live header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem .9rem; border-bottom: 1px solid var(--line); font: 600 .74rem/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .run .live header a { letter-spacing: .04em; text-transform: none; font-family: var(--sans); font-weight: 500; }
