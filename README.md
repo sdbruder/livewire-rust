@@ -96,7 +96,8 @@ The recurring remote work has scripts, so it is not retyped each time:
 - `scripts/watch.sh status` — versions, latest CI/Pages/publish runs, crates.io, live status codes.
 - `scripts/watch.sh ci|pages|publish|crates` — wait for one of them and fail on a bad conclusion.
 - `scripts/site.sh "message"` — check docs links, commit `docs/`, wait for Pages, probe the live site.
-- `scripts/release.sh X.Y.Z` — grouped release: bump, gate, tag, publish, verify (dry-run supported).
+- `scripts/release.sh X.Y.Z` — grouped release: bump, gate, tag, publish, verify, then redeploy
+  the example lab (`--no-example` skips it; dry-run supported).
 - `scripts/deploy-example.sh` — cross-build and deploy the lab. The lab runs as the `livewire`
   Coolify Service on `cax21.bruder.com.br`; the script delegates to
   `../cax21/scripts/update-livewire.sh`, which packages the binary, `resources/` and

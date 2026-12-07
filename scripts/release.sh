@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
 # Cut a livewire-rust release: bump, gate, commit, tag, publish, and verify.
 #
-# Usage: scripts/release.sh <X.Y.Z> [--dry-run] [--skip-checks] [--no-wait] [--timeout N]
+# Usage: scripts/release.sh <X.Y.Z> [--dry-run] [--skip-checks] [--no-wait] [--no-example]
+#                              [--timeout N]
 #
 # The changelog is editorial input: this script requires a non-empty `## [X.Y.Z]` section in
 # CHANGELOG.md and an empty `## [Unreleased]` above it. Write those first.
 #
 # Releases are grouped: run this when the user asks for one or a batch is complete, not after
 # every task.
+#
+# After the publish and Pages checks, the example lab is redeployed from ../laravel-rust
+# through ../cax21/scripts/update-livewire.sh, so the live demo runs the released version.
+# --no-example skips that step.
 
 source "$(dirname "$0")/lib.sh"
 
 usage() {
-    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then usage; exit 0; fi
@@ -24,6 +29,7 @@ shift || true
 skip_checks=0
 wait=1
 dry_run=0
+example=1
 timeout="$DEFAULT_TIMEOUT"
 
 while (($#)); do
@@ -31,6 +37,7 @@ while (($#)); do
         --dry-run) dry_run=1; shift ;;
         --skip-checks) skip_checks=1; shift ;;
         --no-wait) wait=0; shift ;;
+        --no-example) example=0; shift ;;
         --timeout) timeout="$2"; shift 2 ;;
         *) die "unknown option: $1" ;;
     esac
@@ -50,7 +57,8 @@ headline="$(printf '%s\n' "$section" | sed '/^$/d' | head -1)"
 [[ -n "$headline" ]] || die "the changelog section needs a headline before its headings"
 
 if ((dry_run)); then
-    say "dry run: would bump $current to $target, gate, commit, tag v$target, publish, and verify"
+    say "dry run: would bump $current to $target, gate, commit, tag v$target, publish, verify,"
+    say "         and redeploy the example lab"
     exit 0
 fi
 
@@ -98,6 +106,17 @@ say "release v$target points at $sha"
 if ((wait)); then
     "$ROOT/scripts/watch.sh" publish "$target" --timeout "$timeout"
     "$ROOT/scripts/watch.sh" pages --sha "$sha" --timeout "$timeout"
+fi
+
+if ((example)); then
+    if [[ -x "$ROOT/scripts/deploy-example.sh" ]]; then
+        say "deploy the example lab"
+        "$ROOT/scripts/deploy-example.sh"
+    else
+        note "no scripts/deploy-example.sh; the lab was not redeployed"
+    fi
+else
+    note "example lab not redeployed (--no-example)"
 fi
 
 say "done: $CRATES $target"
