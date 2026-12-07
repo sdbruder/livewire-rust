@@ -89,7 +89,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Pagination: a component pages with the framework's `paginate`, and a page past the end clamps; `#[component(paginate)]` plus `WithPagination` publishes the four page actions | done | `tests/livewire.rs` |
 | `Paginator<T>` crosses as a `pgn`-tagged field and the template reads `items` and `last_page` | done | `src/synthesizers/mod.rs`, `tests/livewire.rs` |
 | Model synths: `#[livewire(model)]` sends a reference, fetches the row before render, and 404s a missing row; `Option<ModelRef<T>>` crosses as `null` or a key, and `Vec<ModelRef<T>>` as its keys; a list resolves in one `find_many` query; `LazyModel<T>` defers its row and `LazyCollection<T>` its rows to the async phase, one `find_many` for the list | done | `tests/models.rs`, `tests/lab.rs`, `tests/livewire.rs`, `tests/browser/livewire.spec.ts` |
-| A streamed answer is a chunked body with `X-Accel-Buffering: no`; `stream_element` and `stream_ref` write element and ref targets | done | `tests/livewire.rs`, `tests/browser/livewire.spec.ts` |
+| A streamed answer is a chunked body with `X-Accel-Buffering: no`; `stream_element` and `stream_ref` write element and ref targets; the frames are sent after the action finishes, not as it writes them | done; buffered | `tests/livewire.rs`, `tests/browser/livewire.spec.ts` |
 | Upload rules include `dimensions` (PNG/GIF/JPEG/BMP) and exact `size`, in addition to the earlier list | done | `cargo test --lib uploads` |
 | Locale is a request value stored in `memo.locale`, exposed as `{{ locale }}`, and changed with `ComponentContext::set_locale` | done | `tests/lab.rs` |
 | Form fields cross as `[object, {"s":"form"}]`; upload fields use the tagged `File` wrapper | done | `tests/livewire.rs`, `tests/lab.rs` |
@@ -148,10 +148,14 @@ gap, not a placeholder; nothing below is faked or stubbed.
    `upload:generatedSignedUrlForS3`, and the browser PUTs to a presigned bucket URL; it also refuses
    multiple files. This port writes every upload through its own multipart endpoint, so the bytes
    cross the application and that path is unused.
-2. **Non-optional legacy model fields.** (return low / effort high) `Option<Post>` and `Vec<Post>`
+2. **Streaming is buffered.** (return medium / effort high) An action's frames are collected in
+   request state, and the handler sends them as one chunked body after the action finishes. The
+   browser receives the frames together, not as the action writes them; a progressive flush needs
+   the action's output to reach the response while it still runs.
+3. **Non-optional legacy model fields.** (return low / effort high) `Option<Post>` and `Vec<Post>`
    work; a bare `Post` starts at the model's default key (zero), which the first update fetches and
    `404`s, so it needs initialization before the first snapshot.
-3. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
+4. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
    sources, cited per field; no PHP application was executed.
 
 ## Running it
