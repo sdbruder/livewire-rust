@@ -85,7 +85,7 @@
         <tr><td><code>view_path</code></td><td><code>resources/views/livewire</code></td><td>where generated views go</td></tr>
         <tr><td><code>temporary_file_upload</code></td><td>rules <code>required</code>, <code>file</code>, <code>max:12288</code>; 16 preview extensions; 5 minutes; cleanup on</td><td>how temporary uploads are stored, validated, previewed, and expired</td></tr>
         <tr><td><code>render_on_redirect</code></td><td><code>false</code></td><td>whether a redirecting component renders before the redirect</td></tr>
-        <tr><td><code>legacy_model_binding</code></td><td><code>false</code></td><td>read but not implemented; a model field must be <code>ModelRef&lt;T&gt;</code></td></tr>
+        <tr><td><code>legacy_model_binding</code></td><td><code>false</code></td><td>when on, a direct <code>Option&lt;Post&gt;</code> or <code>Vec&lt;Post&gt;</code> field hydrates its rows before the synchronous hook; reference fields (<code>ModelRef&lt;T&gt;</code>, <code>LazyModel&lt;T&gt;</code>, <code>LazyCollection&lt;T&gt;</code>) do not need it</td></tr>
         <tr><td><code>inject_assets</code></td><td><code>true</code></td><td>whether HTML responses get the runtime injected</td></tr>
         <tr><td><code>navigate</code></td><td>progress bar on, <code>#2299dd</code></td><td>how <code>wire:navigate</code> presents a visit</td></tr>
         <tr><td><code>inject_morph_markers</code></td><td><code>true</code></td><td>morph comments around conditionals and loops</td></tr>
