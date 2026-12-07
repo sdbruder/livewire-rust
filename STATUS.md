@@ -50,7 +50,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Session-backed properties: render, persist, stay out of the snapshot | done | `tests/livewire.rs` |
 | Query-string properties: read on mount, described to the client | done | `tests/livewire.rs` (`as`, `use`, `alwaysShow`, `except`) |
 | Downloads: `download` effect with base64 content and no render | done | `tests/livewire.rs` |
-| Computed properties: template-visible, memoized per request, not dispatchable | done | `cargo test --lib component`, `tests/livewire.rs` |
+| Computed properties: template-visible, memoized per request, not dispatchable; `computed(cache, persist, seconds, key)` reads the stored value before the render and writes the value it computed | done | `cargo test --lib component`, `tests/ui/pass_computed.rs`, `tests/browser/livewire.spec.ts` |
 | Server events: `__dispatch` resolves a declared listener, then the action allowlist | done | `tests/livewire.rs` |
 | JSON actions: `memo.json`, aligned `returns`, `returnsMeta` with a status | done | `tests/livewire.rs` |
 | `memo.async`, `memo.isolate`, and the `transition` effect | done | `tests/livewire.rs` |
@@ -73,7 +73,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Validation errors reach the browser through `memo.errors`; `error(field)` sees them on the same render; a JSON action answers `returnsMeta[index].errors` | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/validation.rs` |
 | Validation rules: presence, text, numbers, choice, formats, and files (the table in `docs/reference.html`) | done | `tests/validation.rs` |
 | Upload settings: any configured disk is accepted, an unknown name stops boot, and `cleanup = false` skips the per-upload trim | done | `cargo test --lib disk_tests`, `cargo test --lib sweep_tests` |
-| Lazy and deferred components render a placeholder with `wire:init="__lazyLoad"`, then their view; a configured placeholder receives the forwarded attributes and the parent's slot | done | `tests/lab.rs`, `tests/livewire.rs` |
+| Lazy and deferred components render a placeholder with `wire:init="__lazyLoad"`, then their view; a page component defers its body the same way; a configured placeholder receives the forwarded attributes and the parent's slot | done | `tests/lab.rs`, `tests/livewire.rs`, `tests/browser/livewire.spec.ts` |
 | Forwarded HTML attributes are available to the child view as `{{ attributes }}` and persist in `memo.attributes` | done | `tests/lab.rs` |
 | `disable_back_button_cache()` adds `Pragma`, `Expires`, and `Cache-Control` no-store headers | done | `tests/livewire.rs` |
 | Island actions answer with `effects.islandFragments` instead of `effects.html`, in the action's mode | done | `tests/livewire.rs`, `cargo test --lib render` |
@@ -88,7 +88,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | An `async fn` action is awaited, so its body runs rather than being dropped | done | `tests/async_actions.rs` |
 | Pagination: a component pages with the framework's `paginate`, and a page past the end clamps; `#[component(paginate)]` plus `WithPagination` publishes the four page actions | done | `tests/livewire.rs` |
 | `Paginator<T>` crosses as a `pgn`-tagged field and the template reads `items` and `last_page` | done | `src/synthesizers/mod.rs`, `tests/livewire.rs` |
-| Model synths: `#[livewire(model)]` sends a reference, fetches the row before render, and 404s a missing row; `Option<ModelRef<T>>` crosses as `null` or a key, and `Vec<ModelRef<T>>` as its keys; a list resolves in one `find_many` query | done | `tests/models.rs`, `tests/lab.rs`, `tests/livewire.rs` |
+| Model synths: `#[livewire(model)]` sends a reference, fetches the row before render, and 404s a missing row; `Option<ModelRef<T>>` crosses as `null` or a key, and `Vec<ModelRef<T>>` as its keys; a list resolves in one `find_many` query; `LazyModel<T>` defers its row and `LazyCollection<T>` its rows to the async phase, one `find_many` for the list | done | `tests/models.rs`, `tests/lab.rs`, `tests/livewire.rs`, `tests/browser/livewire.spec.ts` |
 | A streamed answer is a chunked body with `X-Accel-Buffering: no`; `stream_element` and `stream_ref` write element and ref targets | done | `tests/livewire.rs`, `tests/browser/livewire.spec.ts` |
 | Upload rules include `dimensions` (PNG/GIF/JPEG/BMP) and exact `size`, in addition to the earlier list | done | `cargo test --lib uploads` |
 | Locale is a request value stored in `memo.locale`, exposed as `{{ locale }}`, and changed with `ComponentContext::set_locale` | done | `tests/lab.rs` |
@@ -136,29 +136,22 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
   change framework messages.
 - **Back-button cache is opt-in per component.** `disable_back_button_cache()` sets a request-local
   flag; response middleware adds `Pragma`, `Expires`, and `Cache-Control` headers to that response.
+- **`computed(tags(..))` is refused.** The framework's cache has no tagged stores, so the option is
+  a compile error rather than a silently untagged write.
 
 ## Not implemented yet
 
 Ordered by return over effort: the first item buys the most parity for the least work. Each is a
 gap, not a placeholder; nothing below is faked or stubbed.
 
-1. **Computed property options.** (return medium / effort high) `#[livewire(computed)]` memoizes per
-   request, but `computed(cache = …, persist = …, seconds = …, key = …, tags = …)` is refused at
-   compile time. Rendering is synchronous while the framework cache is async, so this needs an
-   async render phase rather than a local patch.
-2. **Direct S3 uploads.** (return medium / effort high) Upstream answers with
+1. **Direct S3 uploads.** (return medium / effort high) Upstream answers with
    `upload:generatedSignedUrlForS3`, and the browser PUTs to a presigned bucket URL; it also refuses
    multiple files. This port writes every upload through its own multipart endpoint, so the bytes
    cross the application and that path is unused.
-3. **Full-page `lazy`/`defer`.** (return medium / effort high) Embedded components lazy-load through
-   the placeholder; a page component renders its document on the first request. Upstream defers the
-   page body too.
-4. **Non-optional legacy model fields.** (return low / effort high) `Option<Post>` and `Vec<Post>`
+2. **Non-optional legacy model fields.** (return low / effort high) `Option<Post>` and `Vec<Post>`
    work; a bare `Post` starts at the model's default key (zero), which the first update fetches and
    `404`s, so it needs initialization before the first snapshot.
-5. **No model collection or lazy proxy.** (return low / effort high) `ModelRef<T>` remains the
-   reference form; the collection and proxy types are absent.
-6. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
+3. **A PHP oracle run.** (return low / effort high) The fixtures are shapes read out of the pinned
    sources, cited per field; no PHP application was executed.
 
 ## Running it

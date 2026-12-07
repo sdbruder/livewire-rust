@@ -5,6 +5,7 @@ fn the_macros_accept_and_reject_the_documented_forms() {
     let cases = trybuild::TestCases::new();
 
     cases.pass("tests/ui/pass_component.rs");
+    cases.pass("tests/ui/pass_computed.rs");
 
     cases.compile_fail("tests/ui/fail_skip_and_locked.rs");
     cases.compile_fail("tests/ui/fail_view_and_inline.rs");
@@ -14,5 +15,5 @@ fn the_macros_accept_and_reject_the_documented_forms() {
     cases.compile_fail("tests/ui/fail_authorize_method.rs");
     cases.compile_fail("tests/ui/fail_unknown_method_option.rs");
     cases.compile_fail("tests/ui/fail_unknown_class_option.rs");
-    cases.compile_fail("tests/ui/fail_computed_options.rs");
+    cases.compile_fail("tests/ui/fail_computed_tags.rs");
 }

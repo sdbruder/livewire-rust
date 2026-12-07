@@ -239,3 +239,284 @@ impl<T: Model> Synth for ModelRef<T> {
         Ok(Self::referencing(key))
     }
 }
+
+/// The synthesizer key a lazy reference carries.
+const LAZY_KEY: &str = "lmdl";
+
+/// The synthesizer key a lazy collection carries.
+const LAZY_COLLECTION_KEY: &str = "lcl";
+
+/// A model reference whose row is fetched in the update's async phase, not while hydrating.
+///
+/// The wire form is the key alone; the row is fetched by `hydrate_models` before the hooks, the
+/// actions, and the render read it. The mount path has no async phase, so a field set during
+/// `mount` renders its row only on the first update; use [`ModelRef`] or [`LazyModel::of`] when
+/// the first render must show the row.
+#[derive(Debug)]
+pub struct LazyModel<T: Model> {
+    key: Option<T::Key>,
+    row: Option<T>,
+}
+
+impl<T: Model> Default for LazyModel<T> {
+    fn default() -> Self {
+        Self { key: None, row: None }
+    }
+}
+
+impl<T: Model> Clone for LazyModel<T> {
+    fn clone(&self) -> Self {
+        Self {
+            key: self.key.clone(),
+            row: self.row.clone(),
+        }
+    }
+}
+
+impl<T: Model> LazyModel<T> {
+    /// A reference to an existing row, by key, whose row is fetched in the async phase.
+    #[must_use]
+    pub fn referencing(key: T::Key) -> Self {
+        Self {
+            key: Some(key),
+            row: None,
+        }
+    }
+
+    /// A reference to a row the caller already holds, so the first render shows it.
+    #[must_use]
+    pub fn of(row: T) -> Self {
+        Self {
+            key: Some(T::META.key.get(&row).clone()),
+            row: Some(row),
+        }
+    }
+
+    /// The row, when it has been fetched.
+    #[must_use]
+    pub fn get(&self) -> Option<&T> {
+        self.row.as_ref()
+    }
+
+    /// The key this reference still has to fetch, or `None` when it holds its row.
+    #[must_use]
+    pub fn unresolved(&self) -> Option<&T::Key> {
+        if self.row.is_some() { None } else { self.key.as_ref() }
+    }
+
+    /// The key the reference carries, fetched or not.
+    #[must_use]
+    pub fn key(&self) -> Option<&T::Key> {
+        self.key.as_ref()
+    }
+
+    /// The class the reference names, which is its model type's morph name.
+    #[must_use]
+    pub fn class() -> &'static str {
+        T::META.morph
+    }
+
+    /// Takes the fetched row, or reports that the key names nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LivewireError::ModelNotFound`] when `row` is `None`.
+    pub fn found(&mut self, row: Option<T>) -> crate::component::Result<()> {
+        let Some(row) = row else {
+            return Err(LivewireError::ModelNotFound {
+                class: T::META.morph.to_owned(),
+                key: self.key.as_ref().map(ToString::to_string).unwrap_or_default(),
+            });
+        };
+
+        self.key = Some(T::META.key.get(&row).clone());
+        self.row = Some(row);
+
+        Ok(())
+    }
+}
+
+impl<T: Model> Synth for LazyModel<T> {
+    const KEY: &'static str = LAZY_KEY;
+
+    fn dehydrate(&self) -> Option<(Value, Map<String, Value>)> {
+        let mut meta = Map::new();
+        meta.insert("s".to_owned(), Value::from(LAZY_KEY));
+        meta.insert("class".to_owned(), Value::from(T::META.morph));
+
+        let key = self
+            .key
+            .as_ref()
+            .and_then(|key| serde_json::to_value(key).ok())
+            .unwrap_or(Value::Null);
+
+        Some((key, meta))
+    }
+
+    fn hydrate(value: &Value, meta: Option<&Map<String, Value>>) -> SynthResult<Self> {
+        if let Some(class) = meta.and_then(|meta| meta.get("class")).and_then(Value::as_str)
+            && class != T::META.morph
+        {
+            return Err(SynthError::corrupt(format!(
+                "a lazy reference to [{class}] cannot hydrate into [{}]",
+                T::META.morph
+            )));
+        }
+
+        if value.is_null() {
+            return Ok(Self::default());
+        }
+
+        let key = serde_json::from_value::<T::Key>(value.clone())
+            .map_err(|error| SynthError::corrupt(format!("the lazy reference's key is not a key: {error}")))?;
+
+        Ok(Self::referencing(key))
+    }
+}
+
+/// A list of model references whose rows are fetched in one batch in the update's async phase.
+///
+/// The wire form is the keys alone; `hydrate_models` fetches every row before the hooks, the
+/// actions, and the render read it. The mount path has no async phase, so a field set during
+/// `mount` renders its rows only on the first update; use [`LazyCollection::of`] when the first
+/// render must show them.
+#[derive(Debug)]
+pub struct LazyCollection<T: Model> {
+    keys: Vec<T::Key>,
+    rows: Vec<T>,
+}
+
+impl<T: Model> Default for LazyCollection<T> {
+    fn default() -> Self {
+        Self {
+            keys: Vec::new(),
+            rows: Vec::new(),
+        }
+    }
+}
+
+impl<T: Model> Clone for LazyCollection<T> {
+    fn clone(&self) -> Self {
+        Self {
+            keys: self.keys.clone(),
+            rows: self.rows.clone(),
+        }
+    }
+}
+
+impl<T: Model> LazyCollection<T> {
+    /// A collection of existing rows, by key, whose rows are fetched in one batch.
+    #[must_use]
+    pub fn referencing(keys: Vec<T::Key>) -> Self {
+        Self { keys, rows: Vec::new() }
+    }
+
+    /// A collection of rows the caller already holds, so the first render shows them.
+    #[must_use]
+    pub fn of(rows: Vec<T>) -> Self {
+        Self {
+            keys: rows.iter().map(|row| T::META.key.get(row).clone()).collect(),
+            rows,
+        }
+    }
+
+    /// The fetched rows, or empty before the async phase resolves them.
+    #[must_use]
+    pub fn get(&self) -> &[T] {
+        &self.rows
+    }
+
+    /// The keys the collection carries, fetched or not.
+    #[must_use]
+    pub fn keys(&self) -> &[T::Key] {
+        &self.keys
+    }
+
+    /// The keys the collection still has to fetch, or an empty slice when it holds its rows.
+    #[must_use]
+    pub fn unresolved(&self) -> &[T::Key] {
+        if self.rows.is_empty() && !self.keys.is_empty() {
+            &self.keys
+        } else {
+            &[]
+        }
+    }
+
+    /// The class the collection names, which is its model type's morph name.
+    #[must_use]
+    pub fn class() -> &'static str {
+        T::META.morph
+    }
+
+    /// Takes the fetched rows, or reports the first key that names nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LivewireError::ModelNotFound`] for the first key no row answers.
+    pub fn found(&mut self, rows: Vec<T>) -> crate::component::Result<()> {
+        let mut by_key: std::collections::HashMap<T::Key, T> = rows
+            .into_iter()
+            .map(|row| (T::META.key.get(&row).clone(), row))
+            .collect();
+
+        let mut resolved = Vec::with_capacity(self.keys.len());
+        for key in &self.keys {
+            let Some(row) = by_key.remove(key) else {
+                return Err(LivewireError::ModelNotFound {
+                    class: T::META.morph.to_owned(),
+                    key: key.to_string(),
+                });
+            };
+            resolved.push(row);
+        }
+
+        self.rows = resolved;
+
+        Ok(())
+    }
+}
+
+impl<T: Model> Synth for LazyCollection<T> {
+    const KEY: &'static str = LAZY_COLLECTION_KEY;
+
+    fn dehydrate(&self) -> Option<(Value, Map<String, Value>)> {
+        let mut meta = Map::new();
+        meta.insert("s".to_owned(), Value::from(LAZY_COLLECTION_KEY));
+        meta.insert("class".to_owned(), Value::from(T::META.morph));
+
+        let keys = self
+            .keys
+            .iter()
+            .filter_map(|key| serde_json::to_value(key).ok())
+            .collect();
+
+        Some((Value::Array(keys), meta))
+    }
+
+    fn hydrate(value: &Value, meta: Option<&Map<String, Value>>) -> SynthResult<Self> {
+        if let Some(class) = meta.and_then(|meta| meta.get("class")).and_then(Value::as_str)
+            && class != T::META.morph
+        {
+            return Err(SynthError::corrupt(format!(
+                "a lazy collection of [{class}] cannot hydrate into [{}]",
+                T::META.morph
+            )));
+        }
+
+        let keys = match value {
+            Value::Null => return Ok(Self::default()),
+            Value::Array(keys) => keys,
+            _ => return Err(SynthError::corrupt("a lazy collection is an array of keys")),
+        };
+
+        let keys = keys
+            .iter()
+            .map(|key| {
+                serde_json::from_value::<T::Key>(key.clone())
+                    .map_err(|error| SynthError::corrupt(format!("a lazy collection's key is not a key: {error}")))
+            })
+            .collect::<SynthResult<Vec<_>>>()?;
+
+        Ok(Self::referencing(keys))
+    }
+}

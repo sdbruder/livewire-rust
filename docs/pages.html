@@ -220,7 +220,6 @@
     <h2>What a page does not get</h2>
     <p>Some upstream page features have no server counterpart here. They are absent, not stubbed:</p>
     <ul>
-      <li><strong>No full-page lazy or defer.</strong> <code>lazy</code> and <code>defer</code> are class options handled at mount, and the first render is the placeholder element. On a page component that placeholder would be the whole response, so a page renders its document on its first request. Use <code>lazy</code> on embedded components.</li>
       <li><strong>No navigation endpoint.</strong> <code>wire:navigate</code> belongs to the client: it fetches a plain <code>GET</code>, swaps the body, and restores history. The server answers an ordinary page, and keeps no navigate bookkeeping.</li>
     </ul>
   </article>

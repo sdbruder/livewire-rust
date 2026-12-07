@@ -16,6 +16,15 @@ pub async fn lab(registry: Inject<Arc<ComponentRegistry>>) -> Html {
     )
 }
 
+/// Answers with the `page-deferred` component, whose body loads after the document.
+pub async fn page_deferred(registry: Inject<Arc<ComponentRegistry>>) -> Html {
+    let params = Params::Named(Map::from_iter([("title".to_owned(), json!("A deferred page"))]));
+    Html::raw(
+        livewire::page::render_page(&registry, "page-deferred", params)
+            .expect("the deferred page renders"),
+    )
+}
+
 /// Answers with the `page-demo` component rendered as a page.
 pub async fn page_demo(registry: Inject<Arc<ComponentRegistry>>) -> Html {
     let params = Params::Named(Map::from_iter([("title".to_owned(), json!("A page component"))]));

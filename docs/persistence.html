@@ -91,7 +91,7 @@
 <span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">post</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ModelRef</span><span class="p">::</span><span class="n">referencing</span><span class="p">(</span><span class="n">id</span><span class="p">);</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="p">}</span></code></pre>
-    <p><code>#[livewire(model)]</code> requires a <code>ModelRef&lt;T&gt;</code> field; the derive rejects any other type, and rejects combining it with <code>synth</code>, <code>session</code>, or <code>skip</code>. The model type comes from the field, so the class name in a snapshot is always the field's own type, never a name the input chose.</p>
+    <p><code>#[livewire(model)]</code> takes a <code>ModelRef&lt;T&gt;</code>, <code>Option&lt;ModelRef&lt;T&gt;&gt;</code>, <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code>, <code>LazyModel&lt;T&gt;</code>, or <code>LazyCollection&lt;T&gt;</code> field; the derive rejects any other type, and rejects combining it with <code>synth</code>, <code>session</code>, or <code>skip</code>. The model type comes from the field, so the class name in a snapshot is always the field's own type, never a name the input chose.</p>
     <p><code>ModelRef&lt;T&gt;</code> keeps a key and an optional row:</p>
     <div class="table-scroll"><table>
       <thead><tr><th>Method</th><th>Meaning</th></tr></thead>
@@ -135,8 +135,8 @@
 
     <h2>What is not there</h2>
     <ul>
-      <li><strong>No bare model field.</strong> A component cannot hold a <code>Post</code> directly. The field must be <code>ModelRef&lt;Post&gt;</code>; an <code>Option&lt;ModelRef&lt;T&gt;&gt;</code> or <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code> is refused at compile time. Write an empty reference as <code>ModelRef::default()</code>.</li>
-      <li><strong>No collection or lazy-proxy synthesizer.</strong> There is no <code>Collection</code> type, no lazy proxy, and no deferred model resolution: the two pipeline passes above are the whole story.</li>
+      <li><strong>No bare model field.</strong> A component cannot hold a <code>Post</code> directly. The field must be a reference (<code>ModelRef&lt;Post&gt;</code>, <code>Option&lt;ModelRef&lt;T&gt;&gt;</code>, <code>Vec&lt;ModelRef&lt;T&gt;&gt;</code>, <code>LazyModel&lt;T&gt;</code>, or <code>LazyCollection&lt;T&gt;</code>); a bare <code>Post</code> is refused at compile time. Write an empty reference as <code>ModelRef::default()</code>.</li>
+      <li><strong>Lazy references, not PHP proxies.</strong> <code>LazyModel&lt;T&gt;</code> and <code>LazyCollection&lt;T&gt;</code> cross as keys and resolve in the two pipeline passes above, one <code>find_many</code> for a collection. There is no object that proxies a row before it is fetched.</li>
       <li><strong>No <code>mdl</code> entry in the runtime table.</strong> The derive names <code>ModelRef&lt;T&gt;</code> itself, so nothing resolves a model type from input. <code>registry.has_synth("mdl")</code> is false.</li>
     </ul>
 
@@ -184,11 +184,11 @@
     <p>The value is memoized for the rest of the request, keyed by component ID and property name, so a template that prints it twice computes it once. It is added to the render data only; <code>data</code> in the snapshot carries fields, not computed values, and the next request computes it again.</p>
     <p>A computed method takes <code>&amp;self</code>, no arguments, and is not an action. A call naming it is an unknown method (<code>419</code>).</p>
     <div class="callout">
-      <p><strong>Caching and persistence are refused at compile time.</strong> <code>#[livewire(computed(cache = true))]</code>, <code>persist</code>, <code>seconds</code>, <code>key</code>, and <code>tags</code> produce: <code>computed(..) options are not implemented: write #[livewire(computed)]</code>. There are no cache keys, no persisted per-component values, and no expiry to configure.</p>
+      <p><strong>Caching and persistence.</strong> <code>#[livewire(computed(cache, seconds = 30))]</code> stores the value under <code>lw_computed.{component}.{method}</code> for <code>seconds</code> (default 3600). <code>computed(persist)</code> stores it under <code>lw_computed.{id}.{method}</code>, so it follows the component instance. An explicit <code>key</code> overrides both. The value is read before the render and written after it, only when the render actually computed it; a cache hit keeps its original lifetime. <code>tags(..)</code> is a compile error because the framework's cache has no tagged stores.</p>
     </div>
 
-    <h2>Nothing is deferred automatically</h2>
-    <p>The port has no lazy phase for models, paginators, or computed values. Deferral is one class option: <code>#[component(lazy)]</code> or <code>#[component(defer)]</code> renders a placeholder with <code>wire:init="__lazyLoad"</code>, and the update that follows renders the real view. Async work belongs in an action, where the pipeline can await it; the mount and the render stay synchronous.</p>
+    <h2>What is deferred</h2>
+    <p>The update pipeline has an async phase after the actions and before the render: <code>resolve_state</code> reads cached computed values, and <code>hydrate_models</code> resolves <code>ModelRef</code>, <code>LazyModel</code>, and <code>LazyCollection</code> fields. The mount and the render stay synchronous, so a value a component needs on its first render must be passed as a prop or held with <code>of(..)</code>. <code>#[component(lazy)]</code> and <code>#[component(defer)]</code> add the placeholder path, and a page component uses the same path for its document.</p>
   </article>
 </div>
 <footer class="site"><div class="wrap">

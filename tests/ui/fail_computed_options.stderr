@@ -1,5 +1,0 @@
-error: `computed(..)` options are not implemented: write `#[livewire(computed)]`
-  --> tests/ui/fail_computed_options.rs:13:16
-   |
-13 |     #[livewire(computed(cache = true))]
-   |                ^^^^^^^^

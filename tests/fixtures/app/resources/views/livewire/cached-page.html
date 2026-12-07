@@ -1,0 +1,13 @@
+{% extends "layouts.app" %}
+
+{% block title %}Computed cache{% endblock %}
+
+{% block content %}
+    <h1>Computed cache and lazy rows</h1>
+    <p class="muted">
+        The component's computed property is stored for 30 seconds, and its model fields fetch their
+        rows in the update's async phase.
+    </p>
+
+    {{ livewire("cached", {}, "cached-main") }}
+{% endblock %}

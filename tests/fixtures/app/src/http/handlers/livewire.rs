@@ -5,6 +5,11 @@ use laravel::routing::Params;
 use laravel::view::View;
 use serde_json::json;
 
+/// Renders a component whose computed value is cached and whose rows load lazily.
+pub async fn cached() -> View {
+    view("livewire.cached-page", ())
+}
+
 /// Renders the counter page, which embeds the `counter` component.
 pub async fn counter() -> View {
     view("livewire.counter-page", ())

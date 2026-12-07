@@ -1,0 +1,7 @@
+<div data-page-deferred>
+    <h1 data-deferred-page-title>{{ title }}</h1>
+    <p class="muted">
+        The document rendered a placeholder; the update it asked for rendered this body, which is
+        the same mechanism an embedded deferred component uses.
+    </p>
+</div>

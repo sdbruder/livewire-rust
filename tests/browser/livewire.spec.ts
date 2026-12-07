@@ -65,6 +65,42 @@ test('a lazy component loads its view after the placeholder', async ({ page }) =
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('a computed value is cached and lazy rows resolve before the render', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/cached')
+  await expect(page.locator('[data-cached-label]')).toHaveText('evaluation-1')
+  await expect(page.locator('[data-persisted-label]')).toHaveText('persisted-1')
+  await expect(page.locator('[data-lazy-one-empty]')).toBeVisible()
+
+  // The first update computes both values once and stores them; the rows load in the same request.
+  await page.locator('[data-load]').click()
+  await expect(page.locator('[data-cached-label]')).toHaveText('evaluation-2')
+  await expect(page.locator('[data-persisted-label]')).toHaveText('persisted-2')
+  await expect(page.locator('[data-lazy-one]')).toHaveText('Why this example exists')
+  await expect(page.locator('[data-lazy-many]')).toHaveCount(2)
+
+  // The second update reads the cached values: neither counter moves.
+  await page.locator('[data-refresh]').click()
+  await expect(page.locator('[data-cached-label]')).toHaveText('evaluation-2')
+  await expect(page.locator('[data-persisted-label]')).toHaveText('persisted-2')
+  await expect(page.locator('[data-lazy-one]')).toHaveText('Why this example exists')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
+test('a deferred page renders a placeholder, then its body', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  const response = await page.goto('/livewire/page-deferred')
+  const initial = await response!.text()
+  expect(initial, 'the document carries the placeholder').toContain('data-placeholder')
+  expect(initial, 'the placeholder asks for the lazy load').toContain('wire:init="__lazyLoad"')
+  expect(initial, 'the body is not in the document').not.toContain('data-page-deferred')
+
+  await expect(page.locator('[data-deferred-page-title]')).toHaveText('A deferred page')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('an island re-renders alone', async ({ page }) => {
   const errors = await watchConsole(page)
 

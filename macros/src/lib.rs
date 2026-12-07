@@ -539,7 +539,7 @@ fn synth_type(ty: &syn::Type, options: &FieldOptions) -> syn::Result<Option<Toke
         return Ok(None);
     }
 
-    // Every shape over `ModelRef` implements `Synth`, so the declared type is the synthesizer.
+    // Every reference shape implements `Synth`, so the declared type is the synthesizer.
     Ok(Some(quote!(#ty)))
 }
 
@@ -552,6 +552,10 @@ enum ModelShape {
     Optional,
     /// `Vec<ModelRef<T>>`.
     List,
+    /// `LazyModel<T>`, whose row is fetched in the update's async phase.
+    Lazy,
+    /// `LazyCollection<T>`, whose rows are fetched in one batch in the update's async phase.
+    LazyCollection,
     /// A direct `T`.
     Direct,
     /// A direct `Option<T>`.
@@ -573,8 +577,9 @@ fn model_type(ty: &syn::Type) -> syn::Result<(syn::Type, ModelShape)> {
     let wrong = || {
         syn::Error::new_spanned(
             ty,
-            "a `model` field is declared as `ModelRef<Model>`, `Option<ModelRef<Model>>`, or \
-             `Vec<ModelRef<Model>>`, as in `pub post: ModelRef<Post>`",
+            "a `model` field is declared as `ModelRef<Model>`, `Option<ModelRef<Model>>`, \
+             `Vec<ModelRef<Model>>`, `LazyModel<Model>`, or `LazyCollection<Model>`, as in \
+             `pub post: ModelRef<Post>`",
         )
     };
 
@@ -601,6 +606,8 @@ fn model_type(ty: &syn::Type) -> syn::Result<(syn::Type, ModelShape)> {
 
     match segment.ident.to_string().as_str() {
         "ModelRef" => Ok((single_type(segment)?, ModelShape::Plain)),
+        "LazyModel" => Ok((single_type(segment)?, ModelShape::Lazy)),
+        "LazyCollection" => Ok((single_type(segment)?, ModelShape::LazyCollection)),
         "Option" | "Vec" => {
             let optional = segment.ident == "Option";
             let inner = single_type(segment)?;
@@ -771,6 +778,23 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                         let mut reference = ::livewire::models::ModelRef::<#model>::referencing(key);
                         reference.found(found)?;
                         self.#ident = ::core::option::Option::Some(reference);
+                    }
+                },
+                ModelShape::Lazy => quote! {
+                    if let ::core::option::Option::Some(key) = self.#ident.unresolved().cloned() {
+                        let found = <#model>::query().find(key).await.map_err(|error| {
+                            ::livewire::error::LivewireError::Database { message: error.to_string() }
+                        })?;
+                        self.#ident.found(found)?;
+                    }
+                },
+                ModelShape::LazyCollection => quote! {
+                    let keys = self.#ident.unresolved().to_vec();
+                    if !keys.is_empty() {
+                        let rows = <#model>::query().find_many(keys.clone()).await.map_err(|error| {
+                            ::livewire::error::LivewireError::Database { message: error.to_string() }
+                        })?;
+                        self.#ident.found(rows)?;
                     }
                 },
                 ModelShape::Direct | ModelShape::DirectOptional | ModelShape::DirectList => quote! {},
@@ -958,6 +982,22 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                         .#ident
                         .iter()
                         .filter_map(|reference| reference.get())
+                        .filter_map(|row| ::livewire::__private::serde_json::to_value(row).ok())
+                        .collect::<::std::vec::Vec<_>>();
+                    data.insert(::std::string::String::from(#name), ::livewire::__private::serde_json::Value::Array(rows));
+                },
+                ModelShape::Lazy => quote! {
+                    if let ::core::option::Option::Some(row) = self.#ident.get()
+                        && let ::core::result::Result::Ok(value) = ::livewire::__private::serde_json::to_value(row)
+                    {
+                        data.insert(::std::string::String::from(#name), value);
+                    }
+                },
+                ModelShape::LazyCollection => quote! {
+                    let rows = self
+                        .#ident
+                        .get()
+                        .iter()
                         .filter_map(|row| ::livewire::__private::serde_json::to_value(row).ok())
                         .collect::<::std::vec::Vec<_>>();
                     data.insert(::std::string::String::from(#name), ::livewire::__private::serde_json::Value::Array(rows));
@@ -1558,6 +1598,16 @@ struct Method {
     asynchronous: bool,
     authorize: Option<Authorize>,
     computed: bool,
+    /// Whether `computed(persist)` was set: the value is cached under the component's ID.
+    computed_persist: bool,
+    /// Whether `computed(cache)` was set: the value is cached under the component's name.
+    computed_cache: bool,
+    /// The `seconds` option, or 3600.
+    computed_seconds: u64,
+    /// The explicit cache key, or `None` for the generated one.
+    computed_key: Option<String>,
+    /// Tags for a tagged cache store, which laravel-rust's cache does not provide.
+    computed_tags: Vec<String>,
 }
 
 impl Method {
@@ -1702,6 +1752,11 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
             asynchronous: false,
             authorize: None,
             computed: false,
+            computed_persist: false,
+            computed_cache: false,
+            computed_seconds: 3600,
+            computed_key: None,
+            computed_tags: Vec::new(),
         };
 
         for attribute in &method.attrs {
@@ -1734,12 +1789,32 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
                     return Ok(());
                 }
                 if meta.path.is_ident("computed") {
-                    if meta.input.peek(syn::token::Paren) {
-                        return Err(
-                            meta.error("`computed(..)` options are not implemented: write `#[livewire(computed)]`")
-                        );
-                    }
                     parsed.computed = true;
+                    if meta.input.peek(syn::token::Paren) {
+                        meta.parse_nested_meta(|option| {
+                            if option.path.is_ident("persist") {
+                                parsed.computed_persist = computed_flag(&option)?;
+                            } else if option.path.is_ident("cache") {
+                                parsed.computed_cache = computed_flag(&option)?;
+                            } else if option.path.is_ident("seconds") {
+                                let seconds: syn::LitInt = option.value()?.parse()?;
+                                parsed.computed_seconds = seconds.base10_parse()?;
+                            } else if option.path.is_ident("key") {
+                                let key: LitStr = option.value()?.parse()?;
+                                parsed.computed_key = Some(key.value());
+                            } else if option.path.is_ident("tags") {
+                                let content;
+                                syn::parenthesized!(content in option.input);
+                                let tags: Punctuated<LitStr, Token![,]> = Punctuated::parse_terminated(&content)?;
+                                parsed.computed_tags = tags.iter().map(|tag| tag.value()).collect();
+                            } else {
+                                return Err(option.error(
+                                    "unknown `computed(..)` option: expected persist, cache, seconds, key, or tags",
+                                ));
+                            }
+                            Ok(())
+                        })?;
+                    }
                     return Ok(());
                 }
                 Err(meta.error(
@@ -1789,6 +1864,11 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
             asynchronous: false,
             authorize: None,
             computed: false,
+            computed_persist: false,
+            computed_cache: false,
+            computed_seconds: 3600,
+            computed_key: None,
+            computed_tags: Vec::new(),
         };
         let arguments = argument_reads(&probe, quote!(params)).collect::<Vec<_>>();
         let call = quote!(self.mount(#(#arguments),*));
@@ -2003,6 +2083,7 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
                         let value = ::livewire::component::to_wire(&self.#identifier());
                         if let ::core::option::Option::Some(request) = ::livewire::context::LivewireRequest::current() {
                             request.set_computed(id, #name, value.clone());
+                            request.mark_computed_fresh(id, #name);
                         }
                         value
                     }
@@ -2023,6 +2104,91 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
                 let mut values = ::livewire::__private::serde_json::Map::new();
                 #(#computed_values)*
                 values
+            }
+        }
+    };
+
+    // A computed property that caches reads its stored value before the render and writes the
+    // value the render calculated. `persist` keys by the component instance, `cache` by the
+    // component name, as upstream does; an explicit `key` overrides both.
+    let cached: Vec<&Method> = computed
+        .iter()
+        .filter(|method| method.computed_cache || method.computed_persist)
+        .collect();
+
+    for method in &cached {
+        if !method.computed_tags.is_empty() {
+            return Err(syn::Error::new(
+                method.name.span(),
+                "`computed(tags(..))` needs a tagged cache store, which laravel-rust's cache does not \
+                 provide: remove `tags`",
+            ));
+        }
+    }
+
+    let resolve_arms = cached.iter().map(|method| {
+        let name = method.name.to_string();
+        let key = computed_key(method);
+        quote! {
+            {
+                let key = #key;
+                match ::laravel::cache::get::<::livewire::__private::serde_json::Value>(&key).await {
+                    ::core::result::Result::Ok(::core::option::Option::Some(value)) => {
+                        if let ::core::option::Option::Some(request) = ::livewire::context::LivewireRequest::current() {
+                            request.set_computed(&context.id, #name, value);
+                        }
+                    }
+                    ::core::result::Result::Ok(::core::option::Option::None) => {}
+                    ::core::result::Result::Err(error) => {
+                        return ::core::result::Result::Err(::livewire::error::LivewireError::Database {
+                            message: error.to_string(),
+                        });
+                    }
+                }
+            }
+        }
+    });
+
+    let persist_arms = cached.iter().map(|method| {
+        let name = method.name.to_string();
+        let key = computed_key(method);
+        let seconds = method.computed_seconds;
+        quote! {
+            {
+                let request = ::livewire::context::LivewireRequest::current();
+                if let ::core::option::Option::Some(value) = request
+                    .as_ref()
+                    .filter(|request| request.computed_is_fresh(&context.id, #name))
+                    .and_then(|request| request.computed(&context.id, #name))
+                {
+                    let key = #key;
+                    let ttl = ::laravel::time::Span::new().seconds(#seconds as i64);
+                    ::laravel::cache::put(&key, &value, ttl).await.map_err(|error| {
+                        ::livewire::error::LivewireError::Database { message: error.to_string() }
+                    })?;
+                }
+            }
+        }
+    });
+
+    let async_state = if cached.is_empty() {
+        quote!()
+    } else {
+        quote! {
+            async fn resolve_state(
+                &mut self,
+                context: &mut ::livewire::component::ComponentContext,
+            ) -> ::livewire::component::Result<()> {
+                #(#resolve_arms)*
+                ::core::result::Result::Ok(())
+            }
+
+            async fn persist_state(
+                &mut self,
+                context: &mut ::livewire::component::ComponentContext,
+            ) -> ::livewire::component::Result<()> {
+                #(#persist_arms)*
+                ::core::result::Result::Ok(())
             }
         }
     };
@@ -2108,6 +2274,7 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
             ) -> ::livewire::component::Result<()> {
                 self.resolve_legacy_models(data, context).await
             }
+            #async_state
             #(#hooks)*
             #listeners
             #authorize
@@ -2163,6 +2330,34 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
     })
 }
 
+/// Reads a `computed` flag, which is `persist` or `persist = true`.
+fn computed_flag(option: &syn::meta::ParseNestedMeta<'_>) -> syn::Result<bool> {
+    if option.input.peek(Token![=]) {
+        let value: syn::LitBool = option.value()?.parse()?;
+        Ok(value.value())
+    } else {
+        Ok(true)
+    }
+}
+
+/// The cache key a computed property's stored value uses.
+fn computed_key(method: &Method) -> TokenStream2 {
+    if let Some(key) = &method.computed_key {
+        return quote!(::std::string::String::from(#key));
+    }
+
+    let name = method.name.to_string();
+    if method.computed_persist {
+        quote!(::std::format!("lw_computed.{}.{}", context.id, #name))
+    } else {
+        quote!(::std::format!(
+            "lw_computed.{}.{}",
+            <Self as ::livewire::component::LivewireState>::component_name(),
+            #name
+        ))
+    }
+}
+
 /// The method names the trait implements, which an inherent method may also define: the inherent
 /// method wins in method-call syntax, so the generated forwarding calls the component's own.
 fn is_lifecycle(name: &str) -> bool {
@@ -2178,6 +2373,8 @@ fn is_lifecycle(name: &str) -> bool {
             | "destroy"
             | "updating"
             | "updated"
+            | "resolve_state"
+            | "persist_state"
             | "release_token"
             | "listeners"
             | "dispatches"

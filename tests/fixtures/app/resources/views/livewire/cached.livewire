@@ -1,0 +1,28 @@
+<div class="card" data-cached>
+    <h3>Computed cache and lazy rows</h3>
+    <p class="muted">
+        The computed value is stored for 30 seconds; a cache hit does not run the method again. The
+        lazy fields cross the wire as keys, and the pipeline fetches their rows before this view
+        renders.
+    </p>
+    <p>Computed: <strong data-cached-label>{{ cached_label }}</strong></p>
+    <p>Persisted: <strong data-persisted-label>{{ persisted_label }}</strong></p>
+    <p>
+        One:
+        {% if lazy %}
+            <strong data-lazy-one>{{ lazy.title }}</strong>
+        {% else %}
+            <span class="muted" data-lazy-one-empty>no row</span>
+        {% endif %}
+    </p>
+    <p>
+        Many:
+        {% for row in lazy_many %}
+            <strong data-lazy-many>{{ row.title }}</strong>
+        {% else %}
+            <span class="muted" data-lazy-many-empty>empty</span>
+        {% endfor %}
+    </p>
+    <button type="button" wire:click="load" data-load>Load rows</button>
+    <button type="button" wire:click="$refresh" data-refresh>Refresh</button>
+</div>

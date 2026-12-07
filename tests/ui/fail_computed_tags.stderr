@@ -1,0 +1,5 @@
+error: `computed(tags(..))` needs a tagged cache store, which laravel-rust's cache does not provide: remove `tags`
+  --> tests/ui/fail_computed_tags.rs:13:12
+   |
+13 |     pub fn doubled(&self) -> i32 {
+   |            ^^^^^^^

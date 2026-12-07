@@ -159,6 +159,9 @@ pub struct LivewireRequest {
     streams: Mutex<Vec<Stream>>,
     /// Computed property values memoized for this request, keyed by `{component id}:{name}`.
     computed: Mutex<BTreeMap<String, Value>>,
+    /// The computed properties this request calculated rather than read from the cache, so a
+    /// cache hit is not written back and its lifetime is not refreshed.
+    fresh_computed: Mutex<BTreeSet<String>>,
     /// Values the route's persistent middleware resolved, so the batch reuses them.
     persistent: Mutex<Map<String, Value>>,
     /// The HTTP request being handled, so an action can read the signed-in user or a service.
@@ -421,6 +424,20 @@ impl LivewireRequest {
     /// Forgets a computed property, so the next read recomputes it.
     pub fn forget_computed(&self, component: &str, name: &str) {
         Self::lock(&self.computed).remove(&format!("{component}:{name}"));
+        Self::lock(&self.fresh_computed).remove(&format!("{component}:{name}"));
+    }
+
+    /// Records that this request calculated a computed property instead of reading it from the
+    /// cache.
+    pub fn mark_computed_fresh(&self, component: &str, name: &str) {
+        Self::lock(&self.fresh_computed).insert(format!("{component}:{name}"));
+    }
+
+    /// Whether this request calculated a computed property, so its value is worth writing back to
+    /// the cache. A value read from the cache is left alone, keeping its original lifetime.
+    #[must_use]
+    pub fn computed_is_fresh(&self, component: &str, name: &str) -> bool {
+        Self::lock(&self.fresh_computed).contains(&format!("{component}:{name}"))
     }
 
     /// Whether this request already checked the client's checksum-failure allowance. The batch

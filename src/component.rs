@@ -726,6 +726,26 @@ pub trait Component: LivewireState {
         Ok(())
     }
 
+    /// Resolves state the renderer reads, after the actions ran and before the template is hit.
+    ///
+    /// The derive generates this for computed properties with `cache` or `persist`, reading their
+    /// stored value before the render computes one. The default resolves nothing.
+    async fn resolve_state(&mut self, context: &mut ComponentContext) -> Result<()> {
+        let _ = context;
+
+        Ok(())
+    }
+
+    /// Persists state after the render, before the snapshot is written.
+    ///
+    /// The derive generates this for computed properties with `cache` or `persist`, writing the
+    /// value the render computed. The default persists nothing.
+    async fn persist_state(&mut self, context: &mut ComponentContext) -> Result<()> {
+        let _ = context;
+
+        Ok(())
+    }
+
     /// The token a redeployment changes, so a stale browser page is asked to reload.
     fn release_token(&self) -> &'static str {
         "a"

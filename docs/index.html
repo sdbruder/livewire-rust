@@ -86,7 +86,7 @@
     </article>
     <article class="card">
       <h3>Persistence</h3>
-      <p><code>#[livewire(model)]</code> with <code>ModelRef&lt;T&gt;</code> behind the <code>database</code> feature, fetched before render and <code>404</code> on a missing row; list references resolve in one <code>find_many</code> query; pagination over the framework's own paginator, with the four <code>WithPagination</code> actions; computed properties memoized per request.</p>
+      <p><code>#[livewire(model)]</code> with <code>ModelRef&lt;T&gt;</code>, <code>LazyModel&lt;T&gt;</code>, and <code>LazyCollection&lt;T&gt;</code> behind the <code>database</code> feature, fetched before render and <code>404</code> on a missing row; list references resolve in one <code>find_many</code> query; pagination over the framework's own paginator, with the four <code>WithPagination</code> actions; computed properties memoized per request or stored with <code>computed(cache, persist, seconds, key)</code>.</p>
     </article>
     <article class="card">
       <h3>Pages and guards</h3>
@@ -155,10 +155,7 @@
   <div class="table-scroll"><table>
     <thead><tr><th>Gap</th><th>Return / effort</th><th>Consequence</th></tr></thead>
     <tbody>
-      <tr><td><code>computed(cache, persist, seconds, key, tags)</code> is refused at compile time</td><td>medium / high</td><td>computed values memoize per request only</td></tr>
       <tr><td>S3 uploads are server-proxied</td><td>medium / high</td><td>upstream presigns a direct bucket PUT and refuses multiple files; this port streams every upload through the app</td></tr>
-      <tr><td>No full-page <code>lazy</code>/<code>defer</code></td><td>medium / high</td><td>a page component renders its document on the first request</td></tr>
-      <tr><td>No model collection, lazy proxy, or bare model field</td><td>low / high</td><td><code>ModelRef&lt;T&gt;</code> is the only model field form</td></tr>
       <tr><td>Non-optional legacy model fields</td><td>low / high</td><td><code>Option&lt;Post&gt;</code> and <code>Vec&lt;Post&gt;</code> work; a bare <code>Post</code> starts at key zero and needs initialization</td></tr>
       <tr><td>The fixtures cite the pinned PHP sources; no PHP application was executed</td><td>low / high</td><td>protocol shapes are verified against source text, not against an oracle</td></tr>
     </tbody>
@@ -170,10 +167,8 @@
   <h2>What comes next, in order.</h2>
   <p class="section-lede">The same order, as work. Nothing here is a redesign; each item closes a gap the table above or <code>STATUS.md</code> names.</p>
   <ol class="steps">
-    <li><strong>Computed options</strong> — <code>cache</code>, <code>persist</code>, and their keys.</li>
     <li><strong>Direct S3 uploads</strong> — a presigned PUT and the upstream multiple-file refusal.</li>
-    <li><strong>Full-page lazy/defer</strong> — defer the page document, not only an embedded component.</li>
-    <li><strong>Model types</strong> — model collections or bare fields, plus automatic tagged form/upload/paginator fields and legacy direct model fields.</li>
+    <li><strong>Bare model fields</strong> — a non-optional legacy <code>Post</code> field that starts from a real key.</li>
     <li><strong>A PHP oracle run</strong> — regenerate the protocol fixtures from the pinned application, if its dependencies install.</li>
   </ol>
 </div></section>

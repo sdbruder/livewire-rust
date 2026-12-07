@@ -35,6 +35,9 @@ pub fn configure() -> ApplicationBuilder {
             providers.add(LivewireServiceProvider::new(
                 |components: &mut livewire::ComponentRegistry| {
                     components
+                        .register::<crate::livewire::cached::Cached>("cached")
+                        .expect("the cached component is registered once");
+                    components
                         .register::<crate::livewire::counter::Counter>("counter")
                         .expect("the counter component is registered once");
                     components
@@ -49,6 +52,9 @@ pub fn configure() -> ApplicationBuilder {
                     components
                         .register::<crate::livewire::page_demo::PageDemo>("page-demo")
                         .expect("the page component is registered once");
+                    components
+                        .register::<crate::livewire::page_deferred::PageDeferred>("page-deferred")
+                        .expect("the deferred page component is registered once");
                     components
                         .register::<crate::livewire::nested::NestedWrapper>("nested-wrapper")
                         .expect("the wrapper is registered once");

@@ -173,7 +173,7 @@ impl<T: Model> ModelRef<T> {
 ## Deviations, stated
 
 - No PHP ↔ Rust snapshot exchange, so the array envelope is not reproduced.
-- A list of references fetches one row per reference; it does not batch yet.
+- A list of references batches with one `find_many`, and `LazyModel<T>`/`LazyCollection<T>` defer their fetch to the same async pass.
 - `Model::route_key` is not used: a synth fetches by the primary key, as upstream's `mdl` synth does.
 
 ## Tests

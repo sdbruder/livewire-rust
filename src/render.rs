@@ -1622,6 +1622,10 @@ pub async fn update(
         });
     }
 
+    // Resolve async state the template reads — a cached computed value — before the synchronous
+    // render computes anything. Model references already resolved in `hydrate_models` above.
+    component.resolve_state(&mut context).await?;
+
     // The slots the parent passed at mount stay available to every later render of the child.
     let slots = snapshot
         .memo_value("slots")
@@ -1649,6 +1653,9 @@ pub async fn update(
         .filter_map(|(name, mode)| fragment_of(&html, "island", name).map(|fragment| fragment_in_mode(fragment, mode)))
         .map(Value::from)
         .collect();
+
+    // Persist the computed values this render produced, before the snapshot records the state.
+    component.persist_state(&mut context).await?;
 
     component.dehydrate(&mut context)?;
     script_effects(&request, &id, &mut context);

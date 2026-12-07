@@ -5,12 +5,14 @@ use crate::http::handlers::{livewire, page};
 pub fn routes(route: &mut Router) {
     // The feature lab is the application: one page over every capability.
     route.get("/", page::lab);
+    route.get("/livewire/cached", livewire::cached);
     route.get("/livewire/counter", livewire::counter);
     // A form submission that failed validation re-renders the same page, so the route answers POST too.
     route.post("/livewire/counter", livewire::counter);
     route.get("/livewire/counter-pair", livewire::counter_pair);
     route.get("/livewire/profile", livewire::profile);
     route.get("/livewire/deferred", livewire::deferred);
+    route.get("/livewire/page-deferred", page::page_deferred);
     route.get("/livewire/ticker", livewire::ticker);
     route.get("/livewire/nested", livewire::nested);
     route.get("/livewire/post-list", livewire::post_list);

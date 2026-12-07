@@ -7,6 +7,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `#[livewire(computed(cache, persist, seconds, key))]` reads the stored value before the render and
+  writes the value the render computed; `cache` keys by component name, `persist` by component ID,
+  and `tags` is refused because the framework's cache has no tagged stores.
+- `LazyModel<T>` and `LazyCollection<T>` cross the wire as keys and fetch their rows in the update's
+  async phase, one `find_many` for a collection.
+- A page component with `lazy` or `defer` answers with its placeholder in the layout, then renders
+  its body on the update the placeholder asks for.
 - `#[livewire(form)]` fields cross as a tagged `form` tuple; upload fields use the tagged `File` wrapper.
 - `Paginator<T>` fields cross as a `pgn`-tagged value and the demo pages through the wrapper.
 - Legacy direct `Option<Post>` and `Vec<Post>` fields hydrate before the synchronous hook when `legacy_model_binding` is enabled.
