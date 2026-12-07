@@ -4,8 +4,9 @@
 the four client calls, the configured size limit, the preview route, byte and age pruning, and the
 demo with its browser test. An S3 disk presigns a direct PUT, redirects previews to a bucket
 temporary URL, and gets a lifecycle rule from the cleanup command. The direct PUT is single-file
-only, as upstream refuses `multiple` on S3; the upload endpoint's rule check does not run because
-the server never sees the bytes. Streaming is implemented as described below. The configured file
+only, as upstream refuses `multiple` on S3; the bucket must allow the application's origin (CORS)
+for the PUT and the preview GET; the upload endpoint's rule check does not run because the server
+never sees the bytes. Streaming is implemented as described below. The configured file
 rules are enforced before a byte is written on the local path: `required`, `file`, `image`, `mimes`,
 `mimetypes`, `max`, `min`, and `between`; a rule the port does not know is still ignored rather than
 guessed.

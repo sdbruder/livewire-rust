@@ -138,6 +138,10 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
   flag; response middleware adds `Pragma`, `Expires`, and `Cache-Control` headers to that response.
 - **`computed(tags(..))` is refused.** The framework's cache has no tagged stores, so the option is
   a compile error rather than a silently untagged write.
+- **A direct S3 upload keeps the client's extension in its temporary name.** Upstream embeds the
+  original name in a `-meta{base64}-.bin` key; this port uses the same `temporary_name` as the local
+  path, so the preview handler's extension check still works, and the original name is not
+  recoverable from the key.
 
 ## Not implemented yet
 
