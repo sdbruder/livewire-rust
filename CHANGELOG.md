@@ -5,6 +5,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `Testable` starts each mount and update from a fresh request, so a computed value recomputes after a `set`.
+
 ## [0.1.13] 2026-12-07
 
 Async state, direct S3 uploads, and a verified protocol.

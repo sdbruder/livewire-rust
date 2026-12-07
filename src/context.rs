@@ -198,6 +198,28 @@ impl LivewireRequest {
         Some(Context::current()?.local::<Self>())
     }
 
+    /// Clears the request-local state, so an in-process harness starts a fresh request.
+    pub(crate) fn reset(&self) {
+        Self::lock(&self.components).clear();
+        Self::lock(&self.rendering).clear();
+        Self::lock(&self.mounting).clear();
+        self.checksum_checked.store(false, Ordering::Relaxed);
+        self.back_button_cache_disabled.store(false, Ordering::Relaxed);
+        *Self::lock(&self.locale) = None;
+        self.styles_rendered.store(false, Ordering::Relaxed);
+        self.scripts_rendered.store(false, Ordering::Relaxed);
+        Self::lock(&self.rendered_assets).clear();
+        Self::lock(&self.response_assets).clear();
+        Self::lock(&self.mounted_modules).clear();
+        Self::lock(&self.streams).clear();
+        *Self::lock(&self.stream_sink) = None;
+        Self::lock(&self.computed).clear();
+        Self::lock(&self.fresh_computed).clear();
+        Self::lock(&self.persistent).clear();
+        *Self::lock(&self.http) = None;
+        *Self::lock(&self.page) = None;
+    }
+
     fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         mutex.lock().unwrap_or_else(PoisonError::into_inner)
     }

@@ -30,6 +30,7 @@ use serde_json::{Map, Value};
 
 use crate::component::Result;
 use crate::component::{Call, Params};
+use crate::context::LivewireRequest;
 use crate::error::LivewireError;
 use crate::registry::ComponentRegistry;
 use crate::render::{self, Rendered, Updated};
@@ -50,6 +51,9 @@ impl Testable {
     /// Fails when the component is not registered in `registry`, when the caller's component fails
     /// to mount, or when its view renders no single root element.
     pub fn mount(registry: Arc<ComponentRegistry>, name: &str, params: Params) -> Result<Self> {
+        if let Some(request) = LivewireRequest::current() {
+            request.reset();
+        }
         let rendered = render::mount(&registry, name, params, None, Map::new())?;
 
         Ok(Self {
@@ -94,6 +98,9 @@ impl Testable {
     }
 
     async fn apply(&mut self, updates: Map<String, Value>, calls: Vec<Call>) -> Result<&mut Self> {
+        if let Some(request) = LivewireRequest::current() {
+            request.reset();
+        }
         let updated = render::update(&self.registry, &self.snapshot().clone(), updates, calls, None).await?;
 
         if let Some(snapshot) = &updated.snapshot {
