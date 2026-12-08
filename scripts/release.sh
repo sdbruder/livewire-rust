@@ -10,7 +10,7 @@
 # Releases are grouped: run this when the user asks for one or a batch is complete, not after
 # every task.
 #
-# After the publish and Pages checks, the example lab is redeployed from ../laravel-rust
+# After the publish and Pages checks, the example lab is redeployed from ../livewire-rust-live
 # through ../cax21/scripts/update-livewire.sh, so the live demo runs the released version.
 # --no-example skips that step.
 
@@ -105,7 +105,8 @@ say "release v$target points at $sha"
 
 if ((wait)); then
     "$ROOT/scripts/watch.sh" publish "$target" --timeout "$timeout"
-    "$ROOT/scripts/watch.sh" pages --sha "$sha" --timeout "$timeout"
+    say "waiting for the site"
+    wait_until "$timeout" "the site at $SITE" site_answers
 fi
 
 if ((example)); then

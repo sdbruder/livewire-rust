@@ -5,6 +5,20 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.14] 2026-12-08
+
+Documentation for agents, shipped with the crate.
+
+### Added
+
+- `livewire:ai` writes `AGENTS-livewire.md` and the same `SKILL.md` under `.omp/skills/livewire-rust/`
+  and `.claude/skills/livewire-rust/`, so an agent in a project knows the component shape, the async
+  rules, validation, authorization, and the tests before it writes one. An existing `AGENTS.md` is
+  never replaced: the command merges a marked section that points at the new file.
+- The guide ships as Markdown under `docs/`, generated from the site with `scripts/docs-md.py`, so an
+  agent reads the version-matched pages from the cargo registry; `scripts/check.sh` fails when the
+  set is stale.
+
 ### Fixed
 
 - `Testable` starts each mount and update from a fresh request, so a computed value recomputes after a `set`.
