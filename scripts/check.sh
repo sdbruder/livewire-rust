@@ -15,6 +15,13 @@ else
     echo "docs link check skipped: no node"
 fi
 
+if command -v uv >/dev/null 2>&1; then
+    echo "== docs markdown =="
+    uv run --with markdownify --with beautifulsoup4 python scripts/docs-md.py --check
+else
+    echo "docs Markdown drift check skipped: no uv"
+fi
+
 echo "== format =="
 cargo fmt --check
 

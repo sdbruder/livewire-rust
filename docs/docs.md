@@ -51,7 +51,7 @@ livewire-rust = "0.1"
 # livewire-rust = { version = "0.1", features = ["database-sqlite"] }
 ```
 
-The crate is `livewire-rust`; the library it provides is `livewire`, so the first line of a file that uses it is `use livewire::…`. The manifest pins the framework to an exact version; `Cargo.toml` is authoritative.
+The crate ships its documentation as Markdown under `docs/`, so an agent in a project can read the version-matched guide from the cargo registry (`~/.cargo/registry/src/*/livewire-rust-<version>/docs/`). `livewire:ai` adds the skill and a pointer to it. The crate is `livewire-rust`; the library it provides is `livewire`, so the first line of a file that uses it is `use livewire::…`. The manifest pins the framework to an exact version; `Cargo.toml` is authoritative.
 
 ## Register the provider
 
