@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Build and deploy the live lab (../laravel-rust) to the Coolify Service on cax21.
+# Build and deploy the live lab (../livewire-rust-live) to the Coolify Service on cax21.
 #
 # Usage: scripts/deploy-example.sh [--no-build] [--no-deploy] [--check]
 #
 # Env overrides:
-#   APP_DIR      application checkout     (default: ../laravel-rust)
+#   APP_DIR      application checkout     (default: ../livewire-rust-live)
 #   CAX21_REPO   migration repository     (default: ../cax21)
 #   URL          public URL to probe      (default: https://livewire-rust-example.bruder.com.br)
 #
@@ -18,7 +18,7 @@
 
 source "$(dirname "$0")/lib.sh"
 
-app="${APP_DIR:-$ROOT/../laravel-rust}"
+app="${APP_DIR:-$ROOT/../livewire-rust-live}"
 cax21="${CAX21_REPO:-$ROOT/../cax21}"
 update="$cax21/scripts/update-livewire.sh"
 
