@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEFAULT_TIMEOUT="${LW_WAIT_TIMEOUT:-900}"
 CRATES="livewire-rust"
-SITE="https://localdev.it/livewire-rust"
+SITE="https://livewirerust.com"
 EXAMPLE="https://livewire-rust-example.bruder.com.br"
 
 say() {
