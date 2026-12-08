@@ -78,6 +78,7 @@
         <tr><td><code>livewire:convert &lt;name&gt;</code></td><td>Converts between the single-file and module-plus-view forms; <code>--remove-view</code> deletes the leftover view.</td></tr>
         <tr><td><code>livewire:publish [--assets]</code></td><td>Copies the runtime and stubs into <code>public/vendor/livewire</code>; the server then serves the published build.</td></tr>
         <tr><td><code>livewire:stubs</code></td><td>Writes the stubs <code>make:livewire</code> copies, so an application can change them.</td></tr>
+        <tr><td><code>livewire:ai</code></td><td>Writes <code>AGENTS-livewire.md</code> and the same <code>SKILL.md</code> under <code>.omp/skills/livewire-rust/</code> and <code>.claude/skills/livewire-rust/</code>, and merges a marked section into an existing <code>AGENTS.md</code> without replacing it. Options: <code>--force</code>, <code>--path</code>.</td></tr>
         <tr><td><code>livewire:configure-s3-upload-cleanup</code></td><td>Reports the upstream not-an-S3-disk error on another disk; on an S3 disk it adds a one-day lifecycle rule for <code>livewire-tmp/</code> and keeps existing rules.</td></tr>
       </tbody>
     </table></div>

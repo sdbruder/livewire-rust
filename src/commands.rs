@@ -363,6 +363,9 @@ impl Ai {
             console.line(format!("created {}", path.display()));
         }
 
+        let agents = merge_agents(self.path.as_deref())?;
+        console.line(format!("updated {}", agents.display()));
+
         Ok(())
     }
 }
@@ -839,7 +842,7 @@ pub fn plan_ai(base: Option<&Path>) -> Vec<Planned> {
 
     vec![
         Planned {
-            path: root("AGENTS.md"),
+            path: root("AGENTS-livewire.md"),
             contents: crate::ai::AGENTS.to_owned(),
         },
         Planned {
@@ -851,6 +854,47 @@ pub fn plan_ai(base: Option<&Path>) -> Vec<Planned> {
             contents: crate::ai::SKILL.to_owned(),
         },
     ]
+}
+
+/// Adds the livewire-rust section to `AGENTS.md`, keeping everything the project wrote.
+///
+/// A missing file gets the section alone; an existing one is never replaced, and a second run
+/// finds the marker and leaves it alone.
+///
+/// # Errors
+///
+/// Fails when the file cannot be read or written.
+pub fn merge_agents(base: Option<&Path>) -> laravel::Result<PathBuf> {
+    let path = match base {
+        Some(base) => base.join("AGENTS.md"),
+        None => PathBuf::from("AGENTS.md"),
+    };
+
+    let section = crate::ai::POINTER;
+
+    match std::fs::read_to_string(&path) {
+        Ok(existing) if existing.contains(crate::ai::MARKER) => Ok(path),
+        Ok(existing) => {
+            let mut merged = existing;
+            if !merged.ends_with('\n') {
+                merged.push('\n');
+            }
+            merged.push('\n');
+            merged.push_str(section);
+            std::fs::write(&path, merged)
+                .map_err(|error| laravel::Error::msg(format!("{} can't be written: {error}", path.display())))?;
+            Ok(path)
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            std::fs::write(&path, section)
+                .map_err(|error| laravel::Error::msg(format!("{} can't be written: {error}", path.display())))?;
+            Ok(path)
+        }
+        Err(error) => Err(laravel::Error::msg(format!(
+            "{} can't be read: {error}",
+            path.display()
+        ))),
+    }
 }
 
 /// The runtime this crate carries, which `livewire:publish` copies out.
@@ -1157,11 +1201,11 @@ mod tests {
     }
 
     #[test]
-    fn the_ai_plan_writes_the_instructions_and_the_skill() {
+    fn the_ai_plan_writes_the_livewire_owned_file_and_the_skill() {
         let plan = plan_ai(Some(Path::new("/tmp/project")));
 
         assert_eq!(plan.len(), 3);
-        assert_eq!(plan[0].path, PathBuf::from("/tmp/project/AGENTS.md"));
+        assert_eq!(plan[0].path, PathBuf::from("/tmp/project/AGENTS-livewire.md"));
         assert_eq!(
             plan[1].path,
             PathBuf::from("/tmp/project/.omp/skills/livewire-rust/SKILL.md")
@@ -1173,5 +1217,26 @@ mod tests {
         assert!(plan[0].contents.contains("livewire-rust"));
         assert!(plan[1].contents.starts_with("---\nname: livewire-rust"));
         assert_eq!(plan[1].contents, plan[2].contents);
+    }
+
+    #[test]
+    fn merging_agents_keeps_the_project_instructions() {
+        let base = std::env::temp_dir().join(format!("livewire-ai-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).expect("a temp dir");
+
+        let agents = base.join("AGENTS.md");
+        std::fs::write(&agents, "# Project rules\n\nUse tabs.\n").expect("the project file");
+
+        merge_agents(Some(&base)).expect("the merge");
+        let merged = std::fs::read_to_string(&agents).expect("the merged file");
+
+        assert!(merged.starts_with("# Project rules\n\nUse tabs.\n"));
+        assert!(merged.contains(crate::ai::MARKER));
+
+        merge_agents(Some(&base)).expect("a second merge");
+        assert_eq!(std::fs::read_to_string(&agents).expect("the file"), merged);
+
+        std::fs::remove_dir_all(&base).expect("cleanup");
     }
 }
