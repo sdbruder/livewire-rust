@@ -25,4 +25,8 @@ jobs:
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
           test -n "$COOLIFY_TOKEN" || { echo "COOLIFY_TOKEN is not set"; exit 1; }
-          curl -fsS "https://coolify.bruder.com.br/api/v1/deploy?uuid=t9atjbiqgugmsjt7rylaannk&token=$COOLIFY_TOKEN"
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $COOLIFY_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"uuid":"t9atjbiqgugmsjt7rylaannk"}' \
+            "https://coolify.bruder.com.br/api/v1/deploy"

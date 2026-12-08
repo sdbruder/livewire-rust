@@ -1,14 +1,14 @@
 # Livewire for Rust
 
 [![CI](https://github.com/sdbruder/livewire-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/sdbruder/livewire-rust/actions/workflows/ci.yml)
-[![Docs](https://img.shields.io/badge/docs-localdev.it%2Flivewire--rust-fb70a9)](https://localdev.it/livewire-rust/)
+[![Docs](https://img.shields.io/badge/docs-livewirerust.com-fb70a9)](https://livewirerust.com/)
 
 Server-rendered reactive components for [Laravel for Rust](https://laravel.com/rust). This crate is
 the server half of a port of [Livewire](https://livewire.laravel.com) 4.x, pinned to the upstream
 commit `e8ffabe`; the browser runtime under `js/` and `dist/` is Livewire's own and is reused
 unchanged.
 
-The documentation site is at <https://localdev.it/livewire-rust/>, and its source is `docs/`. A deployed example plays
+The documentation site is at <https://livewirerust.com/>, and its source is `docs/`. A deployed example plays
 through every capability at <https://livewire-rust-example.bruder.com.br/>. What is tested is in `STATUS.md`; the
 release notes are in `CHANGELOG.md`; the site's overview states what is included, what remains, and what differs
 from PHP by design.
