@@ -40,6 +40,7 @@ done
 
 need coolify
 need git
+need jq
 
 say "checking docs links"
 runner=""
@@ -72,8 +73,8 @@ fi
 if ((wait)); then
     say "deploying the Coolify app"
     coolify deploy uuid "$COOLIFY_APP" >/dev/null
-    say "waiting for the site"
-    wait_until "$timeout" "the site at $SITE" site_answers
+    say "waiting for the deployment"
+    wait_until "$timeout" "the Coolify deployment" deployment_ok
 fi
 
 code="$(curl -sS -o /tmp/livewire-rust-site.html -w '%{http_code}' "$SITE/index.html?cachebust=$(date +%s)")"

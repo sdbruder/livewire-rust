@@ -75,3 +75,16 @@ site_answers() {
     code="$(curl -sS -o /dev/null -w '%{http_code}' "$SITE/index.html?cachebust=$(date +%s)")"
     [[ "$code" == "200" ]]
 }
+
+# deployment_ok
+# True when the newest Coolify deployment for the app has finished; fails on a failed one.
+# The old site keeps answering while a deployment runs, so the probe must wait for this.
+deployment_ok() {
+    local status
+    status="$(coolify app deployments list "$COOLIFY_APP" --format json 2>/dev/null | jq -r '.[0].status // empty')"
+    case "$status" in
+        finished) return 0 ;;
+        failed) die "the Coolify deployment failed" ;;
+        *) return 1 ;;
+    esac
+}
