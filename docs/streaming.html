@@ -18,7 +18,7 @@
 <header class="site"><div class="wrap">
   <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#7c3aed"/></svg><span>livewire<span class="brand-dim">·rust</span></span></a>
   <nav class="site">
-    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://livewire-rust-example.bruder.com.br/">Live example ↗</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://example.livewirerust.com/">Live example ↗</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
     <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
   </nav>
 </div></header>
@@ -60,7 +60,7 @@
 <span class="w">        </span><span class="p">}</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="p">}</span></code></pre></div>
-  <div class="live"><header><span>Live example</span><a href="https://livewire-rust-example.bruder.com.br/examples/streamer" target="_blank" rel="noopener">open ↗</a></header><iframe title="An action that streams HTML" src="https://livewire-rust-example.bruder.com.br/examples/streamer" height="320" loading="lazy"></iframe></div>
+  <div class="live"><header><span>Live example</span><a href="https://example.livewirerust.com/examples/streamer" target="_blank" rel="noopener">open ↗</a></header><iframe title="An action that streams HTML" src="https://example.livewirerust.com/examples/streamer" height="320" loading="lazy"></iframe></div>
 </div>
 <p class="muted">Run the action and watch the lines arrive as frames before the final snapshot finishes the response.</p>
 <p>A streamed response is the normal update response with frames in front of it. The server collects what the action streamed, writes each frame, then writes the payload a plain answer would have carried. The client reads the frames while the body arrives and parses the payload as usual, so nothing about the snapshot or the protocol changes: streaming is a transport choice.</p>

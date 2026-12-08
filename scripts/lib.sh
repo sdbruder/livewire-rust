@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEFAULT_TIMEOUT="${LW_WAIT_TIMEOUT:-900}"
 CRATES="livewire-rust"
 SITE="https://livewirerust.com"
-EXAMPLE="https://livewire-rust-example.bruder.com.br"
+EXAMPLE="https://example.livewirerust.com"
 
 say() {
     printf '== %s\n' "$*"
