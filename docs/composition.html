@@ -18,7 +18,7 @@
 <header class="site"><div class="wrap">
   <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#7c3aed"/></svg><span>livewire<span class="brand-dim">·rust</span></span></a>
   <nav class="site">
-    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://example.livewirerust.com/">Live example ↗</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a href="index.html">Overview</a><a href="docs.html">Docs</a><a href="reference.html">Reference</a><a href="https://live.livewirerust.com/">Live example ↗</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
     <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
   </nav>
 </div></header>
@@ -55,7 +55,7 @@
     <span class="p">&lt;</span><span class="nt">h2</span><span class="p">&gt;</span>Posts<span class="p">&lt;/</span><span class="nt">h2</span><span class="p">&gt;</span>
     <span class="p">&lt;</span><span class="nt">livewire:post-row</span> <span class="na">:post</span><span class="o">=</span><span class="s">"post"</span> <span class="na">wire:key</span><span class="o">=</span><span class="s">"post-</span><span class="cp">{{</span> <span class="nv">post.id</span> <span class="cp">}}</span><span class="s">"</span> <span class="p">/&gt;</span>
 <span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span></code></pre></div>
-  <div class="live"><header><span>Live example</span><a href="https://example.livewirerust.com/examples/nested" target="_blank" rel="noopener">open ↗</a></header><iframe title="A parent with a reactive child" src="https://example.livewirerust.com/examples/nested" height="350" loading="lazy"></iframe></div>
+  <div class="live"><header><span>Live example</span><a href="https://live.livewirerust.com/examples/nested" target="_blank" rel="noopener">open ↗</a></header><iframe title="A parent with a reactive child" src="https://live.livewirerust.com/examples/nested" height="350" loading="lazy"></iframe></div>
 </div>
 <p class="muted">Bump the parent and watch the child re-render; the parent passes the prop, the child skips while it is unchanged.</p>
 <p>A parent's template renders its children as it renders itself. The server mounts each child, records it in the parent's <code>memo.children</code>, and injects the child's own <code>wire:id</code>, <code>wire:snapshot</code>, and <code>wire:effects</code> attributes. A later update of the parent does not mount those children again: it emits a stub with the child's ID, so the browser morphs the child in place and the child keeps its state.</p>
@@ -110,7 +110,7 @@
 <pre><code class="language-json"><span class="p">{</span><span class="nt">"skip"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"n3Pq8sVtY2bKcW7hJ5Lm"</span><span class="p">}</span></code></pre>
     <p>A field marked <code>#[livewire(modelable)]</code> binds to a parent value. The parent writes <code>wire:model="name"</code> on the child tag; the server records <code>memo.bindings</code> and <code>bindingsDirectives</code>, injects <code>x-model</code>/<code>x-modelable</code> into the child's root, seeds the field from the parent on mount, and takes a parent value committed in the same batch. Alpine keeps both sides in step between requests.</p>
 <pre><code class="language-html"><span class="p">&lt;</span><span class="nt">livewire:modelable-field</span> <span class="na">wire:model</span><span class="o">=</span><span class="s">"name"</span> <span class="na">wire:key</span><span class="o">=</span><span class="s">"field"</span> <span class="p">/&gt;</span></code></pre>
-    <p>The demo renders a bound pair live at <a href="https://example.livewirerust.com/livewire/modelable">/livewire/modelable ↗</a>.</p>
+    <p>The demo renders a bound pair live at <a href="https://live.livewirerust.com/livewire/modelable">/livewire/modelable ↗</a>.</p>
 
     <h2 id="lazy">Lazy and deferred components</h2>
     <p>Mark the component's <code>#[component]</code> attribute. The first render is a placeholder: one empty root element carrying <code>wire:init="__lazyLoad"</code> and a memo flag that says the component has not loaded.</p>
