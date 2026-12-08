@@ -152,6 +152,10 @@
       <p><code>make:livewire</code> with its four generation modes, <code>livewire:config</code>, <code>:form</code>, <code>:layout</code>, <code>:convert</code>, <code>:publish</code>, <code>:stubs</code>, <code>:configure-s3-upload-cleanup</code>, and the <code>Testable</code> harness that mounts, sets, calls, and asserts without HTTP.</p>
     </article>
     <article class="card">
+      <h3>Documentation for agents</h3>
+      <p>The guide ships as Markdown inside the crate, so an agent working in a project reads the version-matched pages from the cargo registry, the same way it reads Laravel Rust's own docs. <code>livewire:ai</code> writes an <code>AGENTS-livewire.md</code> and a project skill for omp and Claude Code, so the component shape, the async rules, and the tests are at hand before the first line is written.</p>
+    </article>
+    <article class="card">
       <h3>The browser runtime</h3>
       <p>Upstream's runtime, vendored and built deterministically, with its Vitest suite intact. Normal, CSP, and minified bundles and their maps are served by the crate; <code>inject_assets</code> never doubles an explicit helper.</p>
     </article>
