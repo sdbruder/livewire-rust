@@ -15,6 +15,9 @@ else
     echo "docs link check skipped: no node"
 fi
 
+echo "== sitemap =="
+python3 scripts/sitemap.py --check
+
 if command -v uv >/dev/null 2>&1; then
     echo "== docs markdown =="
     uv run --with markdownify --with beautifulsoup4 python scripts/docs-md.py --check
