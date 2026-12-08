@@ -3,26 +3,38 @@
 
     python3 scripts/sitemap.py
 
-Every `*.html` except `404.html` becomes a URL; its `<lastmod>` is the file's
-modification date, so a page that changes is stamped without hand editing.
+Every `*.html` except `404.html` becomes a URL; its `<lastmod>` is the date of
+the page's last commit, so a fresh clone, a rebase or a checkout stamps the same
+values and `--check` stays meaningful.
 
 `--check` writes nothing and fails when the committed copy is stale;
 `scripts/check.sh` runs it.
 """
 
+import subprocess
 import sys
-from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "docs"
 BASE = "https://livewirerust.com"
 
 
+def last_modified(page: Path) -> str:
+    """The date of the page's last commit, or the empty string when it is untracked."""
+    result = subprocess.run(
+        ["git", "-C", str(ROOT.parent), "log", "-1", "--format=%cs", "--", str(page.relative_to(ROOT.parent))],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.stdout.strip()
+
+
 def sitemap() -> str:
     pages = sorted(page for page in ROOT.glob("*.html") if page.name != "404.html")
     urls = "".join(
         f"  <url><loc>{BASE}/{'' if page.name == 'index.html' else page.name}</loc>"
-        f"<lastmod>{datetime.fromtimestamp(page.stat().st_mtime).date().isoformat()}</lastmod></url>\n"
+        f"<lastmod>{last_modified(page)}</lastmod></url>\n"
         for page in pages
     )
     return (
