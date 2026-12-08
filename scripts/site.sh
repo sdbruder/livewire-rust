@@ -38,7 +38,7 @@ while (($#)); do
     esac
 done
 
-need gh
+need coolify
 need git
 
 say "checking docs links"
@@ -70,11 +70,10 @@ else
 fi
 
 if ((wait)); then
-    say "waiting for the Pages build"
-    wait_until "$timeout" "the Pages build for $sha" pages_build_for "$sha"
-    report="$(gh api repos/sdbruder/livewire-rust/pages/builds/latest --jq '.status + " " + .commit[0:7]')"
-    say "pages: $report"
-    [[ "$report" == built* ]] || die "Pages finished as $report"
+    say "deploying the Coolify app"
+    coolify deploy uuid "$COOLIFY_APP" >/dev/null
+    say "waiting for the site"
+    wait_until "$timeout" "the site at $SITE" site_answers
 fi
 
 code="$(curl -sS -o /tmp/livewire-rust-site.html -w '%{http_code}' "$SITE/index.html?cachebust=$(date +%s)")"

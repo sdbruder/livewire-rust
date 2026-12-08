@@ -8,6 +8,7 @@ DEFAULT_TIMEOUT="${LW_WAIT_TIMEOUT:-900}"
 CRATES="livewire-rust"
 SITE="https://livewirerust.com"
 EXAMPLE="https://example.livewirerust.com"
+COOLIFY_APP="t9atjbiqgugmsjt7rylaannk"
 
 say() {
     printf '== %s\n' "$*"
@@ -67,14 +68,10 @@ run_completed() {
     [[ "$(gh_run_field "$workflow" status)" == "completed" ]]
 }
 
-# pages_build_for <sha-prefix>
-# True when the latest Pages build has finished (built or errored) for the prefix.
-pages_build_for() {
-    local prefix="$1" line status commit
-    line="$(gh api repos/sdbruder/livewire-rust/pages/builds/latest --jq '.status + " " + .commit' 2>/dev/null)" || return 1
-    status="${line%% *}"
-    commit="${line#* }"
-
-    [[ "$status" == "built" || "$status" == "errored" ]] || return 1
-    [[ -z "$prefix" || "$commit" == "$prefix"* ]]
+# site_answers
+# True when the Coolify site answers the current index with 200.
+site_answers() {
+    local code
+    code="$(curl -sS -o /dev/null -w '%{http_code}' "$SITE/index.html?cachebust=$(date +%s)")"
+    [[ "$code" == "200" ]]
 }

@@ -1,0 +1,28 @@
+name: Deploy docs
+
+# livewirerust.com is the Coolify app livewire-rust-docs, built from this repository's docs/.
+# Coolify is not wired to the GitHub push, so this action asks it to deploy whenever the docs
+# change. Set the COOLIFY_TOKEN secret to a Coolify API token that can deploy applications.
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy livewirerust.com
+        env:
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          test -n "$COOLIFY_TOKEN" || { echo "COOLIFY_TOKEN is not set"; exit 1; }
+          curl -fsS "https://coolify.bruder.com.br/api/v1/deploy?uuid=t9atjbiqgugmsjt7rylaannk&token=$COOLIFY_TOKEN"
