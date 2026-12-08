@@ -146,6 +146,7 @@ fn the_counter_adds() {
 
 ## Reference
 
+- Shipped guide: `~/.cargo/registry/src/*/livewire-rust-<version>/docs/*.md` (version-matched)
 - Docs: https://livewirerust.com/
 - Recipes: https://livewirerust.com/recipes.html
 - Live examples: https://live.livewirerust.com/

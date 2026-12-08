@@ -45,6 +45,7 @@ impl Counter {
 ## Where the details are
 
 - Skill: `.omp/skills/livewire-rust/SKILL.md` and `.claude/skills/livewire-rust/SKILL.md`
+- Shipped guide: `~/.cargo/registry/src/*/livewire-rust-<version>/docs/*.md`
 - Docs: https://livewirerust.com/
 - Recipes (real patterns beside live examples): https://livewirerust.com/recipes.html
 - Live examples: https://live.livewirerust.com/
