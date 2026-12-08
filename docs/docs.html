@@ -169,8 +169,9 @@ cargo<span class="w"> </span>add<span class="w"> </span>livewire-rust<span class
 <pre><code>laravel make:livewire counter            <span class="muted"># module and .livewire view</span>
 laravel make:livewire pages.posts --mfc  <span class="muted"># module beside a view file</span>
 laravel livewire:config                  <span class="muted"># print the resolved configuration</span>
-laravel livewire:publish --assets        <span class="muted"># serve the runtime from public/</span></code></pre>
-    <p><code>livewire:make</code> is an alias of <code>make:livewire</code>. The rest are in the <a href="reference.html#commands">reference</a>.</p>
+laravel livewire:publish --assets        <span class="muted"># serve the runtime from public/</span>
+laravel livewire:ai                      <span class="muted"># AGENTS.md and a skill for agents</span></code></pre>
+    <p><code>livewire:make</code> is an alias of <code>make:livewire</code>. <code>livewire:ai</code> writes an <code>AGENTS.md</code> and the same <code>SKILL.md</code> under <code>.omp/skills/livewire-rust/</code> and <code>.claude/skills/livewire-rust/</code>, so an agent in the project knows the component shape, the wire contract, the async rules, and the tests before it writes one. The rest are in the <a href="reference.html#commands">reference</a>.</p>
 
     <h2>Test it</h2>
     <p>The crate ships the same path the browser takes: an application test renders the page, reads the snapshot out of the HTML, and posts an update to the real endpoint.</p>

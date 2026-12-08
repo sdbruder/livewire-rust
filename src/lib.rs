@@ -56,6 +56,7 @@
 
 extern crate self as livewire;
 
+pub mod ai;
 pub mod assets;
 pub mod checksum;
 pub mod commands;

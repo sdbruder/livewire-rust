@@ -105,6 +105,7 @@ where
         app.commands().add::<crate::commands::Convert>();
         app.commands().add::<crate::commands::Publish>();
         app.commands().add::<crate::commands::Stubs>();
+        app.commands().add::<crate::commands::Ai>();
 
         app.middleware().append(RememberPage);
         app.middleware().append(DisableBackButtonCache);

@@ -197,6 +197,23 @@ pub struct Stubs {
     pub path: Option<PathBuf>,
 }
 
+/// Publishes agent instructions and a skill for writing Livewire components.
+///
+/// The application gets a short `AGENTS.md` and the same skill under `.omp/skills/` and
+/// `.claude/skills/`, so an agent working in the project knows the component shape, the wire
+/// contract, the async rules, and the tests before it writes one.
+#[derive(Debug, clap::Parser)]
+#[command(name = "livewire:ai", about = "Publish agent instructions and a skill for Livewire")]
+pub struct Ai {
+    /// Replace files that already exist.
+    #[arg(long)]
+    pub force: bool,
+
+    /// Write into this directory instead of the application's own.
+    #[arg(long)]
+    pub path: Option<PathBuf>,
+}
+
 #[laravel::console::command]
 impl MakeLivewire {
     async fn handle(self, console: &mut Console, config: Section<LivewireConfig>) -> laravel::Result<()> {
@@ -330,6 +347,20 @@ impl Stubs {
 
         for path in &written {
             console.line(format!("published {}", path.display()));
+        }
+
+        Ok(())
+    }
+}
+
+#[laravel::console::command]
+impl Ai {
+    async fn handle(self, console: &mut Console) -> laravel::Result<()> {
+        let plan = plan_ai(self.path.as_deref());
+        let written = write(&plan, self.force)?;
+
+        for path in &written {
+            console.line(format!("created {}", path.display()));
         }
 
         Ok(())
@@ -798,6 +829,30 @@ pub fn plan_stubs(base: Option<&Path>) -> Vec<Planned> {
     ]
 }
 
+/// The files `livewire:ai` writes: the instructions and the skill for two harnesses.
+#[must_use]
+pub fn plan_ai(base: Option<&Path>) -> Vec<Planned> {
+    let root = |path: &str| match base {
+        Some(base) => base.join(path),
+        None => PathBuf::from(path),
+    };
+
+    vec![
+        Planned {
+            path: root("AGENTS.md"),
+            contents: crate::ai::AGENTS.to_owned(),
+        },
+        Planned {
+            path: root(".omp/skills/livewire-rust/SKILL.md"),
+            contents: crate::ai::SKILL.to_owned(),
+        },
+        Planned {
+            path: root(".claude/skills/livewire-rust/SKILL.md"),
+            contents: crate::ai::SKILL.to_owned(),
+        },
+    ]
+}
+
 /// The runtime this crate carries, which `livewire:publish` copies out.
 static DIST: laravel::embed::Embedded = laravel::embed!("dist");
 
@@ -1099,5 +1154,24 @@ mod tests {
         assert!(plan[0].contents.contains("//! The `post-editor` component."));
         assert!(plan[0].contents.contains("pub struct PostEditor"));
         assert!(!plan[0].contents.contains("sergio"));
+    }
+
+    #[test]
+    fn the_ai_plan_writes_the_instructions_and_the_skill() {
+        let plan = plan_ai(Some(Path::new("/tmp/project")));
+
+        assert_eq!(plan.len(), 3);
+        assert_eq!(plan[0].path, PathBuf::from("/tmp/project/AGENTS.md"));
+        assert_eq!(
+            plan[1].path,
+            PathBuf::from("/tmp/project/.omp/skills/livewire-rust/SKILL.md")
+        );
+        assert_eq!(
+            plan[2].path,
+            PathBuf::from("/tmp/project/.claude/skills/livewire-rust/SKILL.md")
+        );
+        assert!(plan[0].contents.contains("livewire-rust"));
+        assert!(plan[1].contents.starts_with("---\nname: livewire-rust"));
+        assert_eq!(plan[1].contents, plan[2].contents);
     }
 }
