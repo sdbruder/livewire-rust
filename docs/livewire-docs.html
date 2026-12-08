@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Getting started — livewire·rust</title>
 <meta name="description" content="Install livewire-rust in a Laravel Rust application, register the provider, write a component and its Jinja view, serve a page, and test the result.">
-<link rel="canonical" href="https://livewirerust.com/docs.html">
-<meta property="og:url" content="https://livewirerust.com/docs.html">
+<link rel="canonical" href="https://livewirerust.com/livewire-docs.html">
+<meta property="og:url" content="https://livewirerust.com/livewire-docs.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Getting started — livewire·rust">
 <meta property="og:description" content="From an empty application to an interactive component in four files.">
@@ -18,14 +18,14 @@
 <header class="site"><div class="wrap">
   <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 8l8-5 8 5v8l-8 5-8-5z" stroke="currentColor" stroke-width="1.6" opacity=".55"/><circle cx="12" cy="12" r="2.6" fill="#7c3aed"/></svg><span>livewire<span class="brand-dim">·rust</span></span></a>
   <nav class="site">
-    <a href="index.html">Overview</a><a href="docs.html" aria-current="page">Docs</a><a href="reference.html">Reference</a><a href="https://live.livewirerust.com/">Live example ↗</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
-    <a class="btn primary nav-cta" href="docs.html#install">Get started</a>
+    <a href="index.html">Overview</a><a href="livewire-docs.html" aria-current="page">Docs</a><a href="livewire-reference.html">Reference</a><a href="https://live.livewirerust.com/">Live example ↗</a><a href="https://github.com/sdbruder/livewire-rust">GitHub ↗</a>
+    <a class="btn primary nav-cta" href="livewire-docs.html#install">Get started</a>
   </nav>
 </div></header>
 <div class="wrap docs-layout">
   <aside class="toc">
     <p class="toc-title">Guide</p>
-    <a href="docs.html" aria-current="page">Getting started</a>
+    <a href="livewire-docs.html" aria-current="page">Getting started</a>
     <a href="components.html">Components</a>
     <a href="actions.html">Actions &amp; validation</a>
     <a href="composition.html">Composition</a>
@@ -44,7 +44,7 @@
     <a href="security.html">Security</a>
     <a href="troubleshooting.html">Troubleshooting</a>
     <a href="internals.html">Protocol internals</a>
-    <a href="reference.html">Reference</a>
+    <a href="livewire-reference.html">Reference</a>
   </aside>
   <article class="prose">
     <h1>Getting started</h1>
@@ -171,7 +171,7 @@ laravel make:livewire pages.posts --mfc  <span class="muted"># module beside a v
 laravel livewire:config                  <span class="muted"># print the resolved configuration</span>
 laravel livewire:publish --assets        <span class="muted"># serve the runtime from public/</span>
 laravel livewire:ai                      <span class="muted"># AGENTS-livewire.md and a skill</span></code></pre>
-    <p><code>livewire:make</code> is an alias of <code>make:livewire</code>. <code>livewire:ai</code> writes <code>AGENTS-livewire.md</code> and the same <code>SKILL.md</code> under <code>.omp/skills/livewire-rust/</code> and <code>.claude/skills/livewire-rust/</code>, so an agent in the project knows the component shape, the wire contract, the async rules, and the tests before it writes one. An existing <code>AGENTS.md</code> is never replaced: the command merges a marked section that points at the new file, and a second run leaves it alone. The rest are in the <a href="reference.html#commands">reference</a>.</p>
+    <p><code>livewire:make</code> is an alias of <code>make:livewire</code>. <code>livewire:ai</code> writes <code>AGENTS-livewire.md</code> and the same <code>SKILL.md</code> under <code>.omp/skills/livewire-rust/</code> and <code>.claude/skills/livewire-rust/</code>, so an agent in the project knows the component shape, the wire contract, the async rules, and the tests before it writes one. An existing <code>AGENTS.md</code> is never replaced: the command merges a marked section that points at the new file, and a second run leaves it alone. The rest are in the <a href="livewire-reference.html#commands">reference</a>.</p>
 
     <h2>Test it</h2>
     <p>The crate ships the same path the browser takes: an application test renders the page, reads the snapshot out of the HTML, and posts an update to the real endpoint.</p>
@@ -192,7 +192,7 @@ laravel livewire:ai                      <span class="muted"># AGENTS-livewire.m
     <p>Single components can also be driven directly through the testing harness, which mounts, runs an action, and asserts on the result: <code>assert_set</code>, <code>assert_see</code>, <code>assert_dont_see</code>, <code>assert_dispatched</code>, <code>assert_redirected_to</code>.</p>
 
     <h2>Configuration</h2>
-    <p>Every setting has the upstream default. An application overrides any of them with a <code>LivewireConfig</code> section in its own configuration; without one, <code>LivewireConfig::of</code> returns the defaults. The full table is in the <a href="reference.html#config">reference</a>.</p>
+    <p>Every setting has the upstream default. An application overrides any of them with a <code>LivewireConfig</code> section in its own configuration; without one, <code>LivewireConfig::of</code> returns the defaults. The full table is in the <a href="livewire-reference.html#config">reference</a>.</p>
 
     <div class="actions">
       <a class="btn primary" href="components.html">Components</a>
