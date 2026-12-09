@@ -10,7 +10,7 @@ publish = false
 name = "app"
 
 [dependencies]
-laravel-rust = { version = "0.2", features = ["database-sqlite", "s3"] }
+laravel-rust = { version = "0.3", features = ["database-sqlite", "s3"] }
 # Local working tree while the next grouped release is prepared.
 livewire-rust = { path = "../../..", features = ["database-sqlite", "s3"] }
 futures-util = "0.3"
