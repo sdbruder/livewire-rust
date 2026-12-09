@@ -1,0 +1,4 @@
+# The site is the HTML under docs/. The Markdown beside it is the agent guide shipped in the crate;
+# Jekyll would parse its Liquid examples as tags and fail, so it stays out of the Pages build.
+exclude:
+  - "*.md"
