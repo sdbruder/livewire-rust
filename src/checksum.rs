@@ -168,8 +168,7 @@ mod tests {
 
     #[test]
     fn the_limit_is_ten_failures_in_ten_minutes() {
-        assert_eq!(limit().max(), MAX_FAILURES);
-        assert_eq!(limit().millis(), 600_000);
+        assert_eq!(limit(), Limit::per(10, 600.seconds()));
     }
 
     #[test]
