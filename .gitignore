@@ -5,4 +5,5 @@
 /playwright-report
 /blob-report
 /package.json.bak
+/artifacts
 .DS_Store
