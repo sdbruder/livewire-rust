@@ -2,7 +2,7 @@
 
 A snapshot of the demo application's routes, components, views, models, and migrations, kept here
 so `npx playwright test` and the CI browser job have a server to run. It is not the documented
-example; `../laravel-rust` is. Update this snapshot when a browser test needs markup or behavior it
+example; `../livewire-rust-live` is. Update this snapshot when a browser test needs markup or behavior it
 does not yet carry.
 
 `scripts/e2e-db.sh` migrates and seeds an isolated SQLite database at

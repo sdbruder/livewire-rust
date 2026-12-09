@@ -93,7 +93,7 @@
       <tbody>
         <tr><td>An <code>X-Livewire</code> header, any value</td><td><code>404</code>, empty body</td></tr>
         <tr><td>A content type starting with <code>application/json</code></td><td><code>404</code>, empty body</td></tr>
-        <tr><td>A valid session CSRF token: <code>_token</code> in the JSON body, or a token header</td><td><code>419</code> from the framework's CSRF middleware</td></tr>
+        <tr><td>A valid session CSRF token: <code>_token</code> in the JSON body, or a token header</td><td><code>403</code> with <code>X-CSRF-Error: token-mismatch</code> from the framework's CSRF middleware</td></tr>
         <tr><td>A JSON body no larger than <code>payload.max_size</code></td><td><code>500</code>, with the configured limit named</td></tr>
         <tr><td>At least one component, each with a string <code>snapshot</code>, an object <code>updates</code>, and an array <code>calls</code></td><td><code>404</code>, empty body</td></tr>
       </tbody>

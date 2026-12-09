@@ -5,6 +5,17 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.15] 2026-12-09
+
+Laravel Rust 0.3.0.
+
+### Changed
+
+- The framework pin moves from `=0.2.0` to `=0.3.0`, so an application must run Laravel Rust
+  0.3.0 beside the crate. The 0.2 line still gets 0.1.14 from the registry.
+- A missing or stale CSRF token on the update endpoint now answers `403` with
+  `X-CSRF-Error: token-mismatch`, the framework's 0.3.0 behaviour, instead of `419`.
+
 ## [0.1.14] 2026-12-08
 
 Documentation for agents, shipped with the crate.

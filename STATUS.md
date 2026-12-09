@@ -6,7 +6,7 @@ A Rust port of Livewire 4.x's server for Laravel for Rust, from the pinned upstr
 This file records what is built, what is verified, and what is still missing. It is deliberately
 specific: every claim below has a test or a command behind it.
 
-A proof path written `tests/…` names the demo application's suite (`../laravel-rust/tests/…`),
+A proof path written `tests/…` names the demo application's suite (`../livewire-rust-live/tests/…`),
 where the HTTP-level proofs live. The crate's own integration tests are
 `tests/{protocol,models,forms,validation,async_actions,macro_contract}.rs` and `tests/ui`.
 
@@ -16,7 +16,7 @@ A page renders `<div wire:id=… wire:name=… wire:key=… wire:snapshot=… wi
 `.livewire` template, the browser runtime posts that snapshot back to the application-specific
 endpoint, the server verifies it, rebuilds the typed component, runs properties and actions, and
 answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
-`../laravel-rust` proves it, and `../laravel-rust/tests/livewire.rs` exercises every path in-process.
+`../livewire-rust-live` proves it, and `../livewire-rust-live/tests/livewire.rs` exercises every path in-process.
 
 | Area | State | Proof |
 | --- | --- | --- |
@@ -160,7 +160,7 @@ cargo clippy --workspace --all-targets
 npm ci && npm run test:run && npm run build
 
 # the application
-cd ../laravel-rust
+cd ../livewire-rust-live
 cargo test --all-targets
 cargo run            # then open http://127.0.0.1:8000/livewire/counter
 

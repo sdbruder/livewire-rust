@@ -43,7 +43,7 @@ The page publishes the address it used as `data-update-uri` on the script tag an
 | --- | --- |
 | An `X-Livewire` header, any value | `404`, empty body |
 | A content type starting with `application/json` | `404`, empty body |
-| A valid session CSRF token: `_token` in the JSON body, or a token header | `419` from the framework's CSRF middleware |
+| A valid session CSRF token: `_token` in the JSON body, or a token header | `403` with `X-CSRF-Error: token-mismatch` from the framework's CSRF middleware |
 | A JSON body no larger than `payload.max_size` | `500`, with the configured limit named |
 | At least one component, each with a string `snapshot`, an object `updates`, and an array `calls` | `404`, empty body |
 

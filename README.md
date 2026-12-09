@@ -64,7 +64,7 @@ A page then renders it with `{{ livewire("counter", {"count": 5}) }}`, and the r
 styles and scripts. The runtime posts each interaction back to `/livewire-<hash>/update`, where the
 server verifies the signed snapshot, runs the component, and answers with new markup and effects.
 
-`../laravel-rust` is a working application with a `counter` component on `/livewire/counter`;
+`../livewire-rust-live` is a working application with a `counter` component on `/livewire/counter`;
 `tests/livewire.rs` there exercises every protocol path.
 
 ## Features
