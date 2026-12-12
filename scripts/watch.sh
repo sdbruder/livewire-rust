@@ -4,10 +4,10 @@
 # Usage: scripts/watch.sh <mode> [argument] [--timeout N] [--sha SHA]
 #   status            print versions, latest runs, and live URLs (no waiting)
 #   ci                wait for the latest ci run (optionally for --sha) and report its conclusion
-#   pages             wait for the latest Pages build (optionally for --sha) and report it
+#   pages             wait for the live docs site (optionally for --sha) and report it
 #   publish [VERSION] wait for the release workflow for vVERSION (default: the manifest version)
 #   crates [VERSION]  wait until crates.io publishes VERSION (default: the manifest version)
-#   all               wait for ci and Pages on HEAD, then print status
+#   all               wait for ci and the live site on HEAD, then print status
 #
 # Exit status is non-zero when the watched run failed or the timeout elapsed.
 # Timeout defaults to LW_WAIT_TIMEOUT, 900 seconds.
@@ -89,11 +89,14 @@ wait_ci() {
 
 wait_pages() {
     local prefix="${1:-}" report
-    wait_until "$timeout" "the Pages build${prefix:+ for $prefix}" pages_build_for "$prefix"
+    # The docs site deploys through the Coolify app when docs/ changes, not through GitHub
+    # Pages, so wait for that deployment and then for the live index.
+    wait_until "$timeout" "the Coolify deployment${prefix:+ for $prefix}" deployment_ok
+    wait_until "$timeout" "the site at $SITE" site_answers
 
-    report="$(gh api repos/sdbruder/livewire-rust/pages/builds/latest --jq '.status + " " + .commit[0:7]')"
-    say "pages: $report"
-    [[ "$report" == built* ]] || die "Pages finished as $report"
+    report="$(http_code "$SITE/index.html")"
+    say "site: $report"
+    [[ "$report" == "200" ]] || die "the site answered $report"
 }
 
 wait_publish() {
