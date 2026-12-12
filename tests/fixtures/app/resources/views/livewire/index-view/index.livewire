@@ -1,0 +1,3 @@
+<div class="card" data-index-view>
+    <p>Found by the <code>index</code> form: {{ label }}</p>
+</div>

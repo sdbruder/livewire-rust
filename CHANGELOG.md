@@ -9,6 +9,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 - `make:livewire --emoji=true|false` overrides `make_command.emoji` for one run.
 - Islands accept `with: {'name': expression}`, and `$wire.$island(name, {with})` overrides those values for one call.
+- A component view may also live as `name/index.livewire` or `name/name.livewire`, with the counting
+  emoji on the file.
 
 ### Fixed
 

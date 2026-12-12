@@ -59,6 +59,9 @@ pub fn configure() -> ApplicationBuilder {
                         .register::<crate::livewire::island_lab::IslandLab>("island-lab")
                         .expect("the island lab is registered once");
                     components
+                        .register::<crate::livewire::index_view::IndexView>("index-view")
+                        .expect("the index view is registered once");
+                    components
                         .register::<crate::livewire::page_demo::PageDemo>("page-demo")
                         .expect("the page component is registered once");
                     components

@@ -57,6 +57,14 @@ test('a view file named with the counting emoji renders by its plain name', asyn
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('a view found as the directory index renders', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/index-view')
+  await expect(page.locator('[data-index-view]')).toContainText('yes')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('an island action renders only the island it targets', async ({ page }) => {
   const errors = await watchConsole(page)
 

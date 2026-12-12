@@ -1,0 +1,13 @@
+{% extends "layouts.app" %}
+
+{% block title %}Index view{% endblock %}
+
+{% block content %}
+    <h1>A view found as <code>index</code></h1>
+    <p class="muted">
+        The component names <code>livewire.index-view</code>; the file is
+        <code>index-view/index.livewire</code>.
+    </p>
+
+    {{ livewire("index-view", {"label": "yes"}, "index-view-main") }}
+{% endblock %}

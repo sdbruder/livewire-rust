@@ -25,6 +25,11 @@ pub async fn island_lab() -> View {
     view("livewire.island-lab-page", ())
 }
 
+/// Renders a component whose view is found as the directory index.
+pub async fn index_view() -> View {
+    view("livewire.index-view-page", ())
+}
+
 /// Renders the same component twice, which proves a `@script` block runs once per page.
 /// Renders a component that streams its action's output.
 pub async fn streamer() -> View {

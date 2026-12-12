@@ -5,6 +5,7 @@ pub mod counter;
 pub mod deferred;
 pub mod emoji_view;
 pub mod guard;
+pub mod index_view;
 pub mod island_lab;
 pub mod lab;
 pub mod locale;

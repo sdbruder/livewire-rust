@@ -56,6 +56,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `memo.async`, `memo.isolate`, and the `transition` effect | done | `tests/livewire.rs` |
 | `make:livewire` (and `livewire:make`): module, inline view, optional js/css/test, `--force` | done | `cargo test --lib commands`, `tests/commands.rs` |
 | `make:livewire --mfc` names the view `⚡name.livewire` and the module declares the same view; either spelling renders, and `make_command.emoji = false` writes plain names | done | `cargo test --lib commands`, `cargo test --lib registry`, `tests/browser/livewire.spec.ts` |
+| A named view resolves as `name`, `⚡name`, `name/index`, `name/⚡index`, `name/name`, or `name/⚡name` | done | `cargo test --lib render`, `tests/browser/livewire.spec.ts` |
 | `livewire:config` prints the resolved section | done | `tests/commands.rs` |
 | `livewire:form` writes a form struct under `component_path/forms`, filling a published stub when present | done | `tests/commands.rs` |
 | `livewire:layout` writes a page layout that loads the runtime | done | `cargo test --lib commands`, `tests/commands.rs` |
@@ -153,8 +154,8 @@ deviations above. These file-naming options are not ported:
 - `component_locations` and `component_namespaces` are accepted for upstream parity, but the view
   finder does not consult them: component views resolve through the framework's view roots and
   namespaces.
-- The finder does not try upstream's index/self-named forms (`name/index.livewire`,
-  `name/name.livewire`) or an emoji on a directory; only the last segment of the named view takes it.
+- The finder does not try an emoji on a directory or upstream's multi-file directory forms; a view
+  component here is a file, and the index/self-named forms carry the emoji on the file.
 - Streamed island frames are not ported; `@placeholder` must be a
   top-level block of the island, and `memo.islands` is not written (the vendored build does not read
   it).

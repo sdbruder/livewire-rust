@@ -775,13 +775,40 @@ fn render_view_of(
 /// `livewire.counter` renders `resources/views/livewire/⚡counter.livewire` when that is the file
 /// present. An existing plain view always wins, so adding the emoji never changes a working view.
 fn resolve_view_name(name: &str) -> String {
-    if laravel::view::exists(name) {
-        return name.to_owned();
+    for candidate in view_candidates(name) {
+        if laravel::view::exists(&candidate) {
+            return candidate;
+        }
     }
 
-    crate::registry::emoji_variant(name)
-        .filter(|variant| laravel::view::exists(variant))
-        .unwrap_or_else(|| name.to_owned())
+    name.to_owned()
+}
+
+/// The names a view may be written as, in the order upstream's finder tries them.
+///
+/// Besides the name and its `⚡` spelling, a view component may live in a directory as `index` or
+/// under its own name, and the file in either form may carry the emoji.
+fn view_candidates(name: &str) -> Vec<String> {
+    let mut candidates = vec![name.to_owned()];
+
+    if let Some(variant) = crate::registry::emoji_variant(name) {
+        candidates.push(variant);
+    }
+
+    let start = name
+        .rfind('.')
+        .map_or_else(|| name.rfind("::").map_or(0, |index| index + 2), |index| index + 1);
+    let (prefix, leaf) = name.split_at(start);
+    let leaf = crate::registry::without_emoji(leaf);
+
+    if !leaf.is_empty() && leaf != "index" {
+        candidates.push(format!("{prefix}{leaf}.index"));
+        candidates.push(format!("{prefix}{leaf}.⚡index"));
+        candidates.push(format!("{prefix}{leaf}.{leaf}"));
+        candidates.push(format!("{prefix}{leaf}.⚡{leaf}"));
+    }
+
+    candidates
 }
 
 /// Reads the page's query string into the fields that follow it, and remembers what it held.
@@ -2125,5 +2152,25 @@ mod tests {
         assert_eq!(first_tag_name("<div class=\"a\">").as_deref(), Some("div"));
         assert_eq!(first_tag_name("  <my-widget>").as_deref(), Some("my-widget"));
         assert_eq!(first_tag_name("no markup"), None);
+    }
+
+    #[test]
+    fn a_view_is_tried_under_its_directory_and_own_name() {
+        let candidates = view_candidates("livewire.posts");
+
+        assert_eq!(candidates[0], "livewire.posts");
+        assert!(candidates.contains(&"livewire.⚡posts".to_owned()));
+        assert!(candidates.contains(&"livewire.posts.index".to_owned()));
+        assert!(candidates.contains(&"livewire.posts.⚡index".to_owned()));
+        assert!(candidates.contains(&"livewire.posts.posts".to_owned()));
+        assert!(candidates.contains(&"livewire.posts.⚡posts".to_owned()));
+
+        let namespaced = view_candidates("pkg::views.posts");
+        assert!(namespaced.contains(&"pkg::views.posts.index".to_owned()));
+
+        // An explicit `index` view is used as written, without deriving an `.index.index` form.
+        let explicit = view_candidates("livewire.posts.index");
+        assert!(explicit.contains(&"livewire.posts.index".to_owned()));
+        assert!(!explicit.iter().any(|name| name.ends_with(".index.index")));
     }
 }

@@ -16,6 +16,7 @@ pub fn routes(route: &mut Router) {
     route.get("/livewire/ticker", livewire::ticker);
     route.get("/livewire/emoji-view", livewire::emoji_view);
     route.get("/livewire/islands", livewire::island_lab);
+    route.get("/livewire/index-view", livewire::index_view);
     route.get("/livewire/nested", livewire::nested);
     route.get("/livewire/post-list", livewire::post_list);
     route.get("/livewire/post-card", livewire::post_card);
