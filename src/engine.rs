@@ -144,7 +144,7 @@ fn render_compiled(
         let selected: Vec<_> = compiled
             .islands
             .iter()
-            .filter(|island| targets.iter().any(|(name, _)| name == &island.name))
+            .filter(|island| targets.iter().any(|target| target.name == island.name))
             .collect();
 
         if !selected.is_empty() {
@@ -164,11 +164,37 @@ fn render_compiled(
             let mut html = String::new();
 
             for island in selected {
-                let mode = targets
-                    .iter()
-                    .find(|(name, _)| name == &island.name)
-                    .map_or("morph", |(_, mode)| mode.as_str());
-                let prepared = preprocess_blocks(&island.source);
+                let target = targets.iter().find(|target| target.name == island.name);
+                let mode = target.map_or("morph", |target| target.mode.as_str());
+
+                let mut overrides = serde_json::Map::new();
+
+                if let Some(target) = target {
+                    overrides.extend(target.with.clone());
+                }
+
+                // `with` values become template locals, so they shadow component properties without
+                // rebuilding the context the component already rendered with. The directive's
+                // values come first and the call's values after, so the call wins.
+                let mut source = String::new();
+
+                for (key, value) in &island.with {
+                    let _ = write!(source, "{{% set {key} = {value} %}}");
+                }
+
+                for (key, value) in &overrides {
+                    if !is_identifier(key) {
+                        return Err(Error::new(
+                            ErrorKind::InvalidOperation,
+                            format!("island `with` key `{key}` is not a variable name"),
+                        ));
+                    }
+
+                    let _ = write!(source, "{{% set {key} = {} %}}", jinja_literal(value));
+                }
+
+                source.push_str(&island.source);
+                let prepared = preprocess_blocks(&source);
                 let template = environment.template_from_str(&prepared)?;
                 let inner = template.render(context)?;
 
@@ -457,6 +483,40 @@ fn load(finder: &Weak<ViewFinder>, name: &str) -> Result<Option<String>, Error> 
             )
             .with_source(error)
         })
+}
+
+/// Whether `key` is a plain variable name, which a `{% set %}` can bind.
+fn is_identifier(key: &str) -> bool {
+    let mut characters = key.chars();
+
+    characters
+        .next()
+        .is_some_and(|first| first.is_alphabetic() || first == '_')
+        && characters.all(|character| character.is_alphanumeric() || character == '_')
+}
+
+/// A JSON value as a Jinja literal, so a runtime `with` value can become a template local.
+fn jinja_literal(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::Null => "none".to_owned(),
+        serde_json::Value::Bool(value) => value.to_string(),
+        serde_json::Value::Number(value) => value.to_string(),
+        serde_json::Value::String(value) => serde_json::to_string(value).unwrap_or_else(|_| "\"\"".to_owned()),
+        serde_json::Value::Array(values) => {
+            format!("[{}]", values.iter().map(jinja_literal).collect::<Vec<_>>().join(", "))
+        }
+        serde_json::Value::Object(map) => format!(
+            "{{{}}}",
+            map.iter()
+                .map(|(key, value)| format!(
+                    "{}: {}",
+                    serde_json::to_string(key).unwrap_or_default(),
+                    jinja_literal(value)
+                ))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
 }
 
 /// Rewrites the asset and script blocks into conditionals that render once per request, which

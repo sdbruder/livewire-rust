@@ -67,6 +67,7 @@ test('an island action renders only the island it targets', async ({ page }) => 
   await expect(page.locator('[data-always-count]')).toHaveText('0')
   await expect(page.locator('[data-outer-count]')).toHaveText('0')
   await expect(page.locator('[data-inner-count]')).toHaveText('0')
+  await expect(page.locator('[data-label]')).toHaveText('0')
 
   // The lazy island shows its placeholder until it scrolls into view.
   await expect(page.locator('[data-lazy-placeholder]')).toHaveCount(1)
@@ -109,6 +110,12 @@ test('an island action renders only the island it targets', async ({ page }) => 
   await page.locator('[data-skip-refresh]').click()
   await expect(page.locator('[data-skip-content]')).toHaveText('Details: 3')
   await expect(page.locator('[data-skip-placeholder]')).toHaveCount(0)
+
+  // A `with:` value is a local for the island; a call can override it.
+  await page.locator('[data-label-refresh]').click()
+  await expect(page.locator('[data-label]')).toHaveText('3')
+  await page.locator('[data-label-runtime]').click()
+  await expect(page.locator('[data-label]')).toHaveText('runtime')
 
   expect(errors, 'the page logs no console errors').toEqual([])
 })

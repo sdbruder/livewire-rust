@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 
 use crate::checksum;
 use crate::component::{ActionResultKind, Call, Component, ComponentContext, ComponentView, Params, WireField};
-use crate::context::{Child, ComponentState, Download, IslandPhase, LivewireRequest};
+use crate::context::{Child, ComponentState, Download, IslandPhase, IslandTarget, LivewireRequest};
 use crate::error::LivewireError;
 use crate::hooks::HookEvent;
 use crate::html;
@@ -1497,14 +1497,19 @@ pub async fn update(
 
     // An action that originates inside an island asks for that island's fragment back, not the
     // whole component's markup.
-    let islands: Vec<(String, String)> = calls
+    let islands: Vec<IslandTarget> = calls
         .iter()
         .filter_map(|call| {
             let island = call.metadata.get("island")?.as_object()?;
             let name = island.get("name")?.as_str()?.to_owned();
             let mode = island.get("mode").and_then(Value::as_str).unwrap_or("morph").to_owned();
+            let with = island
+                .get("with")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
 
-            Some((name, mode))
+            Some(IslandTarget { name, mode, with })
         })
         .collect();
 
@@ -1685,8 +1690,8 @@ pub async fn update(
     } else {
         islands
             .iter()
-            .filter_map(|(name, mode)| {
-                fragment_of(&html, "island", name).map(|fragment| fragment_in_mode(fragment, mode))
+            .filter_map(|target| {
+                fragment_of(&html, "island", &target.name).map(|fragment| fragment_in_mode(fragment, &target.mode))
             })
             .map(Value::from)
             .collect()

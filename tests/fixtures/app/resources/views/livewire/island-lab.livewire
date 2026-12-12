@@ -39,6 +39,12 @@
     @endisland
     <button type="button" wire:click="$refresh" wire:island="pair" data-pair-refresh>refresh pair</button>
 
+    @island(name: 'labels', with: {'label': count})
+        <div data-label>{{ label }}</div>
+    @endisland
+    <button type="button" wire:click="$refresh" wire:island="labels" data-label-refresh>refresh label</button>
+    <button type="button" x-on:click="$wire.$island('labels', { with: { label: 'runtime' } }).$refresh()" data-label-runtime>runtime label</button>
+
     @island(name: 'details', skip: true)
         @placeholder
             <div data-skip-placeholder>details hidden</div>

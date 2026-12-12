@@ -8,6 +8,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `make:livewire --emoji=true|false` overrides `make_command.emoji` for one run.
+- Islands accept `with: {'name': expression}`, and `$wire.$island(name, {with})` overrides those values for one call.
 
 ### Fixed
 

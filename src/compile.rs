@@ -25,6 +25,8 @@
 //! Compilation never fails: truncated input, an unclosed tag, or an unbalanced
 //! directive is copied as it stands.
 
+use std::fmt::Write as _;
+
 /// Where a component's source came from, which keys its nested components deterministically.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TemplateIdentity {
@@ -82,6 +84,8 @@ pub struct Island {
     pub source: String,
     /// The compiled placeholder body, when the source wrote `@placeholder`.
     pub placeholder: Option<String>,
+    /// Values the directive sets in the island scope, as `(name, expression)` pairs.
+    pub with: Vec<(String, String)>,
 }
 
 /// A compiled template and the islands it contains.
@@ -503,6 +507,26 @@ impl Compiler {
         let body = self.translate(&raw_body, false);
         let placeholder = raw_placeholder.map(|source| self.translate(&source, false));
 
+        let mut with = Vec::new();
+
+        if let Some(value) = &options.with {
+            match parse_with(value) {
+                Ok(entries) => with = entries,
+                Err(message) => self.errors.push(message),
+            }
+        }
+
+        // The `with` values become locals at the top of both branches, so the island sees them at
+        // mount and on its own render. The extracted body keeps them separate, so a runtime `with`
+        // can be set after them and win.
+        let mut with_prefix = String::new();
+
+        for (key, value) in &with {
+            let _ = write!(with_prefix, "{{% set {key} = {value} %}}");
+        }
+        let content_body = format!("{with_prefix}{body}");
+        let content_placeholder = placeholder.as_ref().map(|source| format!("{with_prefix}{source}"));
+
         let name = options.name.clone().unwrap_or_else(|| token.clone());
         let mode = options.mode.clone().unwrap_or_else(|| "morph".to_string());
         let loading = options.lazy || options.defer || options.skip;
@@ -514,12 +538,13 @@ impl Compiler {
             lazy: options.lazy,
             defer: options.defer,
             skip: options.skip,
-            source: body.clone(),
-            placeholder: placeholder.clone(),
+            source: body,
+            placeholder,
+            with,
         });
 
-        let content = island_fragment(&name, &token, &mode, &body);
-        let placeholder_body = match (&placeholder, options.directive()) {
+        let content = island_fragment(&name, &token, &mode, &content_body);
+        let placeholder_body = match (&content_placeholder, options.directive()) {
             (Some(source), Some(attribute)) => inject_island_attribute(source, attribute),
             (Some(source), None) => source.clone(),
             (None, Some(attribute)) => format!("<span {attribute}></span>"),
@@ -915,6 +940,8 @@ struct IslandOptions {
     name: Option<String>,
     /// Start empty and render only when triggered.
     skip: bool,
+    /// Values that override the island's scope, as a Jinja map expression.
+    with: Option<String>,
 }
 
 impl IslandOptions {
@@ -927,6 +954,7 @@ impl IslandOptions {
             mode: None,
             name: None,
             skip: false,
+            with: None,
         };
 
         if let Some(expression) = expression {
@@ -945,6 +973,7 @@ impl IslandOptions {
                     "defer" => options.defer = value == "true",
                     "always" => options.always = value == "true",
                     "skip" => options.skip = value == "true",
+                    "with" => options.with = Some(value.to_owned()),
                     _ => {}
                 }
             }
@@ -1155,6 +1184,50 @@ fn find_placeholder_block(text: &str) -> PlaceholderBlock {
     }
 
     PlaceholderBlock::None
+}
+
+/// Read an island's `with:` map literal into `(name, expression)` pairs.
+fn parse_with(value: &str) -> Result<Vec<(String, String)>, String> {
+    let trimmed = value.trim();
+    let inner = trimmed
+        .strip_prefix('{')
+        .and_then(|value| value.strip_suffix('}'))
+        .ok_or_else(|| "island `with:` needs a map literal, such as `with: {'label': label}`".to_owned())?;
+
+    let mut entries = Vec::new();
+
+    for part in split_top_level(inner, ',') {
+        let part = part.trim();
+
+        if part.is_empty() {
+            continue;
+        }
+
+        let Some(at) = find_top_level(part, ":") else {
+            return Err(format!("island `with:` entry `{part}` has no value"));
+        };
+
+        let key = part[..at].trim();
+        let key = unquote(key).ok_or_else(|| format!("island `with:` key `{key}` must be a string"))?;
+
+        if !is_identifier(key) {
+            return Err(format!("island `with:` key `{key}` is not a variable name"));
+        }
+
+        entries.push((key.to_owned(), part[at + 1..].trim().to_owned()));
+    }
+
+    Ok(entries)
+}
+
+/// Whether `key` is a plain variable name.
+fn is_identifier(key: &str) -> bool {
+    let mut characters = key.chars();
+
+    characters
+        .next()
+        .is_some_and(|first| first.is_alphabetic() || first == '_')
+        && characters.all(|character| character.is_alphanumeric() || character == '_')
 }
 
 /// Skip whitespace and an optional balanced argument list after a directive word.
@@ -1902,6 +1975,13 @@ mod tests {
             compiled.islands[0].placeholder.as_deref().map(str::trim),
             Some("<p>wait</p>")
         );
+    }
+
+    #[test]
+    fn an_island_with_values_sets_locals() {
+        let compiled = compiled("@island(name: 'a', with: {'label': count}){{ label }}@endisland");
+
+        assert_eq!(compiled.islands[0].with, vec![("label".to_owned(), "count".to_owned())]);
     }
 
     #[test]

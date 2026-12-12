@@ -66,6 +66,17 @@ pub struct PageContext {
     pub origin: String,
 }
 
+/// One island an update targets, as the browser named it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct IslandTarget {
+    /// The island name the browser sent.
+    pub name: String,
+    /// The update mode: `morph`, `append`, or `prepend`.
+    pub mode: String,
+    /// Values that override the island scope for this call.
+    pub with: Map<String, Value>,
+}
+
 /// What a component's current render is for, which decides what its islands do.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum IslandPhase {
@@ -110,8 +121,8 @@ pub struct ComponentState {
     pub seen_assets: Vec<String>,
     /// What this render is for: the first render, a full update, or one island.
     pub island_phase: IslandPhase,
-    /// The islands this update targets, by name and mode.
-    pub island_targets: Vec<(String, String)>,
+    /// The islands this update targets, by name, mode, and runtime values.
+    pub island_targets: Vec<IslandTarget>,
     /// Whether the last render answered with island fragments only.
     pub island_rendered: bool,
     /// Whether the targeted island is loading for the first time, so islands inside it mount.
