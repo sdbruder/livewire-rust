@@ -5,6 +5,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.17] 2026-12-12
+
+Islands, rendered like upstream.
+
 ### Added
 
 - `make:livewire --emoji=true|false` overrides `make_command.emoji` for one run.
@@ -22,6 +26,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - Islands re-render like upstream: an island action renders only the extracted island body (every
   island sharing its name), a full update skips islands unless `always`, a nested island updates
   without its parent, and `lazy`/`defer`/`skip` islands load from `@placeholder`.
+
+### Documented
+
+- The site and the reference list the four remaining gaps and why each remains:
+  `computed(tags(..))`, `component_locations`/`component_namespaces`, the counting emoji on a
+  directory, and a top-level `@placeholder`/`memo.islands`.
 
 ## [0.1.16] 2026-12-12
 

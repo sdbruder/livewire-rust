@@ -132,7 +132,7 @@ A lazy child that receives a slot stores it at mount; a configured placeholder v
 
 ## Islands
 
-An island is a region of a component that can be re-rendered alone. Write `@island` around it; the compiler turns the block into the fragment pair that the browser's island code parses.
+Islands are supported, with upstream's fragment contract: an island is a region of a component that can be re-rendered alone. Write `@island` around it; the compiler turns the block into the fragment pair that the browser's island code parses.
 
 ```
 @island(name: 'log')

@@ -140,7 +140,7 @@
     <p>A lazy child that receives a slot stores it at mount; a configured placeholder view can print it with <code>{{ slot }}</code>, and the real view prints it again when it loads.</p>
 
     <h2 id="islands">Islands</h2>
-    <p>An island is a region of a component that can be re-rendered alone. Write <code>@island</code> around it; the compiler turns the block into the fragment pair that the browser's island code parses.</p>
+    <p>Islands are supported, with upstream's fragment contract: an island is a region of a component that can be re-rendered alone. Write <code>@island</code> around it; the compiler turns the block into the fragment pair that the browser's island code parses.</p>
 <pre><code class="language-html+jinja">@island(name: 'log')
     <span class="p">&lt;</span><span class="nt">p</span> <span class="na">data-count</span><span class="p">&gt;</span><span class="cp">{{</span> <span class="nv">count</span> <span class="cp">}}</span><span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
 @endisland</code></pre>

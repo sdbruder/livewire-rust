@@ -96,12 +96,13 @@
 </div></section>
 
 <section id="release"><div class="wrap">
-  <p class="kicker">Latest release</p>
-  <h2>Async state, direct S3 uploads, and a verified protocol.</h2>
-  <p class="section-lede">The current release adds computed property caches, <code>LazyModel&lt;T&gt;</code> and <code>LazyCollection&lt;T&gt;</code>, deferred page components, direct S3 uploads, and streamed frames. The protocol fixtures are now checked against a response captured from the pinned PHP Livewire code.</p>
+  <p class="kicker">Latest release · 0.1.17</p>
+  <h2>Islands, rendered like upstream.</h2>
+  <p class="section-lede">An action inside an island answers with that island's fragment alone; a full update skips islands unless they are <code>always</code>. Nested and same-name islands update as a group, <code>with:</code> values become locals, <code>stream_island</code> sends a fragment while the action runs, and every body renders separately so a template local outside it never leaks in.</p>
   <div class="actions">
     <a class="btn primary" href="https://github.com/sdbruder/livewire-rust/releases/latest">Read the release notes</a>
-    <a class="btn" href="docs.html#install">Install it</a>
+    <a class="btn" href="composition.html#islands">How islands work</a>
+    <a class="btn" href="https://live.livewirerust.com/livewire/lab">See them live</a>
   </div>
 </div></section>
 
@@ -215,14 +216,23 @@
 
 <section id="shortcomings"><div class="wrap">
   <p class="kicker">04 · Gap status</p>
-  <h2>Every identified gap is closed.</h2>
-  <p class="section-lede">The protocol fixtures are checked against a response captured from the pinned PHP Livewire code, and no ordered gap list remains. What is left is by design, not work; <code>STATUS.md</code> in the repository carries the per-item proof.</p>
+  <h2>Four gaps remain, each with a reason.</h2>
+  <p class="section-lede">Everything else is done, and the protocol fixtures are checked against a response captured from the pinned PHP Livewire code. These four are not stubs or silent fallbacks: each says what it does instead, and <code>STATUS.md</code> in the repository carries the per-item proof.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Gap</th><th>Why it remains</th><th>What you see</th></tr></thead>
+    <tbody>
+      <tr><td><strong><code>computed(tags(..))</code></strong></td><td>the framework cache has no tagged stores</td><td>the option is a compile error, not a silently untagged write</td></tr>
+      <tr><td><strong><code>component_locations</code> / <code>component_namespaces</code></strong></td><td>the port resolves views through the framework's finder, not a second Livewire finder</td><td>the options are accepted for upstream parity but do not change lookup</td></tr>
+      <tr><td><strong>The counting emoji on a directory</strong></td><td>a view component here is one file; there is no class directory to name</td><td>the emoji is on the file, including the <code>index</code> and self-named forms</td></tr>
+      <tr><td><strong>Top-level <code>@placeholder</code></strong></td><td>the compiler extracts the block, and a nested one has no unambiguous boundary</td><td>a nested or unclosed placeholder stops the render with a clear error; <code>memo.islands</code> is not written because the client never reads it</td></tr>
+    </tbody>
+  </table></div>
 </div></section>
 
 <section id="parity"><div class="wrap">
   <p class="kicker">05 · Parity</p>
-  <h2>Nothing queued.</h2>
-  <p class="section-lede">The identified gaps are closed, so no ordered list remains. The by-design differences below are the complete remaining set; <code>STATUS.md</code> names each one and its proof.</p>
+  <h2>Four gaps, no stubs.</h2>
+  <p class="section-lede">The four above are the complete remaining set, and none is queued as a placeholder for later work. Everything else matches upstream; the by-design differences below are inherent, not deferred.</p>
 </div></section>
 
 <section id="by-design"><div class="wrap">
