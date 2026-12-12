@@ -150,9 +150,11 @@ The options are `name`, `mode` (`morph`, `append`, or `prepend`), `lazy: true` o
 
 The compiler extracts each island's body. When an action runs inside an island, the browser sends the island's name and mode, and the server renders only those bodies — not the component's template — answering with their fragments in `effects.islandFragments` instead of the whole markup in `effects.html`. The fragments are stamped with the mode the browser asked for, which is how `wire:island.append` and `wire:island.prepend` reach it. Islands sharing a name all update, and a nested island updates without re-rendering its parent.
 
+An action can send an island before it finishes: `self.stream_island(context, "feed", "morph")` renders the island from the current state and writes it as a stream frame, which the browser applies at once.
+
 A full component update renders an island only when it is `always`; the others answer with a skip marker, and the browser keeps their DOM. `__lazyLoadIsland` renders the extracted island, so the component's other markup and islands do not run. If the targeted island cannot be found, the response falls back to the full markup.
 
-Some limits remain: streamed island frames are not ported, and `@placeholder` must be a top-level block of the island; a nested one, or one without `@endplaceholder`, stops the render with a clear error. The body is still compiled from the component's template, so at mount it can read a template variable declared outside it that its own render cannot; keep islands independent of outer locals, as upstream requires.
+Some limits remain: `@placeholder` must be a top-level block of the island; a nested one, or one without `@endplaceholder`, stops the render with a clear error. The body is still compiled from the component's template, so at mount it can read a template variable declared outside it that its own render cannot; keep islands independent of outer locals, as upstream requires.
 
 ## Teleport and persist
 

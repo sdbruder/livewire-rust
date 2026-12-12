@@ -11,6 +11,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - Islands accept `with: {'name': expression}`, and `$wire.$island(name, {with})` overrides those values for one call.
 - A component view may also live as `name/index.livewire` or `name/name.livewire`, with the counting
   emoji on the file.
+- `stream_island(context, name, mode)` sends an island fragment while the action runs.
 
 ### Fixed
 

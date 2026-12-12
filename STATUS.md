@@ -79,7 +79,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Lazy and deferred components render a placeholder with `wire:init="__lazyLoad"`, then their view; a page component defers its body the same way; a configured placeholder receives the forwarded attributes and the parent's slot | done | `tests/lab.rs`, `tests/livewire.rs`, `tests/browser/livewire.spec.ts` |
 | Forwarded HTML attributes are available to the child view as `{{ attributes }}` and persist in `memo.attributes` | done | `tests/lab.rs` |
 | `disable_back_button_cache()` adds `Pragma`, `Expires`, and `Cache-Control` no-store headers | done | `tests/livewire.rs` |
-| Islands: the compiler extracts each body; an island action renders only the targeted islands (all sharing a name), a full update skips islands unless `always`, a nested island updates without its parent, and `lazy`/`defer`/`skip` load from `@placeholder`; `with:` values are locals, and a call's `with` overrides them | done | `cargo test --lib compile`, `tests/browser/livewire.spec.ts` |
+| Islands: the compiler extracts each body; an island action renders only the targeted islands (all sharing a name), a full update skips islands unless `always`, a nested island updates without its parent, and `lazy`/`defer`/`skip` load from `@placeholder`; `with:` values are locals, and a call's `with` overrides them; `stream_island` sends a fragment while the action runs | done | `cargo test --lib compile`, `tests/browser/livewire.spec.ts` |
 | Page components: `page::render_page` mounts the fragment and wraps it in the class `layout` or `component_layout`, passing `title` | done | `tests/livewire.rs` |
 | `@script`/`@assets` block preprocessing: numbering, both counters apart, and ordinary Jinja untouched | done | `cargo test --lib engine` |
 | Reactive props: a child takes its parent's value, and an unchanged child answers `{skip:true}` | done | `tests/livewire.rs` |
@@ -156,9 +156,8 @@ deviations above. These file-naming options are not ported:
   namespaces.
 - The finder does not try an emoji on a directory or upstream's multi-file directory forms; a view
   component here is a file, and the index/self-named forms carry the emoji on the file.
-- Streamed island frames are not ported; `@placeholder` must be a
-  top-level block of the island, and `memo.islands` is not written (the vendored build does not read
-  it).
+- `@placeholder` must be a top-level block of the island, and `memo.islands` is not written (the
+  vendored build does not read it).
 - An island body is compiled from the component's template, so at mount it can read a template
   variable declared outside it that its own render cannot; upstream extracts the block into its own
   view and forbids loop and conditional scope.

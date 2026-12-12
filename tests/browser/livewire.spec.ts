@@ -125,6 +125,10 @@ test('an island action renders only the island it targets', async ({ page }) => 
   await page.locator('[data-label-runtime]').click()
   await expect(page.locator('[data-label]')).toHaveText('runtime')
 
+  // A streamed island frame renders while the action runs.
+  await page.locator('[data-feed-stream]').click()
+  await expect(page.locator('[data-feed]')).toHaveText('Feed: 4')
+
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 

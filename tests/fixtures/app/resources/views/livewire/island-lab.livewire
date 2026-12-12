@@ -53,6 +53,11 @@
     @endisland
     <button type="button" wire:click="$refresh" wire:island="details" data-skip-refresh>show details</button>
 
+    @island(name: 'feed')
+        <div data-feed>Feed: {{ count }}</div>
+    @endisland
+    <button type="button" wire:click="stream_feed" data-feed-stream>stream feed</button>
+
     <div style="height: 1400px" data-spacer></div>
 
     @island(name: 'lazy', lazy: true)

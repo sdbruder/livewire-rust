@@ -653,6 +653,68 @@ pub trait Component: LivewireState {
         Ok(self.default_view())
     }
 
+    /// Streams one island's fragment while the action runs, so the browser can show it before the
+    /// action's final response.
+    ///
+    /// `mode` is `morph`, `append`, or `prepend`, as `wire:island` takes it.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the component's view cannot be rendered.
+    fn stream_island(&mut self, context: &mut ComponentContext, name: &str, mode: &str) -> Result<()> {
+        let view = self.render()?;
+        let Some(registry) = context.registry.clone() else {
+            return Ok(());
+        };
+        let Some(request) = crate::context::LivewireRequest::current() else {
+            return Ok(());
+        };
+
+        let mut data = Map::new();
+        if let Some(locale) = request.locale() {
+            data.insert("locale".to_owned(), Value::from(locale));
+        }
+        self.render_values(&mut data);
+        data.remove("__meta__");
+        data.extend(self.computed_values(&context.id));
+
+        request.change(&context.id, |state| {
+            state.island_targets = vec![crate::context::IslandTarget {
+                name: name.to_owned(),
+                mode: mode.to_owned(),
+                with: Map::new(),
+            }];
+            state.island_phase = crate::context::IslandPhase::Island;
+            state.island_rendered = false;
+        });
+
+        let html = {
+            let _rendering = request.push_rendering(&context.id);
+            crate::render::render_view(&registry, &view, data)?
+        };
+
+        // The action's own response must still render the whole component, not the island.
+        request.change(&context.id, |state| {
+            state.island_targets.clear();
+            state.island_phase = crate::context::IslandPhase::Update;
+        });
+
+        let frame = serde_json::json!({
+            "stream": true,
+            "body": {
+                "id": context.id,
+                "type": "island",
+                "islandFragment": html,
+            },
+            "endStream": true,
+        });
+
+        request.emit_stream(frame.clone());
+        context.streamed.push(frame);
+
+        Ok(())
+    }
+
     /// Runs before the snapshot is written.
     fn dehydrate(&mut self, context: &mut ComponentContext) -> Result<()> {
         let _ = context;
