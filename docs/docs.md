@@ -113,7 +113,7 @@ The view is a Jinja file beside the other views, named after the component. Its 
 
 ### File names and the ⚡ prefix
 
-A component's markup is a `.livewire` file named after the component. Following upstream Livewire, `make:livewire --mfc` prefixes that file with the counting emoji: `resources/views/livewire/⚡counter.livewire`, and the module declares `#[livewire(view = "livewire.⚡counter")]`. Set `make_command.emoji` to `false` to write plain names.
+A component's markup is a `.livewire` file named after the component. Following upstream Livewire, `make:livewire --mfc` prefixes that file with the counting emoji: `resources/views/livewire/⚡counter.livewire`, and the module declares `#[livewire(view = "livewire.⚡counter")]`. Set `make_command.emoji` to `false`, or pass `--emoji=false`, to write plain names.
 
 The emoji is a file-name convention, not part of the component name. The renderer accepts either spelling: a component that names `livewire.counter` renders `⚡counter.livewire` when that is the file present, so a hand-renamed view keeps working, and the module lookup finds `⚡counter.js` and `⚡counter.css` beside it.
 

@@ -24,7 +24,7 @@ The tables name each attribute and what it does; the live lab renders the common
 
 | Command | What it does |
 | --- | --- |
-| `make:livewire <name>` | Writes a component and its view. Options: `--class`, `--sfc` (default), `--mfc`, `--inline`, `--js`, `--css`, `--test`, `--force`, `--path`. |
+| `make:livewire <name>` | Writes a component and its view. Options: `--class`, `--sfc` (default), `--mfc`, `--inline`, `--js`, `--css`, `--test`, `--emoji=true|false`, `--force`, `--path`. |
 | `livewire:make <name>` | Alias of `make:livewire`, same options. |
 | `livewire:config` | Prints the resolved `LivewireConfig`. |
 | `livewire:form <name>` | Writes `src/livewire/forms/<name>.rs`, a struct ready for `#[livewire(form)]`; a published `stubs/livewire/form.rs.stub` is filled in instead. Options: `--force`, `--path`. |

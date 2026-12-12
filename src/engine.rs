@@ -127,6 +127,10 @@ fn render_compiled(
     compiled: &crate::compile::Compiled,
     context: &Value,
 ) -> Result<String, Error> {
+    if let Some(error) = compiled.errors.first() {
+        return Err(Error::new(ErrorKind::InvalidOperation, error.clone()));
+    }
+
     let request = LivewireRequest::current();
     let rendering = request.as_ref().and_then(|request| request.rendering());
     let (targets, mount) = match (&request, &rendering) {

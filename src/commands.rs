@@ -48,6 +48,10 @@ pub struct MakeLivewire {
     #[arg(long)]
     pub test: bool,
 
+    /// Use the counting emoji in the view name: `true` or `false`, overriding `make_command.emoji`.
+    #[arg(long, value_name = "true|false")]
+    pub emoji: Option<bool>,
+
     /// Replace files that already exist.
     #[arg(long)]
     pub force: bool,
@@ -93,6 +97,10 @@ pub struct LivewireMake {
     /// Also write a test file for the component.
     #[arg(long)]
     pub test: bool,
+
+    /// Use the counting emoji in the view name: `true` or `false`, overriding `make_command.emoji`.
+    #[arg(long, value_name = "true|false")]
+    pub emoji: Option<bool>,
 
     /// Replace files that already exist.
     #[arg(long)]
@@ -234,6 +242,7 @@ impl MakeLivewire {
             js: self.js || config.make_command.js,
             css: self.css || config.make_command.css,
             test: self.test || config.make_command.test,
+            emoji: self.emoji,
             base: self.path.clone(),
         };
 
@@ -260,6 +269,7 @@ impl LivewireMake {
             js: self.js,
             css: self.css,
             test: self.test,
+            emoji: self.emoji,
             force: self.force,
             path: self.path,
         };
@@ -434,6 +444,8 @@ pub struct Options {
     pub css: bool,
     /// Whether to write a test file.
     pub test: bool,
+    /// Whether to use the counting emoji, or `None` for the configured default.
+    pub emoji: Option<bool>,
     /// The directory to write into, or `None` for the application's.
     pub base: Option<PathBuf>,
 }
@@ -470,7 +482,7 @@ pub fn plan(name: &str, options: &Options, config: &LivewireConfig) -> laravel::
     // Upstream prefixes a view component's file with the counting emoji for `sfc` and `mfc`. A Rust
     // module cannot carry it, so here it names the `.livewire` view only, and the view attribute
     // spells the same name.
-    let emoji = config.make_command.emoji && matches!(options.kind, ComponentKind::Mfc);
+    let emoji = options.emoji.unwrap_or(config.make_command.emoji) && matches!(options.kind, ComponentKind::Mfc);
     let view_dotted = if emoji {
         crate::registry::emoji_view_name(&dotted).unwrap_or(dotted)
     } else {
@@ -1024,6 +1036,7 @@ mod tests {
             js: false,
             css: false,
             test: false,
+            emoji: None,
             base: Some(PathBuf::from("/tmp/app")),
         }
     }
@@ -1069,6 +1082,30 @@ mod tests {
                 .contents
                 .contains("#[livewire(view = \"livewire.pages.counter\")]")
         );
+        assert_eq!(
+            plan[1].path,
+            Path::new("/tmp/app/resources/views/livewire/pages/counter.livewire")
+        );
+    }
+
+    #[test]
+    fn the_emoji_flag_overrides_the_configuration() {
+        let mut config = LivewireConfig::default();
+        config.make_command.emoji = false;
+        let mut with_emoji = options(ComponentKind::Mfc);
+        with_emoji.emoji = Some(true);
+
+        let with_plan = plan("pages.counter", &with_emoji, &config).expect("a plan");
+        assert_eq!(
+            with_plan[1].path,
+            Path::new("/tmp/app/resources/views/livewire/pages/⚡counter.livewire")
+        );
+
+        let config = LivewireConfig::default();
+        let mut without_emoji = options(ComponentKind::Mfc);
+        without_emoji.emoji = Some(false);
+
+        let plan = plan("pages.counter", &without_emoji, &config).expect("a plan");
         assert_eq!(
             plan[1].path,
             Path::new("/tmp/app/resources/views/livewire/pages/counter.livewire")

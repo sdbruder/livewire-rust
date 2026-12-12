@@ -152,7 +152,7 @@ The compiler extracts each island's body. When an action runs inside an island, 
 
 A full component update renders an island only when it is `always`; the others answer with a skip marker, and the browser keeps their DOM. `__lazyLoadIsland` renders the extracted island, so the component's other markup and islands do not run. If the targeted island cannot be found, the response falls back to the full markup.
 
-Two limits remain: `with:` runtime values and streamed island frames are not ported, and `@placeholder` must be a top-level block of the island. The body is still compiled from the component's template, so at mount it can read a template variable declared outside it that its own render cannot; keep islands independent of outer locals, as upstream requires.
+Two limits remain: `with:` runtime values and streamed island frames are not ported, and `@placeholder` must be a top-level block of the island; a nested one, or one without `@endplaceholder`, stops the render with a clear error. The body is still compiled from the component's template, so at mount it can read a template variable declared outside it that its own render cannot; keep islands independent of outer locals, as upstream requires.
 
 ## Teleport and persist
 

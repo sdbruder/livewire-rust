@@ -91,6 +91,8 @@ pub struct Compiled {
     pub template: String,
     /// The island bodies, in source order.
     pub islands: Vec<Island>,
+    /// Source mistakes that stop the template from rendering.
+    pub errors: Vec<String>,
 }
 
 /// Translates the component source into the Jinja the engine compiles.
@@ -110,6 +112,7 @@ pub fn compile_with_islands(source: &str, identity: &TemplateIdentity, options: 
     Compiled {
         template,
         islands: compiler.islands,
+        errors: compiler.errors,
     }
 }
 
@@ -139,6 +142,8 @@ struct Compiler {
     island_occurrence: usize,
     /// The islands extracted so far, in source order.
     islands: Vec<Island>,
+    /// Source mistakes found while compiling.
+    errors: Vec<String>,
     /// How many loops have been given an alias.
     loop_occurrence: usize,
     /// The aliases of the loops enclosing the current position, outermost first.
@@ -160,6 +165,7 @@ impl Compiler {
             hash,
             island_occurrence: 0,
             islands: Vec::new(),
+            errors: Vec::new(),
             loop_occurrence: 0,
             loops: Vec::new(),
             occurrence: 0,
@@ -488,7 +494,12 @@ impl Compiler {
         let token = format!("{}-{}", self.hash, self.island_occurrence);
         self.island_occurrence += 1;
 
-        let (raw_body, raw_placeholder) = split_placeholder(&text[after..end_at]);
+        let (raw_body, raw_placeholder, placeholder_error) = split_placeholder(&text[after..end_at]);
+
+        if let Some(message) = placeholder_error {
+            self.errors.push(message.to_owned());
+        }
+
         let body = self.translate(&raw_body, false);
         let placeholder = raw_placeholder.map(|source| self.translate(&source, false));
 
@@ -998,32 +1009,81 @@ fn find_matching_endisland(text: &str, from: usize) -> Option<(usize, usize)> {
     None
 }
 
+/// What an island body's `@placeholder` block turned out to be.
+enum PlaceholderBlock {
+    /// The body has no placeholder.
+    None,
+    /// The body has one, but not at the island's top level.
+    Nested,
+    /// A placeholder opens but never closes.
+    Unclosed,
+    /// A top-level block, with its start, content start, content end, and the position after
+    /// `@endplaceholder`.
+    TopLevel {
+        /// Where `@placeholder` starts.
+        start: usize,
+        /// Where its content starts.
+        content_start: usize,
+        /// Where its content ends.
+        end: usize,
+        /// Where the body resumes after `@endplaceholder`.
+        end_after: usize,
+    },
+}
+
 /// Split an island body at its top-level `@placeholder … @endplaceholder` block.
 ///
 /// The placeholder must be a top-level block of the island, as the documentation writes it; a
-/// placeholder inside a conditional would leave the conditional unbalanced when the block moves.
-fn split_placeholder(text: &str) -> (String, Option<String>) {
-    let Some((start, content_start, end, end_after)) = find_placeholder_block(text) else {
-        return (text.to_owned(), None);
-    };
+/// placeholder inside a conditional would leave the conditional unbalanced when the block moves,
+/// so it is reported as an error instead.
+fn split_placeholder(text: &str) -> (String, Option<String>, Option<&'static str>) {
+    match find_placeholder_block(text) {
+        PlaceholderBlock::None => (text.to_owned(), None, None),
+        PlaceholderBlock::Nested => (
+            text.to_owned(),
+            None,
+            Some("`@placeholder` must be a top-level block of `@island`"),
+        ),
+        PlaceholderBlock::Unclosed => (
+            text.to_owned(),
+            None,
+            Some("`@placeholder` is missing its `@endplaceholder`"),
+        ),
+        PlaceholderBlock::TopLevel {
+            start,
+            content_start,
+            end,
+            end_after,
+        } => {
+            let mut body = String::with_capacity(text.len());
+            body.push_str(&text[..start]);
+            body.push_str(&text[end_after..]);
 
-    let mut body = String::with_capacity(text.len());
-    body.push_str(&text[..start]);
-    body.push_str(&text[end_after..]);
-
-    (body, Some(text[content_start..end].to_owned()))
+            (body, Some(text[content_start..end].to_owned()), None)
+        }
+    }
 }
 
-/// The bounds of the first top-level `@placeholder` block: its start, content start, content end,
-/// and the position after `@endplaceholder`.
-fn find_placeholder_block(text: &str) -> Option<(usize, usize, usize, usize)> {
+/// Find the first `@placeholder` block in an island body, and whether it is top level.
+fn find_placeholder_block(text: &str) -> PlaceholderBlock {
     let bytes = text.as_bytes();
     let mut index = 0;
     let mut island_depth = 0usize;
+    let mut jinja_depth = 0usize;
 
     while index < bytes.len() {
         if bytes[index] == b'{' && starts_jinja(bytes, index) {
-            index = jinja_end(text, index)?;
+            let end = jinja_end(text, index).unwrap_or(bytes.len());
+
+            match jinja_keyword(&text[index..end]) {
+                "if" | "for" | "block" | "macro" | "filter" | "with" | "autoescape" => jinja_depth += 1,
+                "endif" | "endfor" | "endblock" | "endmacro" | "endfilter" | "endwith" | "endautoescape" => {
+                    jinja_depth = jinja_depth.saturating_sub(1);
+                }
+                _ => {}
+            }
+
+            index = end;
             continue;
         }
 
@@ -1046,12 +1106,16 @@ fn find_placeholder_block(text: &str) -> Option<(usize, usize, usize, usize)> {
                     continue;
                 }
                 "placeholder" if island_depth == 0 => {
+                    if jinja_depth > 0 {
+                        return PlaceholderBlock::Nested;
+                    }
+
                     let content_start = skip_arguments(text, word_end);
                     let mut cursor = content_start;
 
                     while cursor < bytes.len() {
                         if bytes[cursor] == b'{' && starts_jinja(bytes, cursor) {
-                            cursor = jinja_end(text, cursor)?;
+                            cursor = jinja_end(text, cursor).unwrap_or(bytes.len());
                             continue;
                         }
 
@@ -1063,7 +1127,12 @@ fn find_placeholder_block(text: &str) -> Option<(usize, usize, usize, usize)> {
                             }
 
                             if &text[cursor + 1..end] == "endplaceholder" {
-                                return Some((index, content_start, cursor, end));
+                                return PlaceholderBlock::TopLevel {
+                                    start: index,
+                                    content_start,
+                                    end: cursor,
+                                    end_after: end,
+                                };
                             }
 
                             cursor = end;
@@ -1073,7 +1142,7 @@ fn find_placeholder_block(text: &str) -> Option<(usize, usize, usize, usize)> {
                         cursor += 1;
                     }
 
-                    return None;
+                    return PlaceholderBlock::Unclosed;
                 }
                 _ => {}
             }
@@ -1085,7 +1154,7 @@ fn find_placeholder_block(text: &str) -> Option<(usize, usize, usize, usize)> {
         index += 1;
     }
 
-    None
+    PlaceholderBlock::None
 }
 
 /// Skip whitespace and an optional balanced argument list after a directive word.
@@ -1833,6 +1902,18 @@ mod tests {
             compiled.islands[0].placeholder.as_deref().map(str::trim),
             Some("<p>wait</p>")
         );
+    }
+
+    #[test]
+    fn a_placeholder_outside_the_top_level_is_an_error() {
+        let nested =
+            compiled("@island(name: 'x'){% if show %}@placeholder<p>p</p>@endplaceholder{% endif %}<p>x</p>@endisland");
+        assert_eq!(nested.errors.len(), 1);
+        assert!(nested.errors[0].contains("top-level"), "{}", nested.errors[0]);
+
+        let unclosed = compiled("@island(name: 'x')@placeholder<p>p</p>@endisland");
+        assert_eq!(unclosed.errors.len(), 1);
+        assert!(unclosed.errors[0].contains("missing"), "{}", unclosed.errors[0]);
     }
 
     #[test]

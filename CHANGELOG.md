@@ -5,8 +5,14 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `make:livewire --emoji=true|false` overrides `make_command.emoji` for one run.
+
 ### Fixed
 
+- A `@placeholder` that is not a top-level block of its island, or is missing `@endplaceholder`,
+  stops the render with a clear error instead of unbalancing the template.
 - Islands re-render like upstream: an island action renders only the extracted island body (every
   island sharing its name), a full update skips islands unless `always`, a nested island updates
   without its parent, and `lazy`/`defer`/`skip` islands load from `@placeholder`.
