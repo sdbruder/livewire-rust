@@ -154,7 +154,7 @@ An action can send an island before it finishes: `self.stream_island(context, "f
 
 A full component update renders an island only when it is `always`; the others answer with a skip marker, and the browser keeps their DOM. `__lazyLoadIsland` renders the extracted island, so the component's other markup and islands do not run. If the targeted island cannot be found, the response falls back to the full markup.
 
-Some limits remain: `@placeholder` must be a top-level block of the island; a nested one, or one without `@endplaceholder`, stops the render with a clear error. The body is still compiled from the component's template, so at mount it can read a template variable declared outside it that its own render cannot; keep islands independent of outer locals, as upstream requires.
+Some limits remain: `@placeholder` must be a top-level block of the island; a nested one, or one without `@endplaceholder`, stops the render with a clear error. Every island body renders on its own with the component's data, so a variable declared outside the island in the component template is not visible inside it, as upstream requires.
 
 ## Teleport and persist
 

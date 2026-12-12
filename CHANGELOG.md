@@ -12,6 +12,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - A component view may also live as `name/index.livewire` or `name/name.livewire`, with the counting
   emoji on the file.
 - `stream_island(context, name, mode)` sends an island fragment while the action runs.
+- Island bodies render separately at mount too, so a template local declared outside an island is
+  never visible inside it.
 
 ### Fixed
 

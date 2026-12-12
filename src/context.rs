@@ -127,6 +127,8 @@ pub struct ComponentState {
     pub island_rendered: bool,
     /// Whether the targeted island is loading for the first time, so islands inside it mount.
     pub island_mount: bool,
+    /// The rendered island fragments this render inserts, keyed by token.
+    pub island_html: Map<String, Value>,
     /// The slot fragments the component rendered for its parent, keyed by slot name.
     pub slots: Map<String, Value>,
     /// The validate errors the component's last validation produced.

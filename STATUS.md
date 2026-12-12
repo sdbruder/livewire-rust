@@ -158,9 +158,6 @@ deviations above. These file-naming options are not ported:
   component here is a file, and the index/self-named forms carry the emoji on the file.
 - `@placeholder` must be a top-level block of the island, and `memo.islands` is not written (the
   vendored build does not read it).
-- An island body is compiled from the component's template, so at mount it can read a template
-  variable declared outside it that its own render cannot; upstream extracts the block into its own
-  view and forbids loop and conditional scope.
 
 The protocol fixtures are checked against a response captured from the pinned PHP code
 (`tests/fixtures/protocol/php_oracle.json`), not only against its source text.

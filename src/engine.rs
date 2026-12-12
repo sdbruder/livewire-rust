@@ -140,80 +140,158 @@ fn render_compiled(
         _ => (Vec::new(), false),
     };
 
-    if !targets.is_empty() {
-        let selected: Vec<_> = compiled
+    let island_path = !targets.is_empty()
+        && compiled
             .islands
             .iter()
-            .filter(|island| targets.iter().any(|target| target.name == island.name))
-            .collect();
+            .any(|island| targets.iter().any(|target| target.name == island.name));
 
-        if !selected.is_empty() {
-            if let (Some(request), Some(id)) = (&request, &rendering) {
-                let phase = if mount {
-                    crate::context::IslandPhase::Mount
-                } else {
-                    crate::context::IslandPhase::Island
-                };
+    let phase = if island_path {
+        if mount {
+            crate::context::IslandPhase::Mount
+        } else {
+            crate::context::IslandPhase::Island
+        }
+    } else {
+        match (&request, &rendering) {
+            (Some(request), Some(id)) => request
+                .read(id, |state| state.island_phase)
+                .unwrap_or(crate::context::IslandPhase::Mount),
+            _ => crate::context::IslandPhase::Mount,
+        }
+    };
 
-                request.change(id, |state| {
-                    state.island_phase = phase;
-                    state.island_rendered = true;
-                });
+    if island_path && let (Some(request), Some(id)) = (&request, &rendering) {
+        request.change(id, |state| {
+            state.island_phase = phase;
+            state.island_rendered = true;
+        });
+    }
+
+    // Every island body renders on its own, with the component's data and no template locals from
+    // the component's own view. Each fragment is published as soon as it exists, because a later
+    // (outer) body inserts its nested islands through `__lw_island_html` while it renders.
+    if let (Some(request), Some(id)) = (&request, &rendering) {
+        request.change(id, |state| state.island_html.clear());
+    }
+
+    for island in &compiled.islands {
+        let html = match island_mode(phase, island) {
+            IslandMode::Content => {
+                let inner = island_body(environment, island, &serde_json::Map::new(), context)?;
+                crate::compile::island_fragment(&island.name, &island.token, &island.mode, &inner)
             }
+            IslandMode::Placeholder => island_placeholder(island),
+            IslandMode::Skip => crate::compile::island_fragment(&island.name, &island.token, "skip", ""),
+        };
 
-            let mut html = String::new();
+        if let (Some(request), Some(id)) = (&request, &rendering) {
+            request.change(id, |state| {
+                state
+                    .island_html
+                    .insert(island.token.clone(), serde_json::Value::String(html));
+            });
+        }
+    }
 
-            for island in selected {
-                let target = targets.iter().find(|target| target.name == island.name);
-                let mode = target.map_or("morph", |target| target.mode.as_str());
+    if island_path {
+        let mut html = String::new();
 
-                let mut overrides = serde_json::Map::new();
-
-                if let Some(target) = target {
-                    overrides.extend(target.with.clone());
-                }
-
-                // `with` values become template locals, so they shadow component properties without
-                // rebuilding the context the component already rendered with. The directive's
-                // values come first and the call's values after, so the call wins.
-                let mut source = String::new();
-
-                for (key, value) in &island.with {
-                    let _ = write!(source, "{{% set {key} = {value} %}}");
-                }
-
-                for (key, value) in &overrides {
-                    if !is_identifier(key) {
-                        return Err(Error::new(
-                            ErrorKind::InvalidOperation,
-                            format!("island `with` key `{key}` is not a variable name"),
-                        ));
-                    }
-
-                    let _ = write!(source, "{{% set {key} = {} %}}", jinja_literal(value));
-                }
-
-                source.push_str(&island.source);
-                let prepared = preprocess_blocks(&source);
-                let template = environment.template_from_str(&prepared)?;
-                let inner = template.render(context)?;
+        for target in &targets {
+            for island in compiled.islands.iter().filter(|island| island.name == target.name) {
+                let inner = island_body(environment, island, &target.with, context)?;
 
                 html.push_str(&crate::compile::island_fragment(
                     &island.name,
                     &island.token,
-                    mode,
+                    &target.mode,
                     &inner,
                 ));
             }
-
-            return Ok(html);
         }
+
+        return Ok(html);
     }
 
     let prepared = preprocess_blocks(&compiled.template);
     let template = environment.template_from_str(&prepared)?;
 
     template.render(context)
+}
+
+/// What one island renders as in this pass.
+enum IslandMode {
+    /// Its body, rendered on its own.
+    Content,
+    /// Its placeholder, or an empty element that carries the load attribute.
+    Placeholder,
+    /// A marker pair with no content, which the browser leaves alone.
+    Skip,
+}
+
+/// What `island` renders as in `phase`.
+fn island_mode(phase: crate::context::IslandPhase, island: &crate::compile::Island) -> IslandMode {
+    let loading = island.lazy || island.defer || island.skip;
+
+    match phase {
+        crate::context::IslandPhase::Mount if loading => IslandMode::Placeholder,
+        crate::context::IslandPhase::Mount => IslandMode::Content,
+        crate::context::IslandPhase::Update | crate::context::IslandPhase::Island if island.always => {
+            IslandMode::Content
+        }
+        crate::context::IslandPhase::Update | crate::context::IslandPhase::Island => IslandMode::Skip,
+    }
+}
+
+/// Renders one island's body, with the directive's `with` values and the call's over them.
+fn island_body(
+    environment: &Environment<'static>,
+    island: &crate::compile::Island,
+    with: &serde_json::Map<String, serde_json::Value>,
+    context: &Value,
+) -> Result<String, Error> {
+    let mut source = String::new();
+
+    for (key, value) in &island.with {
+        let _ = write!(source, "{{% set {key} = {value} %}}");
+    }
+
+    for (key, value) in with {
+        if !is_identifier(key) {
+            return Err(Error::new(
+                ErrorKind::InvalidOperation,
+                format!("island `with` key `{key}` is not a variable name"),
+            ));
+        }
+
+        let _ = write!(source, "{{% set {key} = {} %}}", jinja_literal(value));
+    }
+
+    source.push_str(&island.source);
+
+    let prepared = preprocess_blocks(&source);
+    let template = environment.template_from_str(&prepared)?;
+
+    template.render(context)
+}
+
+/// The placeholder fragment for a lazy, deferred, or skipped island.
+fn island_placeholder(island: &crate::compile::Island) -> String {
+    let mut html = island.placeholder.clone().unwrap_or_default();
+
+    let attribute = if island.lazy {
+        Some("wire:intersect.once=\"__lazyLoadIsland\"")
+    } else if island.defer {
+        Some("wire:init=\"__lazyLoadIsland\"")
+    } else {
+        None
+    };
+
+    if let Some(attribute) = attribute {
+        html = crate::compile::inject_island_attribute(&html, attribute);
+    }
+
+    crate::compile::island_fragment(&island.name, &island.token, "morph", &html)
 }
 
 /// Renders a component view written in the component module, which has no finder.
@@ -290,27 +368,27 @@ fn build_environment(
     environment.set_formatter(crate::jinja_helpers::format);
     environment.set_undefined_behavior(UndefinedBehavior::SemiStrict);
 
-    // A compiled island asks what this render should do with it: show its content, show its
-    // placeholder, or emit a skip marker the browser leaves alone.
-    environment.add_function(
-        "__lw_island_mode",
-        |_token: &str, always: bool, loading: bool| -> &'static str {
-            let phase = LivewireRequest::current()
-                .and_then(|request| {
+    // A compiled island is a placeholder call: the engine rendered its body separately, with the
+    // component's data, and the template inserts that fragment here.
+    environment.add_function("__lw_island_html", |token: &str| -> Value {
+        let html = LivewireRequest::current()
+            .and_then(|request| {
+                request.rendering().and_then(|id| {
                     request
-                        .rendering()
-                        .and_then(|id| request.read(&id, |state| state.island_phase))
+                        .read(&id, |state| {
+                            state
+                                .island_html
+                                .get(token)
+                                .and_then(serde_json::Value::as_str)
+                                .map(str::to_owned)
+                        })
+                        .flatten()
                 })
-                .unwrap_or(crate::context::IslandPhase::Mount);
+            })
+            .unwrap_or_default();
 
-            match phase {
-                crate::context::IslandPhase::Mount if loading => "placeholder",
-                crate::context::IslandPhase::Mount => "content",
-                crate::context::IslandPhase::Update | crate::context::IslandPhase::Island if always => "content",
-                crate::context::IslandPhase::Update | crate::context::IslandPhase::Island => "skip",
-            }
-        },
-    );
+        Value::from_safe_string(html)
+    });
 
     if let Some(finder) = finder {
         environment.set_loader(move |name| load(&finder, name));

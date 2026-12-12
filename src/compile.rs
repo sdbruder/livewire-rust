@@ -25,8 +25,6 @@
 //! Compilation never fails: truncated input, an unclosed tag, or an unbalanced
 //! directive is copied as it stands.
 
-use std::fmt::Write as _;
-
 /// Where a component's source came from, which keys its nested components deterministically.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TemplateIdentity {
@@ -86,6 +84,8 @@ pub struct Island {
     pub placeholder: Option<String>,
     /// Values the directive sets in the island scope, as `(name, expression)` pairs.
     pub with: Vec<(String, String)>,
+    /// The default update mode: `morph`, `append`, or `prepend`.
+    pub mode: String,
 }
 
 /// A compiled template and the islands it contains.
@@ -516,23 +516,11 @@ impl Compiler {
             }
         }
 
-        // The `with` values become locals at the top of both branches, so the island sees them at
-        // mount and on its own render. The extracted body keeps them separate, so a runtime `with`
-        // can be set after them and win.
-        let mut with_prefix = String::new();
-
-        for (key, value) in &with {
-            let _ = write!(with_prefix, "{{% set {key} = {value} %}}");
-        }
-        let content_body = format!("{with_prefix}{body}");
-        let content_placeholder = placeholder.as_ref().map(|source| format!("{with_prefix}{source}"));
-
         let name = options.name.clone().unwrap_or_else(|| token.clone());
         let mode = options.mode.clone().unwrap_or_else(|| "morph".to_string());
-        let loading = options.lazy || options.defer || options.skip;
 
         self.islands.push(Island {
-            name: name.clone(),
+            name,
             token: token.clone(),
             always: options.always,
             lazy: options.lazy,
@@ -541,25 +529,12 @@ impl Compiler {
             source: body,
             placeholder,
             with,
+            mode,
         });
 
-        let content = island_fragment(&name, &token, &mode, &content_body);
-        let placeholder_body = match (&content_placeholder, options.directive()) {
-            (Some(source), Some(attribute)) => inject_island_attribute(source, attribute),
-            (Some(source), None) => source.clone(),
-            (None, Some(attribute)) => format!("<span {attribute}></span>"),
-            (None, None) => String::new(),
-        };
-        let placeholder_html = island_fragment(&name, &token, "morph", &placeholder_body);
-        let skip = island_fragment(&name, &token, "skip", "");
-
-        let always = options.always;
-        let call = format!("__lw_island_mode('{token}', {always}, {loading})");
-        let replacement = format!(
-            "{{% if {call} == 'content' %}}{content}{{% elif {call} == 'placeholder' %}}{placeholder_html}{{% else %}}{skip}{{% endif %}}"
-        );
-
-        Some((end_after - at, replacement))
+        // The engine renders the body separately with the component's data, so the island never
+        // sees a variable declared outside it in the component template.
+        Some((end_after - at, format!("{{{{ __lw_island_html('{token}') }}}}")))
     }
 
     /// Compile `@livewire(…)` into the same expression `<livewire:…>` produces.
@@ -981,17 +956,6 @@ impl IslandOptions {
 
         options
     }
-
-    /// The lazy-loading attribute the island's first element carries, if any.
-    fn directive(&self) -> Option<&'static str> {
-        if self.lazy {
-            Some("wire:intersect.once=\"__lazyLoadIsland\"")
-        } else if self.defer {
-            Some("wire:init=\"__lazyLoadIsland\"")
-        } else {
-            None
-        }
-    }
 }
 
 /// Find the `@endisland` matching an `@island` that ends at `from`.
@@ -1315,7 +1279,7 @@ fn loops_need_aliases(source: &str) -> bool {
 }
 
 /// Insert an island lazy-loading attribute into the first element of `html`.
-fn inject_island_attribute(html: &str, attribute: &str) -> String {
+pub(crate) fn inject_island_attribute(html: &str, attribute: &str) -> String {
     let bytes = html.as_bytes();
     let mut index = 0;
 
@@ -1936,19 +1900,12 @@ mod tests {
     }
 
     #[test]
-    fn an_island_emits_fragment_markers_and_extracts_its_body() {
+    fn an_island_emits_a_placeholder_call_and_extracts_its_body() {
         let named = format!("{}-0", hash());
         let output = run("@island(name: 'timer')<p>t</p>@endisland", NO_OPTIONS);
 
-        assert!(output.contains(&format!(
-            "<!--[if FRAGMENT:type=island|name=timer|token={named}|mode=morph]><![endif]-->\
-             <p>t</p>\
-             <!--[if ENDFRAGMENT:type=island|name=timer|token={named}|mode=morph]><![endif]-->"
-        )));
-        assert!(output.contains(&format!(
-            "<!--[if FRAGMENT:type=island|name=timer|token={named}|mode=skip]><![endif]-->"
-        )));
-        assert!(output.contains(&format!("__lw_island_mode('{named}', false, false)")));
+        assert!(output.contains(&format!("__lw_island_html('{named}')")));
+        assert!(!output.contains("<p>t</p>"));
 
         let extracted = compiled("@island(name: 'timer')<p>t</p>@endisland");
         assert_eq!(extracted.islands.len(), 1);
@@ -1964,10 +1921,6 @@ mod tests {
     #[test]
     fn an_island_placeholder_is_extracted_from_the_body() {
         let source = "@island(name: 'feed', lazy: true)@placeholder<p>wait</p>@endplaceholder<p>ready</p>@endisland";
-        let output = run(source, NO_OPTIONS);
-
-        assert!(output.contains(">wait</p>"));
-        assert!(output.contains("<p>ready</p>"));
 
         let compiled = compiled(source);
         assert_eq!(compiled.islands[0].source.trim(), "<p>ready</p>");
@@ -2003,46 +1956,44 @@ mod tests {
 
         let skipped = compiled("@island(name: 's', skip: true)@endisland");
         assert!(skipped.islands[0].skip);
-        assert!(run("@island(name: 's', skip: true)x@endisland", NO_OPTIONS).contains("false, true"));
     }
 
     #[test]
     fn islands_nest_with_distinct_tokens() {
-        let output = run(
-            "@island(name: 'outer')<div>@island(name: 'inner')x@endisland</div>@endisland",
-            NO_OPTIONS,
+        let compiled = compiled("@island(name: 'outer')<div>@island(name: 'inner')x@endisland</div>@endisland");
+
+        assert_eq!(compiled.islands.len(), 2);
+        assert!(
+            compiled
+                .islands
+                .iter()
+                .any(|island| island.token == format!("{}-0", hash()))
+        );
+        assert!(
+            compiled
+                .islands
+                .iter()
+                .any(|island| island.token == format!("{}-1", hash()))
         );
 
-        assert!(output.contains(&format!("name=outer|token={}-0", hash())));
-        assert!(output.contains(&format!("name=inner|token={}-1", hash())));
-
-        let inner_end = output.find("ENDFRAGMENT:type=island|name=inner").unwrap();
-        let outer_end = output.rfind("ENDFRAGMENT:type=island|name=outer").unwrap();
-
-        assert!(inner_end < outer_end);
-
-        let compiled = compiled("@island(name: 'outer')<div>@island(name: 'inner')x@endisland</div>@endisland");
-        assert_eq!(compiled.islands.len(), 2);
-
         let outer = compiled.islands.iter().find(|island| island.name == "outer").unwrap();
-        assert!(outer.source.contains("__lw_island_mode("));
+        assert!(outer.source.contains("__lw_island_html("));
     }
 
     #[test]
     fn an_island_carries_its_mode() {
-        assert!(run("@island(name: 'feed', mode: 'append')x@endisland", NO_OPTIONS).contains("mode=append"));
+        let compiled = compiled("@island(name: 'feed', mode: 'append')x@endisland");
+        assert_eq!(compiled.islands[0].mode, "append");
     }
 
     #[test]
-    fn a_lazy_island_loads_from_its_placeholder() {
-        let deferred = run("@island(defer: true)<p>x</p>@endisland", NO_OPTIONS);
-        assert!(deferred.contains(r#"<span wire:init="__lazyLoadIsland"></span>"#));
-        assert!(deferred.contains("<p>x</p>"));
-        assert!(!deferred.contains(r#"<p wire:init="#));
+    fn a_lazy_island_records_its_loading_flag() {
+        let deferred = compiled("@island(defer: true)<p>x</p>@endisland");
+        assert!(deferred.islands[0].defer);
+        assert_eq!(deferred.islands[0].source, "<p>x</p>");
 
-        let lazy = run("@island(lazy: true)plain@endisland", NO_OPTIONS);
-        assert!(lazy.contains(r#"<span wire:intersect.once="__lazyLoadIsland"></span>"#));
-        assert!(lazy.contains("plain"));
+        let lazy = compiled("@island(lazy: true)plain@endisland");
+        assert!(lazy.islands[0].lazy);
     }
 
     #[test]
