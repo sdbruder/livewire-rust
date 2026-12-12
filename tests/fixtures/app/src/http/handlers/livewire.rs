@@ -15,6 +15,11 @@ pub async fn counter() -> View {
     view("livewire.counter-page", ())
 }
 
+/// Renders a component whose view file carries the counting emoji.
+pub async fn emoji_view() -> View {
+    view("livewire.emoji-view-page", ())
+}
+
 /// Renders the same component twice, which proves a `@script` block runs once per page.
 /// Renders a component that streams its action's output.
 pub async fn streamer() -> View {

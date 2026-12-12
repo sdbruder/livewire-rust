@@ -181,6 +181,7 @@ laravel make:livewire pages.posts --mfc  <span class="muted"># module beside a v
 laravel livewire:config                  <span class="muted"># print the resolved configuration</span>
 laravel livewire:publish --assets        <span class="muted"># serve the runtime from public/</span>
 laravel livewire:ai                      <span class="muted"># AGENTS-livewire.md and a skill</span></code></pre>
+    <p><code>--mfc</code> names the view file <code>⚡posts.livewire</code>, as upstream prefixes a view component, and the module declares <code>view = "livewire.pages.⚡posts"</code>. Set <code>make_command.emoji</code> to <code>false</code> to write plain names; either spelling renders, so a view renamed by hand keeps working. A Rust module cannot carry the emoji, so the module and the test file stay plain.</p>
     <p><code>livewire:make</code> is an alias of <code>make:livewire</code>. <code>livewire:ai</code> writes <code>AGENTS-livewire.md</code> and the same <code>SKILL.md</code> under <code>.omp/skills/livewire-rust/</code> and <code>.claude/skills/livewire-rust/</code>, so an agent in the project knows the component shape, the wire contract, the async rules, and the tests before it writes one. An existing <code>AGENTS.md</code> is never replaced: the command merges a marked section that points at the new file, and a second run leaves it alone. The rest are in the <a href="reference.html#commands">reference</a>.</p>
 
     <h2>Test it</h2>

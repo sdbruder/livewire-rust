@@ -53,6 +53,9 @@ pub fn configure() -> ApplicationBuilder {
                         .register::<crate::livewire::ticker::Ticker>("ticker")
                         .expect("the ticker component is registered once");
                     components
+                        .register::<crate::livewire::emoji_view::EmojiView>("emoji-view")
+                        .expect("the emoji view component is registered once");
+                    components
                         .register::<crate::livewire::page_demo::PageDemo>("page-demo")
                         .expect("the page component is registered once");
                     components

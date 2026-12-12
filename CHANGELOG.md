@@ -5,6 +5,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `make:livewire --mfc` names the view `⚡name.livewire` and the module declares the same view,
+  following upstream's counting-emoji convention. `make_command.emoji = false` writes plain names.
+  The renderer and the module lookup accept either spelling, so a hand-renamed view keeps working.
+
 ## [0.1.15] 2026-12-09
 
 Laravel Rust 0.3.0.

@@ -1,0 +1,14 @@
+{% extends "layouts.app" %}
+
+{% block title %}Emoji view{% endblock %}
+
+{% block content %}
+    <h1>A view named with ⚡</h1>
+    <p class="muted">
+        The component is registered as <code>emoji-view</code> and its default view is
+        <code>livewire.emoji-view</code>. The file on disk is <code>⚡emoji-view.livewire</code>,
+        the spelling upstream writes for a view component.
+    </p>
+
+    {{ livewire("emoji-view", {}, "emoji-view-main") }}
+{% endblock %}

@@ -733,6 +733,7 @@ fn render_view_of(
 
     match view {
         ComponentView::Named(name) => {
+            let name = resolve_view_name(name);
             let mut page = laravel::view::view(name.clone(), Value::Object(data));
             for (slot, html) in &wrapped {
                 page = page.with_html(
@@ -757,6 +758,21 @@ fn render_view_of(
             crate::engine::render_inline_with(registry, source, &data, &markup)
         }
     }
+}
+
+/// The view name to render: the named one when it exists, else its `⚡` spelling.
+///
+/// Upstream's finder accepts either file name, so a component whose default view is
+/// `livewire.counter` renders `resources/views/livewire/⚡counter.livewire` when that is the file
+/// present. An existing plain view always wins, so adding the emoji never changes a working view.
+fn resolve_view_name(name: &str) -> String {
+    if laravel::view::exists(name) {
+        return name.to_owned();
+    }
+
+    crate::registry::emoji_variant(name)
+        .filter(|variant| laravel::view::exists(variant))
+        .unwrap_or_else(|| name.to_owned())
 }
 
 /// Reads the page's query string into the fields that follow it, and remembers what it held.

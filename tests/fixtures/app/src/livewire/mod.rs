@@ -3,6 +3,7 @@
 pub mod cached;
 pub mod counter;
 pub mod deferred;
+pub mod emoji_view;
 pub mod guard;
 pub mod lab;
 pub mod locale;

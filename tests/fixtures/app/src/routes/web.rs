@@ -14,6 +14,7 @@ pub fn routes(route: &mut Router) {
     route.get("/livewire/deferred", livewire::deferred);
     route.get("/livewire/page-deferred", page::page_deferred);
     route.get("/livewire/ticker", livewire::ticker);
+    route.get("/livewire/emoji-view", livewire::emoji_view);
     route.get("/livewire/nested", livewire::nested);
     route.get("/livewire/post-list", livewire::post_list);
     route.get("/livewire/post-card", livewire::post_card);

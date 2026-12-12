@@ -45,16 +45,21 @@ pub fn file(name: &str, extension: &str) -> Option<PathBuf> {
     let base = context.config().app.base_path.clone();
     let config = crate::config::LivewireConfig::of(context.config());
 
-    let relative: PathBuf = name.split(['.', ':']).filter(|part| !part.is_empty()).collect();
+    let find = |name: &str| -> Option<PathBuf> {
+        let relative: PathBuf = name.split(['.', ':']).filter(|part| !part.is_empty()).collect();
 
-    for root in [&config.view_path, &config.component_path] {
-        let candidate = base.join(root).join(&relative).with_extension(extension);
-        if candidate.is_file() {
-            return Some(candidate);
+        for root in [&config.view_path, &config.component_path] {
+            let candidate = base.join(root).join(&relative).with_extension(extension);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
         }
-    }
 
-    None
+        None
+    };
+
+    // The file sits beside the view, so an emoji-prefixed view has emoji-prefixed modules.
+    find(name).or_else(|| crate::registry::emoji_variant(name).and_then(|variant| find(&variant)))
 }
 
 /// The hash upstream uses for a module: `crc32(filemtime)`, as a decimal string.

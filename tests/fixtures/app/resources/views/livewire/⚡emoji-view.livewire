@@ -1,0 +1,13 @@
+<div class="card" wire:key="emoji-view">
+    <h2>Emoji view</h2>
+    <p class="muted">
+        This markup lives in <code>⚡emoji-view.livewire</code>; the component names it
+        <code>livewire.emoji-view</code> and the renderer finds either spelling.
+    </p>
+
+    <p>Count: <strong data-emoji-count>{{ count }}</strong></p>
+
+    <p>
+        <button type="button" wire:click="increment" data-emoji-increment>+</button>
+    </p>
+</div>

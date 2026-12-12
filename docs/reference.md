@@ -45,7 +45,7 @@ The section is a `LivewireConfig`. Without one, `LivewireConfig::of` returns the
 | `component_namespaces` | `layouts` → `resources/views/layouts`; `pages` → `resources/views/pages` | namespaces that resolve against a directory |
 | `component_placeholder` | `None` | the view a lazy component shows; `None` uses the built-in empty root |
 | `component_layout` | `layouts::app` | the view that wraps a page component |
-| `make_command` | `kind: Sfc`, `emoji: true`, others `false` | the defaults of `make:livewire` |
+| `make_command` | `kind: Sfc`, `emoji: true`, others `false` | the defaults of `make:livewire`; `emoji` prefixes an `--mfc` view file with `⚡`, as upstream does |
 | `component_path` | `src/livewire` | where generated modules go |
 | `view_path` | `resources/views/livewire` | where generated views go |
 | `temporary_file_upload` | rules `required`, `file`, `max:12288`; 16 preview extensions; 5 minutes; cleanup on | how temporary uploads are stored, validated, previewed, and expired |

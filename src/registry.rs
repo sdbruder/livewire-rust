@@ -312,13 +312,13 @@ impl ComponentRegistry {
 /// Fails when the name is empty, or when it holds a character a name cannot, which keeps a crafted
 /// name from escaping the registry or a view path.
 pub fn normalize_name(name: &str) -> Result<String, RegistryError> {
-    let name: String = name.trim().chars().filter(|character| *character != '⚡').collect();
+    let name = without_emoji(name.trim());
     let name = name.trim_start_matches('/').replace('/', ".");
 
     let invalid = name.is_empty()
         || !name
             .chars()
-            .all(|character| character.is_alphanumeric() || matches!(character, '-' | '_' | '.' | ':' | '⚡'))
+            .all(|character| character.is_alphanumeric() || matches!(character, '-' | '_' | '.' | ':'))
         || name.contains("..")
         || name.starts_with('.')
         || name.ends_with('.');
@@ -328,6 +328,55 @@ pub fn normalize_name(name: &str) -> Result<String, RegistryError> {
     }
 
     Ok(name)
+}
+
+/// Removes every `⚡` and the variation selector that may follow it, as upstream does.
+///
+/// A component name never carries the counting emoji: the name `⚡counter` and the file
+/// `⚡counter.livewire` both address the component `counter`.
+#[must_use]
+pub fn without_emoji(name: &str) -> String {
+    let mut stripped = String::with_capacity(name.len());
+    let mut characters = name.chars().peekable();
+    while let Some(character) = characters.next() {
+        if character == '⚡' {
+            if matches!(characters.peek(), Some('\u{FE0E}' | '\u{FE0F}')) {
+                characters.next();
+            }
+        } else {
+            stripped.push(character);
+        }
+    }
+    stripped
+}
+
+/// The view name with `⚡` before its last segment, or `None` when it already carries one.
+///
+/// `livewire.counter` becomes `livewire.⚡counter`, and `pkg::views.counter` becomes
+/// `pkg::views.⚡counter`: only the file stem takes the emoji, as upstream writes it.
+#[must_use]
+pub fn emoji_view_name(name: &str) -> Option<String> {
+    let start = name
+        .rfind('.')
+        .map_or_else(|| name.rfind("::").map_or(0, |index| index + 2), |index| index + 1);
+    let (prefix, leaf) = name.split_at(start);
+
+    if leaf.is_empty() || leaf.starts_with('⚡') {
+        return None;
+    }
+
+    Some(format!("{prefix}⚡{leaf}"))
+}
+
+/// The other spelling of `name`: `livewire.counter` and `livewire.⚡counter` name one view.
+#[must_use]
+pub fn emoji_variant(name: &str) -> Option<String> {
+    if name.contains('⚡') {
+        let stripped = without_emoji(name);
+        (stripped != name).then_some(stripped)
+    } else {
+        emoji_view_name(name)
+    }
 }
 
 #[cfg(test)]
@@ -425,6 +474,41 @@ mod tests {
     #[test]
     fn a_namespace_separator_is_kept() {
         assert_eq!(normalize_name("pages::counter").expect("valid"), "pages::counter");
+    }
+
+    #[test]
+    fn the_counting_emoji_and_its_variation_selector_are_stripped() {
+        assert_eq!(normalize_name("⚡counter").expect("valid"), "counter");
+        assert_eq!(normalize_name("⚡\u{FE0F}counter").expect("valid"), "counter");
+        assert_eq!(
+            normalize_name("pages.⚡\u{FE0E}counter").expect("valid"),
+            "pages.counter"
+        );
+    }
+
+    #[test]
+    fn a_view_name_gets_the_emoji_before_its_last_segment_only() {
+        assert_eq!(emoji_view_name("counter").as_deref(), Some("⚡counter"));
+        assert_eq!(
+            emoji_view_name("livewire.counter").as_deref(),
+            Some("livewire.⚡counter")
+        );
+        assert_eq!(
+            emoji_view_name("pkg::views.counter").as_deref(),
+            Some("pkg::views.⚡counter")
+        );
+        assert_eq!(emoji_view_name("pkg::counter").as_deref(), Some("pkg::⚡counter"));
+        assert_eq!(emoji_view_name("livewire.⚡counter"), None);
+    }
+
+    #[test]
+    fn the_variant_is_the_other_spelling() {
+        assert_eq!(emoji_variant("livewire.counter").as_deref(), Some("livewire.⚡counter"));
+        assert_eq!(emoji_variant("livewire.⚡counter").as_deref(), Some("livewire.counter"));
+        assert_eq!(
+            emoji_variant("livewire.⚡\u{FE0F}counter").as_deref(),
+            Some("livewire.counter")
+        );
     }
 
     #[test]

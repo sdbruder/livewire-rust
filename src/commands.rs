@@ -465,6 +465,22 @@ pub fn plan(name: &str, options: &Options, config: &LivewireConfig) -> laravel::
     let dotted = parts.join(".");
     let relative: PathBuf = parts.iter().collect();
 
+    let inline = matches!(options.kind, ComponentKind::Sfc);
+
+    // Upstream prefixes a view component's file with the counting emoji for `sfc` and `mfc`. A Rust
+    // module cannot carry it, so here it names the `.livewire` view only, and the view attribute
+    // spells the same name.
+    let emoji = config.make_command.emoji && matches!(options.kind, ComponentKind::Mfc);
+    let view_dotted = if emoji {
+        crate::registry::emoji_view_name(&dotted).unwrap_or(dotted)
+    } else {
+        dotted
+    };
+    let mut view_relative = relative.clone();
+    if emoji {
+        view_relative.set_file_name(format!("⚡{leaf}"));
+    }
+
     let base = options.base.clone();
     let root = |path: &str| -> PathBuf {
         match &base {
@@ -474,16 +490,14 @@ pub fn plan(name: &str, options: &Options, config: &LivewireConfig) -> laravel::
     };
 
     let component_path = root(&config.component_path).join(&relative).with_extension("rs");
-    let view_path = root(&config.view_path).join(&relative).with_extension("livewire");
-
-    let inline = matches!(options.kind, ComponentKind::Sfc);
+    let view_path = root(&config.view_path).join(&view_relative).with_extension("livewire");
 
     // An application that published the stubs owns them: `make:livewire` then fills them in.
     let markup = format!("<div>\n    <h2>{struct_name}</h2>\n</div>");
     let module = match read_stub(&root("stubs/livewire/component.rs.stub")) {
-        Some(stub) => substitute(&stub, &struct_name, &kebab, &dotted),
+        Some(stub) => substitute(&stub, &struct_name, &kebab, &view_dotted),
         None if inline => module_source(&struct_name, &kebab, &markup, None),
-        None => module_source(&struct_name, &kebab, "", Some(&dotted)),
+        None => module_source(&struct_name, &kebab, "", Some(&view_dotted)),
     };
 
     let mut files = vec![Planned {
@@ -493,7 +507,7 @@ pub fn plan(name: &str, options: &Options, config: &LivewireConfig) -> laravel::
 
     if !inline {
         let view = match read_stub(&root("stubs/livewire/view.livewire.stub")) {
-            Some(stub) => substitute(&stub, &struct_name, &kebab, &dotted),
+            Some(stub) => substitute(&stub, &struct_name, &kebab, &view_dotted),
             None => format!("<div>\n    <h2>{struct_name}</h2>\n</div>\n"),
         };
 
@@ -640,7 +654,23 @@ pub fn plan_convert(name: &str, base: Option<&Path>, config: &LivewireConfig) ->
     let root = |path: &str| -> PathBuf { base.map_or_else(|| PathBuf::from(path), |base| base.join(path)) };
 
     let module_path = root(&config.component_path).join(&relative).with_extension("rs");
-    let view_path = root(&config.view_path).join(&relative).with_extension("livewire");
+
+    let mut emoji_relative = relative.clone();
+    emoji_relative.set_file_name(format!("⚡{leaf}"));
+    let plain_view = root(&config.view_path).join(&relative).with_extension("livewire");
+    let emoji_view = root(&config.view_path).join(&emoji_relative).with_extension("livewire");
+    // A conversion reads whichever spelling the application wrote, and creates the configured one.
+    let view_path = if plain_view.is_file() { plain_view } else { emoji_view };
+    let view_dotted = if config.make_command.emoji {
+        crate::registry::emoji_view_name(&dotted).unwrap_or(dotted)
+    } else {
+        dotted
+    };
+    let created_view = if config.make_command.emoji {
+        root(&config.view_path).join(&emoji_relative).with_extension("livewire")
+    } else {
+        root(&config.view_path).join(&relative).with_extension("livewire")
+    };
 
     let source = std::fs::read_to_string(&module_path)
         .map_err(|error| laravel::Error::msg(format!("{} can't be read: {error}", module_path.display())))?;
@@ -652,11 +682,11 @@ pub fn plan_convert(name: &str, base: Option<&Path>, config: &LivewireConfig) ->
                     path: module_path,
                     contents: source.replace(
                         &format!("#[livewire(inline = \"{markup}\")]"),
-                        &format!("#[livewire(view = \"livewire.{dotted}\")]"),
+                        &format!("#[livewire(view = \"livewire.{view_dotted}\")]"),
                     ),
                 },
                 Planned {
-                    path: view_path,
+                    path: created_view,
                     contents: format!("{}\n", unescape_literal(&markup)),
                 },
             ],
@@ -1020,11 +1050,40 @@ mod tests {
         assert!(
             plan[0]
                 .contents
+                .contains("#[livewire(view = \"livewire.pages.⚡counter\")]")
+        );
+        assert_eq!(
+            plan[1].path,
+            Path::new("/tmp/app/resources/views/livewire/pages/⚡counter.livewire")
+        );
+    }
+
+    #[test]
+    fn the_counting_emoji_is_left_off_when_the_configuration_says_so() {
+        let mut config = LivewireConfig::default();
+        config.make_command.emoji = false;
+        let plan = plan("pages.counter", &options(ComponentKind::Mfc), &config).expect("a plan");
+
+        assert!(
+            plan[0]
+                .contents
                 .contains("#[livewire(view = \"livewire.pages.counter\")]")
         );
         assert_eq!(
             plan[1].path,
             Path::new("/tmp/app/resources/views/livewire/pages/counter.livewire")
+        );
+    }
+
+    #[test]
+    fn a_class_component_never_takes_the_emoji() {
+        let config = LivewireConfig::default();
+        let plan = plan("counter", &options(ComponentKind::Class), &config).expect("a plan");
+
+        assert!(plan[0].contents.contains("#[livewire(view = \"livewire.counter\")]"));
+        assert_eq!(
+            plan[1].path,
+            Path::new("/tmp/app/resources/views/livewire/counter.livewire")
         );
     }
 
@@ -1047,8 +1106,8 @@ mod tests {
         let plan = plan("post-editor", &options, &config).expect("a plan");
 
         assert_eq!(plan.len(), 5);
-        assert!(plan.iter().any(|file| file.path.ends_with("post-editor.js")));
-        assert!(plan.iter().any(|file| file.path.ends_with("post-editor.css")));
+        assert!(plan.iter().any(|file| file.path.ends_with("⚡post-editor.js")));
+        assert!(plan.iter().any(|file| file.path.ends_with("⚡post-editor.css")));
         assert!(
             plan.iter()
                 .any(|file| file.path == Path::new("/tmp/app/tests/post-editor.rs"))
@@ -1118,12 +1177,12 @@ mod tests {
         assert!(
             converted.files[0]
                 .contents
-                .contains("#[livewire(view = \"livewire.counter\")]")
+                .contains("#[livewire(view = \"livewire.⚡counter\")]")
         );
         assert!(!converted.files[0].contents.contains("inline"));
         assert_eq!(
             converted.files[1].path,
-            base.join("resources/views/livewire/counter.livewire")
+            base.join("resources/views/livewire/⚡counter.livewire")
         );
         assert!(converted.files[1].contents.contains("<h2>Counter</h2>"));
         write(&converted.files, true).expect("written");
@@ -1134,7 +1193,7 @@ mod tests {
         assert!(restored.files[0].contents.contains("\\n    <h2>Counter</h2>"));
         assert_eq!(
             restored.leftover_view,
-            Some(base.join("resources/views/livewire/counter.livewire"))
+            Some(base.join("resources/views/livewire/⚡counter.livewire"))
         );
     }
 
@@ -1174,7 +1233,7 @@ mod tests {
         let module = &plan[0].contents;
 
         assert!(module.contains("pub struct Counter"), "the stub's struct was renamed");
-        assert!(module.contains("#[livewire(view = \"livewire.counter\")]"));
+        assert!(module.contains("#[livewire(view = \"livewire.⚡counter\")]"));
     }
 
     #[test]

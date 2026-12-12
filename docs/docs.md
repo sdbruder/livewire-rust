@@ -166,6 +166,8 @@ laravel livewire:publish --assets        # serve the runtime from public/
 laravel livewire:ai                      # AGENTS-livewire.md and a skill
 ```
 
+`--mfc` names the view file `⚡posts.livewire`, as upstream prefixes a view component, and the module declares `view = "livewire.pages.⚡posts"`. Set `make_command.emoji` to `false` to write plain names; either spelling renders, so a view renamed by hand keeps working. A Rust module cannot carry the emoji, so the module and the test file stay plain.
+
 `livewire:make` is an alias of `make:livewire`. `livewire:ai` writes `AGENTS-livewire.md` and the same `SKILL.md` under `.omp/skills/livewire-rust/` and `.claude/skills/livewire-rust/`, so an agent in the project knows the component shape, the wire contract, the async rules, and the tests before it writes one. An existing `AGENTS.md` is never replaced: the command merges a marked section that points at the new file, and a second run leaves it alone. The rest are in the [reference](reference.html#commands).
 
 ## Test it

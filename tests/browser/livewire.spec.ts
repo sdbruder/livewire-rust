@@ -46,6 +46,17 @@ test('a registered gate lets its action run', async ({ page }) => {
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('a view file named with the counting emoji renders by its plain name', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/emoji-view')
+  await expect(page.locator('[data-emoji-count]')).toHaveText('0')
+
+  await page.locator('[data-emoji-increment]').click()
+  await expect(page.locator('[data-emoji-count]')).toHaveText('1')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('a lazy component loads its view after the placeholder', async ({ page }) => {
   const errors = await watchConsole(page)
 
