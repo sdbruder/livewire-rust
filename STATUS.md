@@ -156,6 +156,11 @@ deviations above. These file-naming options are not ported:
 - The finder does not try upstream's index/self-named forms (`name/index.livewire`,
   `name/name.livewire`) or an emoji on a directory; only the last segment of the named view takes it.
 - `make:livewire` has no `--emoji` flag; `make_command.emoji` decides for the whole application.
+- Islands render the whole component and extract the fragment; upstream renders only the extracted
+  island view. `always`, `skip`, `@placeholder`, several islands sharing one name, `with:`, and
+  streamed island frames are not ported, and `lazy`/`defer` do not defer the first computation.
+- An island here stays inline, so it can read template variables declared outside it; upstream
+  extracts the block into its own view and forbids loop and conditional scope.
 
 The protocol fixtures are checked against a response captured from the pinned PHP code
 (`tests/fixtures/protocol/php_oracle.json`), not only against its source text.

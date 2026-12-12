@@ -152,6 +152,8 @@ When an action runs inside an island, the browser sends the island's name and mo
 
 `__lazyLoadIsland` is answered like any other update: a full render of the component. The island's own markup is what the client then places.
 
+Upstream extracts each island into its own compiled view and renders only that view on an island action. This port keeps the island inline, renders the whole component, and extracts the fragment from the result. That is why `always`, `skip`, `@placeholder`, several islands sharing one name, and streamed island frames are absent here, and why `lazy`/`defer` add the load attribute without deferring the first computation. Because the block is not extracted, it can also read variables declared outside it, which upstream does not allow.
+
 ## Teleport and persist
 
 Both directives compile to Alpine attributes; the browser runtime does the work.
