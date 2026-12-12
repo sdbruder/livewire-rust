@@ -4,7 +4,7 @@
 # Usage: scripts/watch.sh <mode> [argument] [--timeout N] [--sha SHA]
 #   status            print versions, latest runs, and live URLs (no waiting)
 #   ci                wait for the latest ci run (optionally for --sha) and report its conclusion
-#   pages             wait for the live docs site (optionally for --sha) and report it
+#   pages             wait for the live docs site and report it
 #   publish [VERSION] wait for the release workflow for vVERSION (default: the manifest version)
 #   crates [VERSION]  wait until crates.io publishes VERSION (default: the manifest version)
 #   all               wait for ci and the live site on HEAD, then print status
@@ -90,7 +90,8 @@ wait_ci() {
 wait_pages() {
     local prefix="${1:-}" report
     # The docs site deploys through the Coolify app when docs/ changes, not through GitHub
-    # Pages, so wait for that deployment and then for the live index.
+    # Pages, so wait for that deployment and then for the live index. Coolify does not expose
+    # the deployed commit through this path, so --sha can only label the wait, not verify it.
     wait_until "$timeout" "the Coolify deployment${prefix:+ for $prefix}" deployment_ok
     wait_until "$timeout" "the site at $SITE" site_answers
 
