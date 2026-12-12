@@ -78,7 +78,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Lazy and deferred components render a placeholder with `wire:init="__lazyLoad"`, then their view; a page component defers its body the same way; a configured placeholder receives the forwarded attributes and the parent's slot | done | `tests/lab.rs`, `tests/livewire.rs`, `tests/browser/livewire.spec.ts` |
 | Forwarded HTML attributes are available to the child view as `{{ attributes }}` and persist in `memo.attributes` | done | `tests/lab.rs` |
 | `disable_back_button_cache()` adds `Pragma`, `Expires`, and `Cache-Control` no-store headers | done | `tests/livewire.rs` |
-| Island actions answer with `effects.islandFragments` instead of `effects.html`, in the action's mode | done | `tests/livewire.rs`, `cargo test --lib render` |
+| Islands: the compiler extracts each body; an island action renders only the targeted islands (all sharing a name), a full update skips islands unless `always`, a nested island updates without its parent, and `lazy`/`defer`/`skip` load from `@placeholder` | done | `cargo test --lib compile`, `tests/browser/livewire.spec.ts` |
 | Page components: `page::render_page` mounts the fragment and wraps it in the class `layout` or `component_layout`, passing `title` | done | `tests/livewire.rs` |
 | `@script`/`@assets` block preprocessing: numbering, both counters apart, and ordinary Jinja untouched | done | `cargo test --lib engine` |
 | Reactive props: a child takes its parent's value, and an unchanged child answers `{skip:true}` | done | `tests/livewire.rs` |
@@ -156,11 +156,12 @@ deviations above. These file-naming options are not ported:
 - The finder does not try upstream's index/self-named forms (`name/index.livewire`,
   `name/name.livewire`) or an emoji on a directory; only the last segment of the named view takes it.
 - `make:livewire` has no `--emoji` flag; `make_command.emoji` decides for the whole application.
-- Islands render the whole component and extract the fragment; upstream renders only the extracted
-  island view. `always`, `skip`, `@placeholder`, several islands sharing one name, `with:`, and
-  streamed island frames are not ported, and `lazy`/`defer` do not defer the first computation.
-- An island here stays inline, so it can read template variables declared outside it; upstream
-  extracts the block into its own view and forbids loop and conditional scope.
+- Island `with:` runtime values and streamed island frames are not ported; `@placeholder` must be a
+  top-level block of the island, and `memo.islands` is not written (the vendored build does not read
+  it).
+- An island body is compiled from the component's template, so at mount it can read a template
+  variable declared outside it that its own render cannot; upstream extracts the block into its own
+  view and forbids loop and conditional scope.
 
 The protocol fixtures are checked against a response captured from the pinned PHP code
 (`tests/fixtures/protocol/php_oracle.json`), not only against its source text.

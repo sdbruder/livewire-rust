@@ -14,7 +14,7 @@ use laravel::view::{DataLayers, Engine, Html, Template, TemplateError, ViewFinde
 use serde_json::Map;
 
 use crate::assets::FrontendAssets;
-use crate::compile::{CompileOptions, TemplateIdentity, compile};
+use crate::compile::{CompileOptions, TemplateIdentity};
 use crate::component::Params;
 use crate::config::LivewireConfig;
 use crate::context::LivewireRequest;
@@ -92,12 +92,11 @@ impl Engine for LivewireEngine {
             source: template.extension().to_owned(),
         };
 
-        let compiled = compile(
+        let compiled = crate::compile::compile_with_islands(
             &source,
             &identity,
             compile_options(LivewireConfig::of(template.config())),
         );
-        let prepared = preprocess_blocks(&compiled);
 
         let environment = self.environment(template.finder(), template.debug());
         let layers = template.data_layers();
@@ -111,16 +110,80 @@ impl Engine for LivewireEngine {
             markup(layers),
         ]);
 
-        let compiled_template = environment
-            .template_from_str(&prepared)
-            .map_err(|error| template_error(&error, template))?;
-
-        let html = compiled_template
-            .render(&context)
-            .map_err(|error| template_error(&error, template))?;
+        let html =
+            render_compiled(&environment, &compiled, &context).map_err(|error| template_error(&error, template))?;
 
         Ok(Html::raw(html))
     }
+}
+
+/// Renders a component's template, or the islands an update targets.
+///
+/// An island-only update renders each targeted island's extracted body with the same data and
+/// wraps it in the fragment markers the browser matches by token; the component's own template is
+/// not rendered.
+fn render_compiled(
+    environment: &Environment<'static>,
+    compiled: &crate::compile::Compiled,
+    context: &Value,
+) -> Result<String, Error> {
+    let request = LivewireRequest::current();
+    let rendering = request.as_ref().and_then(|request| request.rendering());
+    let (targets, mount) = match (&request, &rendering) {
+        (Some(request), Some(id)) => request
+            .read(id, |state| (state.island_targets.clone(), state.island_mount))
+            .unwrap_or_default(),
+        _ => (Vec::new(), false),
+    };
+
+    if !targets.is_empty() {
+        let selected: Vec<_> = compiled
+            .islands
+            .iter()
+            .filter(|island| targets.iter().any(|(name, _)| name == &island.name))
+            .collect();
+
+        if !selected.is_empty() {
+            if let (Some(request), Some(id)) = (&request, &rendering) {
+                let phase = if mount {
+                    crate::context::IslandPhase::Mount
+                } else {
+                    crate::context::IslandPhase::Island
+                };
+
+                request.change(id, |state| {
+                    state.island_phase = phase;
+                    state.island_rendered = true;
+                });
+            }
+
+            let mut html = String::new();
+
+            for island in selected {
+                let mode = targets
+                    .iter()
+                    .find(|(name, _)| name == &island.name)
+                    .map_or("morph", |(_, mode)| mode.as_str());
+                let prepared = preprocess_blocks(&island.source);
+                let template = environment.template_from_str(&prepared)?;
+                let inner = template.render(context)?;
+
+                html.push_str(&crate::compile::island_fragment(
+                    &island.name,
+                    &island.token,
+                    mode,
+                    &inner,
+                ));
+            }
+
+            return Ok(html);
+        }
+    }
+
+    let prepared = preprocess_blocks(&compiled.template);
+    let template = environment.template_from_str(&prepared)?;
+
+    template.render(context)
 }
 
 /// Renders a component view written in the component module, which has no finder.
@@ -148,16 +211,8 @@ pub fn render_inline_with(
         source: "inline".to_owned(),
     };
 
-    let compiled = compile(source, &identity, compile_options(registry.config()));
-    let prepared = preprocess_blocks(&compiled);
+    let compiled = crate::compile::compile_with_islands(source, &identity, compile_options(registry.config()));
     let environment = build_environment(Arc::clone(registry), None, false);
-
-    let template =
-        environment
-            .template_from_str(&prepared)
-            .map_err(|error| crate::error::LivewireError::ViewNotFound {
-                view: format!("inline: {error}"),
-            })?;
 
     let safe: Value = markup
         .iter()
@@ -176,11 +231,9 @@ pub fn render_inline_with(
         safe,
     ]);
 
-    template
-        .render(&context)
-        .map_err(|error| crate::error::LivewireError::ViewNotFound {
-            view: format!("inline: {error}"),
-        })
+    render_compiled(&environment, &compiled, &context).map_err(|error| crate::error::LivewireError::ViewNotFound {
+        view: format!("inline: {error}"),
+    })
 }
 
 /// The engine's compile options, from the application's configuration.
@@ -206,6 +259,28 @@ fn build_environment(
     environment.set_auto_escape_callback(|_| AutoEscape::Html);
     environment.set_formatter(crate::jinja_helpers::format);
     environment.set_undefined_behavior(UndefinedBehavior::SemiStrict);
+
+    // A compiled island asks what this render should do with it: show its content, show its
+    // placeholder, or emit a skip marker the browser leaves alone.
+    environment.add_function(
+        "__lw_island_mode",
+        |_token: &str, always: bool, loading: bool| -> &'static str {
+            let phase = LivewireRequest::current()
+                .and_then(|request| {
+                    request
+                        .rendering()
+                        .and_then(|id| request.read(&id, |state| state.island_phase))
+                })
+                .unwrap_or(crate::context::IslandPhase::Mount);
+
+            match phase {
+                crate::context::IslandPhase::Mount if loading => "placeholder",
+                crate::context::IslandPhase::Mount => "content",
+                crate::context::IslandPhase::Update | crate::context::IslandPhase::Island if always => "content",
+                crate::context::IslandPhase::Update | crate::context::IslandPhase::Island => "skip",
+            }
+        },
+    );
 
     if let Some(finder) = finder {
         environment.set_loader(move |name| load(&finder, name));

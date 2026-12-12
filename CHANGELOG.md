@@ -5,6 +5,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Islands re-render like upstream: an island action renders only the extracted island body (every
+  island sharing its name), a full update skips islands unless `always`, a nested island updates
+  without its parent, and `lazy`/`defer`/`skip` islands load from `@placeholder`.
+
 ## [0.1.16] 2026-12-12
 
 Upstream file naming: the counting emoji on views.

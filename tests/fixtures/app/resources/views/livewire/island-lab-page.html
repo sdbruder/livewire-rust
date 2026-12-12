@@ -1,0 +1,14 @@
+{% extends "layouts.app" %}
+
+{% block title %}Islands{% endblock %}
+
+{% block content %}
+    <h1>Livewire islands</h1>
+    <p class="muted">
+        An island action renders only the island it targets. The other islands keep their markup,
+        an <code>always</code> island follows a full update, and islands sharing a name update
+        together.
+    </p>
+
+    {{ livewire("island-lab", {}, "island-lab-main") }}
+{% endblock %}

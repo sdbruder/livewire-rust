@@ -63,11 +63,62 @@ pub struct CompileOptions {
     pub smart_wire_keys: bool,
 }
 
+/// One island block, compiled on its own so an update can render it without the component.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Island {
+    /// The name the browser sends, which is the token for an unnamed island.
+    pub name: String,
+    /// The token the fragment markers carry.
+    pub token: String,
+    /// Whether the island renders with every parent render.
+    pub always: bool,
+    /// Whether the island loads when it scrolls into view.
+    pub lazy: bool,
+    /// Whether the island loads after the page loads.
+    pub defer: bool,
+    /// Whether the island starts empty and renders only when triggered.
+    pub skip: bool,
+    /// The compiled body, without the outer fragment markers.
+    pub source: String,
+    /// The compiled placeholder body, when the source wrote `@placeholder`.
+    pub placeholder: Option<String>,
+}
+
+/// A compiled template and the islands it contains.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Compiled {
+    /// The template the engine renders.
+    pub template: String,
+    /// The island bodies, in source order.
+    pub islands: Vec<Island>,
+}
+
 /// Translates the component source into the Jinja the engine compiles.
 pub fn compile(source: &str, identity: &TemplateIdentity, options: CompileOptions) -> String {
-    let mut compiler = Compiler::new(identity.hash(), options, loops_need_aliases(source));
+    compile_with_islands(source, identity, options).template
+}
 
-    compiler.translate(source, false)
+/// Translates the source and returns the islands it extracted along with the template.
+///
+/// The template keeps each island inline, behind a runtime choice of content, placeholder, or a
+/// skip marker. The extracted body is what an island-only update renders.
+#[must_use]
+pub fn compile_with_islands(source: &str, identity: &TemplateIdentity, options: CompileOptions) -> Compiled {
+    let mut compiler = Compiler::new(identity.hash(), options, loops_need_aliases(source));
+    let template = compiler.translate(source, false);
+
+    Compiled {
+        template,
+        islands: compiler.islands,
+    }
+}
+
+/// The fragment pair the island client parses, around `html`.
+#[must_use]
+pub fn island_fragment(name: &str, token: &str, mode: &str, html: &str) -> String {
+    let metadata = format!("type=island|name={name}|token={token}|mode={mode}");
+
+    format!("<!--[if FRAGMENT:{metadata}]><![endif]-->{html}<!--[if ENDFRAGMENT:{metadata}]><![endif]-->")
 }
 
 /// The morph marker that opens a block for the browser's morph.
@@ -86,6 +137,8 @@ struct Compiler {
     hash: String,
     /// How many islands have been emitted, which distinguishes their tokens.
     island_occurrence: usize,
+    /// The islands extracted so far, in source order.
+    islands: Vec<Island>,
     /// How many loops have been given an alias.
     loop_occurrence: usize,
     /// The aliases of the loops enclosing the current position, outermost first.
@@ -106,6 +159,7 @@ impl Compiler {
             depth: 0,
             hash,
             island_occurrence: 0,
+            islands: Vec::new(),
             loop_occurrence: 0,
             loops: Vec::new(),
             occurrence: 0,
@@ -424,7 +478,9 @@ impl Compiler {
         }
     }
 
-    /// Compile `@island … @endisland` into the fragment markers the island client parses.
+    /// Compile `@island … @endisland` into a runtime choice of content, placeholder, or skip.
+    ///
+    /// The island's body is also extracted, so an update can render it without the component.
     fn island(&mut self, text: &str, at: usize, expression: Option<&str>, after: usize) -> Option<(usize, String)> {
         let (end_at, end_after) = find_matching_endisland(text, after)?;
         let options = IslandOptions::parse(expression);
@@ -432,19 +488,40 @@ impl Compiler {
         let token = format!("{}-{}", self.hash, self.island_occurrence);
         self.island_occurrence += 1;
 
-        let inner = self.translate(&text[after..end_at], false);
+        let (raw_body, raw_placeholder) = split_placeholder(&text[after..end_at]);
+        let body = self.translate(&raw_body, false);
+        let placeholder = raw_placeholder.map(|source| self.translate(&source, false));
 
         let name = options.name.clone().unwrap_or_else(|| token.clone());
         let mode = options.mode.clone().unwrap_or_else(|| "morph".to_string());
+        let loading = options.lazy || options.defer || options.skip;
 
-        let inner = match options.directive() {
-            Some(directive) => inject_island_attribute(&inner, directive),
-            None => inner,
+        self.islands.push(Island {
+            name: name.clone(),
+            token: token.clone(),
+            always: options.always,
+            lazy: options.lazy,
+            defer: options.defer,
+            skip: options.skip,
+            source: body.clone(),
+            placeholder: placeholder.clone(),
+        });
+
+        let content = island_fragment(&name, &token, &mode, &body);
+        let placeholder_body = match (&placeholder, options.directive()) {
+            (Some(source), Some(attribute)) => inject_island_attribute(source, attribute),
+            (Some(source), None) => source.clone(),
+            (None, Some(attribute)) => format!("<span {attribute}></span>"),
+            (None, None) => String::new(),
         };
+        let placeholder_html = island_fragment(&name, &token, "morph", &placeholder_body);
+        let skip = island_fragment(&name, &token, "skip", "");
 
-        let metadata = format!("type=island|name={name}|token={token}|mode={mode}");
-        let replacement =
-            format!("<!--[if FRAGMENT:{metadata}]><![endif]-->{inner}<!--[if ENDFRAGMENT:{metadata}]><![endif]-->");
+        let always = options.always;
+        let call = format!("__lw_island_mode('{token}', {always}, {loading})");
+        let replacement = format!(
+            "{{% if {call} == 'content' %}}{content}{{% elif {call} == 'placeholder' %}}{placeholder_html}{{% else %}}{skip}{{% endif %}}"
+        );
 
         Some((end_after - at, replacement))
     }
@@ -815,6 +892,8 @@ fn parse_attributes(attributes: &str) -> Vec<(String, Option<String>)> {
 
 /// The options `@island(…)` accepts at compile time.
 struct IslandOptions {
+    /// Render the island with every parent render.
+    always: bool,
     /// Defer the island until the browser reaches it.
     defer: bool,
     /// Load the island when it scrolls into view.
@@ -823,16 +902,20 @@ struct IslandOptions {
     mode: Option<String>,
     /// The island's name, used by `wire:island`.
     name: Option<String>,
+    /// Start empty and render only when triggered.
+    skip: bool,
 }
 
 impl IslandOptions {
     /// Read the directive's named arguments.
     fn parse(expression: Option<&str>) -> Self {
         let mut options = Self {
+            always: false,
             defer: false,
             lazy: false,
             mode: None,
             name: None,
+            skip: false,
         };
 
         if let Some(expression) = expression {
@@ -849,6 +932,8 @@ impl IslandOptions {
                     "mode" => options.mode = Some(unquote(value).unwrap_or(value).to_string()),
                     "lazy" => options.lazy = value == "true",
                     "defer" => options.defer = value == "true",
+                    "always" => options.always = value == "true",
+                    "skip" => options.skip = value == "true",
                     _ => {}
                 }
             }
@@ -911,6 +996,130 @@ fn find_matching_endisland(text: &str, from: usize) -> Option<(usize, usize)> {
     }
 
     None
+}
+
+/// Split an island body at its top-level `@placeholder … @endplaceholder` block.
+///
+/// The placeholder must be a top-level block of the island, as the documentation writes it; a
+/// placeholder inside a conditional would leave the conditional unbalanced when the block moves.
+fn split_placeholder(text: &str) -> (String, Option<String>) {
+    let Some((start, content_start, end, end_after)) = find_placeholder_block(text) else {
+        return (text.to_owned(), None);
+    };
+
+    let mut body = String::with_capacity(text.len());
+    body.push_str(&text[..start]);
+    body.push_str(&text[end_after..]);
+
+    (body, Some(text[content_start..end].to_owned()))
+}
+
+/// The bounds of the first top-level `@placeholder` block: its start, content start, content end,
+/// and the position after `@endplaceholder`.
+fn find_placeholder_block(text: &str) -> Option<(usize, usize, usize, usize)> {
+    let bytes = text.as_bytes();
+    let mut index = 0;
+    let mut island_depth = 0usize;
+
+    while index < bytes.len() {
+        if bytes[index] == b'{' && starts_jinja(bytes, index) {
+            index = jinja_end(text, index)?;
+            continue;
+        }
+
+        if bytes[index] == b'@' {
+            let mut word_end = index + 1;
+
+            while word_end < bytes.len() && (bytes[word_end].is_ascii_alphanumeric() || bytes[word_end] == b'_') {
+                word_end += 1;
+            }
+
+            match &text[index + 1..word_end] {
+                "island" => {
+                    island_depth += 1;
+                    index = word_end;
+                    continue;
+                }
+                "endisland" => {
+                    island_depth = island_depth.saturating_sub(1);
+                    index = word_end;
+                    continue;
+                }
+                "placeholder" if island_depth == 0 => {
+                    let content_start = skip_arguments(text, word_end);
+                    let mut cursor = content_start;
+
+                    while cursor < bytes.len() {
+                        if bytes[cursor] == b'{' && starts_jinja(bytes, cursor) {
+                            cursor = jinja_end(text, cursor)?;
+                            continue;
+                        }
+
+                        if bytes[cursor] == b'@' {
+                            let mut end = cursor + 1;
+
+                            while end < bytes.len() && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_') {
+                                end += 1;
+                            }
+
+                            if &text[cursor + 1..end] == "endplaceholder" {
+                                return Some((index, content_start, cursor, end));
+                            }
+
+                            cursor = end;
+                            continue;
+                        }
+
+                        cursor += 1;
+                    }
+
+                    return None;
+                }
+                _ => {}
+            }
+
+            index = word_end;
+            continue;
+        }
+
+        index += 1;
+    }
+
+    None
+}
+
+/// Skip whitespace and an optional balanced argument list after a directive word.
+fn skip_arguments(text: &str, from: usize) -> usize {
+    let bytes = text.as_bytes();
+    let mut index = from;
+
+    while index < bytes.len() && bytes[index].is_ascii_whitespace() {
+        index += 1;
+    }
+
+    if index >= bytes.len() || bytes[index] != b'(' {
+        return from;
+    }
+
+    let mut depth = 0usize;
+
+    while index < bytes.len() {
+        match bytes[index] {
+            b'(' => depth += 1,
+            b')' => {
+                depth -= 1;
+
+                if depth == 0 {
+                    return index + 1;
+                }
+            }
+            _ => {}
+        }
+
+        index += 1;
+    }
+
+    from
 }
 
 /// Whether any loop holds a nested component that needs a generated key.
@@ -1473,6 +1682,10 @@ mod tests {
         compile(source, &identity(), options)
     }
 
+    fn compiled(source: &str) -> Compiled {
+        compile_with_islands(source, &identity(), NO_OPTIONS)
+    }
+
     #[test]
     fn a_self_closing_tag_becomes_the_livewire_expression() {
         let source = r#"<div><livewire:post-row :post="post" wire:key="row-1" class="p-4" /></div>"#;
@@ -1581,26 +1794,55 @@ mod tests {
     }
 
     #[test]
-    fn an_island_emits_fragment_markers() {
+    fn an_island_emits_fragment_markers_and_extracts_its_body() {
         let named = format!("{}-0", hash());
+        let output = run("@island(name: 'timer')<p>t</p>@endisland", NO_OPTIONS);
 
-        assert_eq!(
-            run("@island(name: 'timer')<p>t</p>@endisland", NO_OPTIONS),
-            format!(
-                "<!--[if FRAGMENT:type=island|name=timer|token={named}|mode=morph]><![endif]-->\
-                 <p>t</p>\
-                 <!--[if ENDFRAGMENT:type=island|name=timer|token={named}|mode=morph]><![endif]-->"
-            )
-        );
+        assert!(output.contains(&format!(
+            "<!--[if FRAGMENT:type=island|name=timer|token={named}|mode=morph]><![endif]-->\
+             <p>t</p>\
+             <!--[if ENDFRAGMENT:type=island|name=timer|token={named}|mode=morph]><![endif]-->"
+        )));
+        assert!(output.contains(&format!(
+            "<!--[if FRAGMENT:type=island|name=timer|token={named}|mode=skip]><![endif]-->"
+        )));
+        assert!(output.contains(&format!("__lw_island_mode('{named}', false, false)")));
 
+        let extracted = compiled("@island(name: 'timer')<p>t</p>@endisland");
+        assert_eq!(extracted.islands.len(), 1);
+        assert_eq!(extracted.islands[0].name, "timer");
+        assert_eq!(extracted.islands[0].token, named);
+        assert_eq!(extracted.islands[0].source, "<p>t</p>");
+        assert!(!extracted.islands[0].source.contains("FRAGMENT"));
+
+        let unnamed = compiled("@island<p>t</p>@endisland");
+        assert_eq!(unnamed.islands[0].name, unnamed.islands[0].token);
+    }
+
+    #[test]
+    fn an_island_placeholder_is_extracted_from_the_body() {
+        let source = "@island(name: 'feed', lazy: true)@placeholder<p>wait</p>@endplaceholder<p>ready</p>@endisland";
+        let output = run(source, NO_OPTIONS);
+
+        assert!(output.contains(">wait</p>"));
+        assert!(output.contains("<p>ready</p>"));
+
+        let compiled = compiled(source);
+        assert_eq!(compiled.islands[0].source.trim(), "<p>ready</p>");
         assert_eq!(
-            run("@island<p>t</p>@endisland", NO_OPTIONS),
-            format!(
-                "<!--[if FRAGMENT:type=island|name={named}|token={named}|mode=morph]><![endif]-->\
-                 <p>t</p>\
-                 <!--[if ENDFRAGMENT:type=island|name={named}|token={named}|mode=morph]><![endif]-->"
-            )
+            compiled.islands[0].placeholder.as_deref().map(str::trim),
+            Some("<p>wait</p>")
         );
+    }
+
+    #[test]
+    fn an_always_or_skipped_island_records_the_option() {
+        let always = compiled("@island(name: 'a', always: true)@endisland");
+        assert!(always.islands[0].always);
+
+        let skipped = compiled("@island(name: 's', skip: true)@endisland");
+        assert!(skipped.islands[0].skip);
+        assert!(run("@island(name: 's', skip: true)x@endisland", NO_OPTIONS).contains("false, true"));
     }
 
     #[test]
@@ -1617,6 +1859,12 @@ mod tests {
         let outer_end = output.rfind("ENDFRAGMENT:type=island|name=outer").unwrap();
 
         assert!(inner_end < outer_end);
+
+        let compiled = compiled("@island(name: 'outer')<div>@island(name: 'inner')x@endisland</div>@endisland");
+        assert_eq!(compiled.islands.len(), 2);
+
+        let outer = compiled.islands.iter().find(|island| island.name == "outer").unwrap();
+        assert!(outer.source.contains("__lw_island_mode("));
     }
 
     #[test]
@@ -1625,16 +1873,15 @@ mod tests {
     }
 
     #[test]
-    fn a_lazy_island_gets_a_load_attribute() {
-        assert!(
-            run("@island(defer: true)<p>x</p>@endisland", NO_OPTIONS)
-                .contains(r#"<p wire:init="__lazyLoadIsland">x</p>"#)
-        );
+    fn a_lazy_island_loads_from_its_placeholder() {
+        let deferred = run("@island(defer: true)<p>x</p>@endisland", NO_OPTIONS);
+        assert!(deferred.contains(r#"<span wire:init="__lazyLoadIsland"></span>"#));
+        assert!(deferred.contains("<p>x</p>"));
+        assert!(!deferred.contains(r#"<p wire:init="#));
 
-        assert!(
-            run("@island(lazy: true)plain@endisland", NO_OPTIONS)
-                .contains(r#"<span wire:intersect.once="__lazyLoadIsland">plain</span>"#)
-        );
+        let lazy = run("@island(lazy: true)plain@endisland", NO_OPTIONS);
+        assert!(lazy.contains(r#"<span wire:intersect.once="__lazyLoadIsland"></span>"#));
+        assert!(lazy.contains("plain"));
     }
 
     #[test]

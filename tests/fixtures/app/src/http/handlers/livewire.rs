@@ -20,6 +20,11 @@ pub async fn emoji_view() -> View {
     view("livewire.emoji-view-page", ())
 }
 
+/// Renders the island lab: one component whose islands update independently.
+pub async fn island_lab() -> View {
+    view("livewire.island-lab-page", ())
+}
+
 /// Renders the same component twice, which proves a `@script` block runs once per page.
 /// Renders a component that streams its action's output.
 pub async fn streamer() -> View {

@@ -66,6 +66,19 @@ pub struct PageContext {
     pub origin: String,
 }
 
+/// What a component's current render is for, which decides what its islands do.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum IslandPhase {
+    /// The component's first render: islands render, or show their placeholder when lazy.
+    #[default]
+    Mount,
+    /// A full render of the component: islands are skipped unless they are `always`.
+    Update,
+    /// An island-only render: the target island's source is rendered, and islands inside it are
+    /// skipped unless they are `always`.
+    Island,
+}
+
 /// The state one component has within one request: what it rendered, and what it asks the browser
 /// to do.
 #[derive(Debug, Clone, Default)]
@@ -95,8 +108,14 @@ pub struct ComponentState {
     pub seen_scripts: Vec<String>,
     /// The asset keys the previous snapshot already ran.
     pub seen_assets: Vec<String>,
-    /// The island fragments the component rendered, keyed by island name.
-    pub islands: Map<String, Value>,
+    /// What this render is for: the first render, a full update, or one island.
+    pub island_phase: IslandPhase,
+    /// The islands this update targets, by name and mode.
+    pub island_targets: Vec<(String, String)>,
+    /// Whether the last render answered with island fragments only.
+    pub island_rendered: bool,
+    /// Whether the targeted island is loading for the first time, so islands inside it mount.
+    pub island_mount: bool,
     /// The slot fragments the component rendered for its parent, keyed by slot name.
     pub slots: Map<String, Value>,
     /// The validate errors the component's last validation produced.

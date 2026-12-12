@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 
 use crate::checksum;
 use crate::component::{ActionResultKind, Call, Component, ComponentContext, ComponentView, Params, WireField};
-use crate::context::{Child, ComponentState, Download, LivewireRequest};
+use crate::context::{Child, ComponentState, Download, IslandPhase, LivewireRequest};
 use crate::error::LivewireError;
 use crate::hooks::HookEvent;
 use crate::html;
@@ -225,6 +225,7 @@ fn mount_with(
             // forwarded attributes and the slot, as upstream forwards them.
             render_placeholder(registry, name, &context.request_metadata, &slots)?
         } else {
+            request.change(&context.id, |state| state.island_phase = IslandPhase::Mount);
             render_component(
                 registry,
                 &*component,
@@ -665,11 +666,19 @@ fn render_component(
     }
 
     // The fields this render sees are what a modelable child's binding reads from.
-    request.change(id, |state| state.wire_data = data.clone());
+    request.change(id, |state| {
+        state.wire_data = data.clone();
+        state.island_rendered = false;
+    });
 
     let _rendering = request.push_rendering(id);
 
     let html = render_view_of(registry, &view, data, slots, id, &attributes_html(attributes))?;
+
+    // An island-only render answers with fragment markers, not the component's single root.
+    if request.read(id, |state| state.island_rendered).unwrap_or(false) {
+        return Ok(html);
+    }
 
     let roots = html::count_root_elements(&html);
     if roots == 0 {
@@ -1499,6 +1508,7 @@ pub async fn update(
         })
         .collect();
 
+    let island_mount = calls.iter().any(|call| call.method == "__lazyLoadIsland");
     let call_count = calls.len();
     let mut returns: Vec<Value> = Vec::with_capacity(call_count);
     let mut returns_meta = Map::new();
@@ -1649,6 +1659,12 @@ pub async fn update(
         .cloned()
         .unwrap_or_default();
 
+    request.change(&id, |state| {
+        state.island_targets = islands.clone();
+        state.island_mount = island_mount;
+        state.island_phase = IslandPhase::Update;
+    });
+
     let html = {
         let _rendering = request.push_rendering(&id);
         render_component(
@@ -1664,11 +1680,17 @@ pub async fn update(
 
     // The browser morphs an island's fragment in place, so the whole component's markup would only
     // duplicate that work and disturb the islands around it.
-    let island_fragments: Vec<Value> = islands
-        .iter()
-        .filter_map(|(name, mode)| fragment_of(&html, "island", name).map(|fragment| fragment_in_mode(fragment, mode)))
-        .map(Value::from)
-        .collect();
+    let island_fragments: Vec<Value> = if request.read(&id, |state| state.island_rendered).unwrap_or(false) {
+        island_fragments(&html).into_iter().map(Value::from).collect()
+    } else {
+        islands
+            .iter()
+            .filter_map(|(name, mode)| {
+                fragment_of(&html, "island", name).map(|fragment| fragment_in_mode(fragment, mode))
+            })
+            .map(Value::from)
+            .collect()
+    };
 
     // Persist the computed values this render produced, before the snapshot records the state.
     component.persist_state(&mut context).await?;
@@ -1775,6 +1797,42 @@ pub(crate) fn fragment_of(html: &str, kind: &str, name: &str) -> Option<String> 
     }
 
     None
+}
+
+/// Every island fragment in `html`, markers included, in document order.
+///
+/// An island-only render already answers with exactly the targeted fragments, so the update sends
+/// them as they are; nested fragments stay inside their parent's markers.
+fn island_fragments(html: &str) -> Vec<String> {
+    let mut fragments = Vec::new();
+    let mut rest = html;
+
+    while let Some(start) = rest.find("<!--[if FRAGMENT:") {
+        let after = &rest[start..];
+        let Some(metadata_end) = after.find("]>") else {
+            break;
+        };
+        let metadata = &after["<!--[if FRAGMENT:".len()..metadata_end];
+        let is_island = metadata
+            .split('|')
+            .any(|field| field.strip_prefix("type=") == Some("island"));
+
+        if !is_island {
+            rest = &rest[start + metadata_end + 2..];
+            continue;
+        }
+
+        let closer = format!("<!--[if ENDFRAGMENT:{metadata}]>");
+        let Some(close_at) = rest[start..].find(&closer) else {
+            break;
+        };
+        let end = start + close_at + closer.len() + "<![endif]-->".len();
+
+        fragments.push(rest[start..end].to_owned());
+        rest = &rest[end..];
+    }
+
+    fragments
 }
 
 /// The same fragment with its markers naming `mode`, which is how `wire:island.append` and

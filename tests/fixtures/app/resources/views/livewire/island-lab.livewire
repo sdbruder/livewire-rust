@@ -1,0 +1,58 @@
+<div class="card">
+    <p>Shared: <strong data-shared>{{ count }}</strong></p>
+
+    @island(name: 'a')
+        <div data-island-a>
+            A: <span data-a-count>{{ count }}</span>
+            <button type="button" wire:click="increment" data-a-inc>+</button>
+        </div>
+    @endisland
+
+    @island(name: 'b')
+        <div data-island-b>B: <span data-b-count>{{ count }}</span></div>
+    @endisland
+
+    @island(name: 'always', always: true)
+        <div data-island-always>Always: <span data-always-count>{{ count }}</span></div>
+    @endisland
+
+    <button type="button" wire:click="increment" data-outside-inc>outside +</button>
+
+    @island(name: 'outer')
+        <div data-island-outer>
+            Outer: <span data-outer-count>{{ count }}</span>
+
+            @island(name: 'inner')
+                <div data-island-inner>
+                    Inner: <span data-inner-count>{{ count }}</span>
+                    <button type="button" wire:click="increment" data-inner-inc>inner +</button>
+                </div>
+            @endisland
+        </div>
+    @endisland
+
+    @island(name: 'pair')
+        <span data-pair-1>{{ count }}</span>
+    @endisland
+    @island(name: 'pair')
+        <span data-pair-2>{{ count }}</span>
+    @endisland
+    <button type="button" wire:click="$refresh" wire:island="pair" data-pair-refresh>refresh pair</button>
+
+    @island(name: 'details', skip: true)
+        @placeholder
+            <div data-skip-placeholder>details hidden</div>
+        @endplaceholder
+        <div data-skip-content>Details: {{ count }}</div>
+    @endisland
+    <button type="button" wire:click="$refresh" wire:island="details" data-skip-refresh>show details</button>
+
+    <div style="height: 1400px" data-spacer></div>
+
+    @island(name: 'lazy', lazy: true)
+        @placeholder
+            <div data-lazy-placeholder>loading…</div>
+        @endplaceholder
+        <div data-lazy-content>Lazy: <span data-lazy-count>{{ count }}</span></div>
+    @endisland
+</div>

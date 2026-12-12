@@ -146,13 +146,13 @@ An island is a region of a component that can be re-rendered alone. Write `@isla
 <!--[if ENDFRAGMENT:type=island|name=log|token=1f2e3d4c-0|mode=morph]><![endif]-->
 ```
 
-The options are `name`, `mode` (`morph`, `append`, or `prepend`), and the lazy pair `lazy: true` or `defer: true`. A lazy island gets `wire:intersect.once="__lazyLoadIsland"` on its first element; a deferred one gets `wire:init="__lazyLoadIsland"`. A block with no name uses its token, and two islands always have distinct tokens.
+The options are `name`, `mode` (`morph`, `append`, or `prepend`), `lazy: true` or `defer: true`, `always: true`, and `skip: true`. A lazy or deferred island renders its `@placeholder` block first — or an empty element when it has none — and loads through `wire:intersect.once="__lazyLoadIsland"` or `wire:init="__lazyLoadIsland"`; a skipped island waits for an action that targets it. A block with no name uses its token, and two islands always have distinct tokens.
 
-When an action runs inside an island, the browser sends the island's name and mode in the call's metadata. The server then renders the component and answers with that island's fragment in `effects.islandFragments` instead of the whole markup in `effects.html`; the fragment's markers are re-stamped with the mode the browser asked for, which is how `wire:island.append` and `wire:island.prepend` reach it. If the fragment cannot be found, the response falls back to the full markup.
+The compiler extracts each island's body. When an action runs inside an island, the browser sends the island's name and mode, and the server renders only those bodies — not the component's template — answering with their fragments in `effects.islandFragments` instead of the whole markup in `effects.html`. The fragments are stamped with the mode the browser asked for, which is how `wire:island.append` and `wire:island.prepend` reach it. Islands sharing a name all update, and a nested island updates without re-rendering its parent.
 
-`__lazyLoadIsland` is answered like any other update: a full render of the component. The island's own markup is what the client then places.
+A full component update renders an island only when it is `always`; the others answer with a skip marker, and the browser keeps their DOM. `__lazyLoadIsland` renders the extracted island, so the component's other markup and islands do not run. If the targeted island cannot be found, the response falls back to the full markup.
 
-Upstream extracts each island into its own compiled view and renders only that view on an island action. This port keeps the island inline, renders the whole component, and extracts the fragment from the result. That is why `always`, `skip`, `@placeholder`, several islands sharing one name, and streamed island frames are absent here, and why `lazy`/`defer` add the load attribute without deferring the first computation. Because the block is not extracted, it can also read variables declared outside it, which upstream does not allow.
+Two limits remain: `with:` runtime values and streamed island frames are not ported, and `@placeholder` must be a top-level block of the island. The body is still compiled from the component's template, so at mount it can read a template variable declared outside it that its own render cannot; keep islands independent of outer locals, as upstream requires.
 
 ## Teleport and persist
 

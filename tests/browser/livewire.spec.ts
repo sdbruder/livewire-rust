@@ -57,6 +57,62 @@ test('a view file named with the counting emoji renders by its plain name', asyn
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('an island action renders only the island it targets', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/islands')
+  await expect(page.locator('[data-shared]')).toHaveText('0')
+  await expect(page.locator('[data-a-count]')).toHaveText('0')
+  await expect(page.locator('[data-b-count]')).toHaveText('0')
+  await expect(page.locator('[data-always-count]')).toHaveText('0')
+  await expect(page.locator('[data-outer-count]')).toHaveText('0')
+  await expect(page.locator('[data-inner-count]')).toHaveText('0')
+
+  // The lazy island shows its placeholder until it scrolls into view.
+  await expect(page.locator('[data-lazy-placeholder]')).toHaveCount(1)
+  await expect(page.locator('[data-lazy-content]')).toHaveCount(0)
+  await page.locator('[data-lazy-placeholder]').scrollIntoViewIfNeeded()
+  await expect(page.locator('[data-lazy-content]')).toBeVisible()
+  await expect(page.locator('[data-lazy-count]')).toHaveText('0')
+  await expect(page.locator('[data-lazy-placeholder]')).toHaveCount(0)
+
+  // An island action updates A alone: B, the always island, the shared text, and the nested
+  // islands keep the markup they had.
+  await page.locator('[data-a-inc]').click()
+  await expect(page.locator('[data-a-count]')).toHaveText('1')
+  await expect(page.locator('[data-b-count]')).toHaveText('0')
+  await expect(page.locator('[data-always-count]')).toHaveText('0')
+  await expect(page.locator('[data-shared]')).toHaveText('0')
+
+  // A full update skips islands unless they are always.
+  await page.locator('[data-outside-inc]').click()
+  await expect(page.locator('[data-shared]')).toHaveText('2')
+  await expect(page.locator('[data-always-count]')).toHaveText('2')
+  await expect(page.locator('[data-a-count]')).toHaveText('1')
+  await expect(page.locator('[data-b-count]')).toHaveText('0')
+
+  // A nested island updates alone: its parent keeps its markup.
+  await page.locator('[data-inner-inc]').click()
+  await expect(page.locator('[data-inner-count]')).toHaveText('3')
+  await expect(page.locator('[data-outer-count]')).toHaveText('0')
+
+  // Two islands with one name update together.
+  await expect(page.locator('[data-pair-1]')).toHaveText('0')
+  await expect(page.locator('[data-pair-2]')).toHaveText('0')
+  await page.locator('[data-pair-refresh]').click()
+  await expect(page.locator('[data-pair-1]')).toHaveText('3')
+  await expect(page.locator('[data-pair-2]')).toHaveText('3')
+
+  // A skip island shows its placeholder until an action targets it.
+  await expect(page.locator('[data-skip-placeholder]')).toHaveCount(1)
+  await expect(page.locator('[data-skip-content]')).toHaveCount(0)
+  await page.locator('[data-skip-refresh]').click()
+  await expect(page.locator('[data-skip-content]')).toHaveText('Details: 3')
+  await expect(page.locator('[data-skip-placeholder]')).toHaveCount(0)
+
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('a lazy component loads its view after the placeholder', async ({ page }) => {
   const errors = await watchConsole(page)
 
