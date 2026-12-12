@@ -1,6 +1,6 @@
 [package]
 name = "livewire-rust"
-version = "0.1.15"
+version = "0.1.16"
 edition = "2024"
 rust-version = "1.99"
 description = "Livewire for Rust: server-rendered reactive components for Laravel for Rust."
