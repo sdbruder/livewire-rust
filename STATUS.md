@@ -55,6 +55,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | JSON actions: `memo.json`, aligned `returns`, `returnsMeta` with a status | done | `tests/livewire.rs` |
 | `memo.async`, `memo.isolate`, and the `transition` effect | done | `tests/livewire.rs` |
 | `make:livewire` (and `livewire:make`): module, inline view, optional js/css/test, `--force` | done | `cargo test --lib commands`, `tests/commands.rs` |
+| `make:livewire --mfc` names the view `⚡name.livewire` and the module declares the same view; either spelling renders, and `make_command.emoji = false` writes plain names | done | `cargo test --lib commands`, `cargo test --lib registry`, `tests/browser/livewire.spec.ts` |
 | `livewire:config` prints the resolved section | done | `tests/commands.rs` |
 | `livewire:form` writes a form struct under `component_path/forms`, filling a published stub when present | done | `tests/commands.rs` |
 | `livewire:layout` writes a page layout that loads the runtime | done | `cargo test --lib commands`, `tests/commands.rs` |
@@ -146,8 +147,17 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 
 ## Not implemented yet
 
-None. The differences from upstream are the by-design deviations above. The protocol fixtures are
-checked against a response captured from the pinned PHP code
+The protocol and authoring gaps are closed; the differences from upstream are the by-design
+deviations above. These file-naming options are not ported:
+
+- `component_locations` and `component_namespaces` are accepted for upstream parity, but the view
+  finder does not consult them: component views resolve through the framework's view roots and
+  namespaces.
+- The finder does not try upstream's index/self-named forms (`name/index.livewire`,
+  `name/name.livewire`) or an emoji on a directory; only the last segment of the named view takes it.
+- `make:livewire` has no `--emoji` flag; `make_command.emoji` decides for the whole application.
+
+The protocol fixtures are checked against a response captured from the pinned PHP code
 (`tests/fixtures/protocol/php_oracle.json`), not only against its source text.
 
 ## Running it

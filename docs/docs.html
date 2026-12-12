@@ -147,6 +147,22 @@ cargo<span class="w"> </span>add<span class="w"> </span>livewire-rust<span class
   <span class="p">&lt;</span><span class="nt">button</span> <span class="na">wire:click</span><span class="o">=</span><span class="s">"increment"</span><span class="p">&gt;</span>Add<span class="p">&lt;/</span><span class="nt">button</span><span class="p">&gt;</span>
 <span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span></code></pre>
 
+    <h3 id="file-names">File names and the ⚡ prefix</h3>
+    <p>A component's markup is a <code>.livewire</code> file named after the component. Following upstream Livewire, <code>make:livewire --mfc</code> prefixes that file with the counting emoji: <code>resources/views/livewire/⚡counter.livewire</code>, and the module declares <code>#[livewire(view = "livewire.⚡counter")]</code>. Set <code>make_command.emoji</code> to <code>false</code> to write plain names.</p>
+    <p>The emoji is a file-name convention, not part of the component name. The renderer accepts either spelling: a component that names <code>livewire.counter</code> renders <code>⚡counter.livewire</code> when that is the file present, so a hand-renamed view keeps working, and the module lookup finds <code>⚡counter.js</code> and <code>⚡counter.css</code> beside it.</p>
+    <p>Two cases cannot carry it. <code>--sfc</code> keeps the markup inline in the Rust module, so there is no view file, and <code>--class</code> never takes the emoji, as upstream. The module and the test file stay plain because a Rust module name cannot hold <code>⚡</code>.</p>
+    <table>
+      <thead><tr><th>File</th><th>Extension</th></tr></thead>
+      <tbody>
+        <tr><td>component view</td><td><code>.livewire</code>, compiled by the Livewire engine</td></tr>
+        <tr><td>ordinary page or layout</td><td><code>.html</code>, rendered by Jinja</td></tr>
+        <tr><td>component module</td><td><code>.rs</code></td></tr>
+        <tr><td>browser module</td><td><code>.js</code>, <code>.css</code>, <code>.global.css</code> beside the view or module</td></tr>
+        <tr><td>component test</td><td><code>tests/&lt;name&gt;.rs</code></td></tr>
+      </tbody>
+    </table>
+    <p>Keep component views <code>.livewire</code>: the view finder tries the registered engines in order, and a same-named <code>.html</code> would be found first and rendered without the Livewire directives.</p>
+
     <h2>Mount it from a page</h2>
     <p>An ordinary page template embeds the component with <code>livewire(name, props, key)</code>:</p>
 <pre><code class="language-html+jinja"><span class="cm">&lt;!-- resources/views/livewire/counter-page.html --&gt;</span>
@@ -176,12 +192,12 @@ cargo<span class="w"> </span>add<span class="w"> </span>livewire-rust<span class
     <p>Route parameters and route guards belong to the routing layer; pass what the component needs as props. See <a href="pages.html">Pages &amp; guards</a>.</p>
 
     <h2>Commands</h2>
-<pre><code>laravel make:livewire counter            <span class="muted"># module and .livewire view</span>
-laravel make:livewire pages.posts --mfc  <span class="muted"># module beside a view file</span>
+<pre><code>laravel make:livewire counter            <span class="muted"># module with inline markup</span>
+laravel make:livewire pages.posts --mfc  <span class="muted"># module beside a .livewire view</span>
 laravel livewire:config                  <span class="muted"># print the resolved configuration</span>
 laravel livewire:publish --assets        <span class="muted"># serve the runtime from public/</span>
 laravel livewire:ai                      <span class="muted"># AGENTS-livewire.md and a skill</span></code></pre>
-    <p><code>--mfc</code> names the view file <code>⚡posts.livewire</code>, as upstream prefixes a view component, and the module declares <code>view = "livewire.pages.⚡posts"</code>. Set <code>make_command.emoji</code> to <code>false</code> to write plain names; either spelling renders, so a view renamed by hand keeps working. A Rust module cannot carry the emoji, so the module and the test file stay plain.</p>
+    <p><code>--mfc</code> names the view file with the counting emoji; see <a href="#file-names">File names and the ⚡ prefix</a>.</p>
     <p><code>livewire:make</code> is an alias of <code>make:livewire</code>. <code>livewire:ai</code> writes <code>AGENTS-livewire.md</code> and the same <code>SKILL.md</code> under <code>.omp/skills/livewire-rust/</code> and <code>.claude/skills/livewire-rust/</code>, so an agent in the project knows the component shape, the wire contract, the async rules, and the tests before it writes one. An existing <code>AGENTS.md</code> is never replaced: the command merges a marked section that points at the new file, and a second run leaves it alone. The rest are in the <a href="reference.html#commands">reference</a>.</p>
 
     <h2>Test it</h2>

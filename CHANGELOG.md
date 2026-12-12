@@ -5,11 +5,21 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.16] 2026-12-12
+
+Upstream file naming: the counting emoji on views.
+
 ### Added
 
 - `make:livewire --mfc` names the view `⚡name.livewire` and the module declares the same view,
   following upstream's counting-emoji convention. `make_command.emoji = false` writes plain names.
   The renderer and the module lookup accept either spelling, so a hand-renamed view keeps working.
+
+### Changed
+
+- The reference states that `component_locations` and `component_namespaces` are accepted for
+  upstream parity but do not drive view lookup; the finder resolves through the framework's view
+  roots. The guide documents the file extensions and the emoji rules.
 
 ## [0.1.15] 2026-12-09
 

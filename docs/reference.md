@@ -41,8 +41,8 @@ The section is a `LivewireConfig`. Without one, `LivewireConfig::of` returns the
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `component_locations` | `resources/views/components`, `resources/views/livewire` | directories searched for component views, in order |
-| `component_namespaces` | `layouts` → `resources/views/layouts`; `pages` → `resources/views/pages` | namespaces that resolve against a directory |
+| `component_locations` | `resources/views/components`, `resources/views/livewire` | accepted for upstream parity; the port resolves component views through the framework's view roots, not this list |
+| `component_namespaces` | `layouts` → `resources/views/layouts`; `pages` → `resources/views/pages` | accepted for upstream parity; register view namespaces with the framework instead |
 | `component_placeholder` | `None` | the view a lazy component shows; `None` uses the built-in empty root |
 | `component_layout` | `layouts::app` | the view that wraps a page component |
 | `make_command` | `kind: Sfc`, `emoji: true`, others `false` | the defaults of `make:livewire`; `emoji` prefixes an `--mfc` view file with `⚡`, as upstream does |

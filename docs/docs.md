@@ -111,6 +111,24 @@ The view is a Jinja file beside the other views, named after the component. Its 
 </div>
 ```
 
+### File names and the ⚡ prefix
+
+A component's markup is a `.livewire` file named after the component. Following upstream Livewire, `make:livewire --mfc` prefixes that file with the counting emoji: `resources/views/livewire/⚡counter.livewire`, and the module declares `#[livewire(view = "livewire.⚡counter")]`. Set `make_command.emoji` to `false` to write plain names.
+
+The emoji is a file-name convention, not part of the component name. The renderer accepts either spelling: a component that names `livewire.counter` renders `⚡counter.livewire` when that is the file present, so a hand-renamed view keeps working, and the module lookup finds `⚡counter.js` and `⚡counter.css` beside it.
+
+Two cases cannot carry it. `--sfc` keeps the markup inline in the Rust module, so there is no view file, and `--class` never takes the emoji, as upstream. The module and the test file stay plain because a Rust module name cannot hold `⚡`.
+
+| File | Extension |
+| --- | --- |
+| component view | `.livewire`, compiled by the Livewire engine |
+| ordinary page or layout | `.html`, rendered by Jinja |
+| component module | `.rs` |
+| browser module | `.js`, `.css`, `.global.css` beside the view or module |
+| component test | `tests/<name>.rs` |
+
+Keep component views `.livewire`: the view finder tries the registered engines in order, and a same-named `.html` would be found first and rendered without the Livewire directives.
+
 ## Mount it from a page
 
 An ordinary page template embeds the component with `livewire(name, props, key)`:
@@ -159,14 +177,14 @@ Route parameters and route guards belong to the routing layer; pass what the com
 ## Commands
 
 ```
-laravel make:livewire counter            # module and .livewire view
-laravel make:livewire pages.posts --mfc  # module beside a view file
+laravel make:livewire counter            # module with inline markup
+laravel make:livewire pages.posts --mfc  # module beside a .livewire view
 laravel livewire:config                  # print the resolved configuration
 laravel livewire:publish --assets        # serve the runtime from public/
 laravel livewire:ai                      # AGENTS-livewire.md and a skill
 ```
 
-`--mfc` names the view file `⚡posts.livewire`, as upstream prefixes a view component, and the module declares `view = "livewire.pages.⚡posts"`. Set `make_command.emoji` to `false` to write plain names; either spelling renders, so a view renamed by hand keeps working. A Rust module cannot carry the emoji, so the module and the test file stay plain.
+`--mfc` names the view file with the counting emoji; see [File names and the ⚡ prefix](#file-names).
 
 `livewire:make` is an alias of `make:livewire`. `livewire:ai` writes `AGENTS-livewire.md` and the same `SKILL.md` under `.omp/skills/livewire-rust/` and `.claude/skills/livewire-rust/`, so an agent in the project knows the component shape, the wire contract, the async rules, and the tests before it writes one. An existing `AGENTS.md` is never replaced: the command merges a marked section that points at the new file, and a second run leaves it alone. The rest are in the [reference](reference.html#commands).
 
