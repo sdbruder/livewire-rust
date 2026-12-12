@@ -38,4 +38,5 @@ done
 [[ -x "$update" ]] || die "no deployment script at $update (set CAX21_REPO)"
 
 note "delegating to $update"
-APP_DIR="$app" URL="${URL:-$EXAMPLE}" exec "$update" "${args[@]}"
+# An empty array under `set -u` is an error in bash before 4.4, which is macOS's /bin/bash.
+APP_DIR="$app" URL="${URL:-$EXAMPLE}" exec "$update" ${args[@]+"${args[@]}"}
