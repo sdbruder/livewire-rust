@@ -851,10 +851,12 @@ fn page_query() -> Option<Vec<(String, String)>> {
     let context = laravel_core::context::Context::current()?;
     let request = context.request()?;
 
-    let query = match request.referer().and_then(|referer| referer.split_once('?')) {
-        Some((_, query)) => query.to_owned(),
-        None => request.query().to_owned(),
-    };
+    let referer = request.referer();
+    let query = referer
+        .as_deref()
+        .and_then(|referer| referer.split_once('?'))
+        .map(|(_, query)| query.to_owned())
+        .unwrap_or_else(|| request.query().to_owned());
 
     serde_urlencoded::from_str(&query).ok()
 }

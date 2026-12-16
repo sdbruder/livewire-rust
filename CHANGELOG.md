@@ -5,6 +5,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.18] 2026-12-16
+
+Laravel Rust 0.4.0.
+
+### Changed
+
+- The framework pin moves from `=0.3.0` to `=0.4.0`, so an application must run Laravel Rust
+  0.4.0 beside the crate. The 0.3 line still gets 0.1.17 from the registry.
+
 ## [0.1.17] 2026-12-12
 
 Islands, rendered like upstream.
