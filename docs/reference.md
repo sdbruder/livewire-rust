@@ -41,8 +41,8 @@ The section is a `LivewireConfig`. Without one, `LivewireConfig::of` returns the
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `component_locations` | `resources/views/components`, `resources/views/livewire` | accepted for upstream parity; the port resolves component views through the framework's view roots, not this list |
-| `component_namespaces` | `layouts` → `resources/views/layouts`; `pages` → `resources/views/pages` | accepted for upstream parity; register view namespaces with the framework instead |
+| `component_locations` | `resources/views/components`, `resources/views/livewire` | component views are searched here in order before the framework's view root; template includes fall back to these directories |
+| `component_namespaces` | `layouts` → `resources/views/layouts`; `pages` → `resources/views/pages` | each namespace is registered with the framework's views, so `namespace::name` resolves in its directory |
 | `component_placeholder` | `None` | the view a lazy component shows; `None` uses the built-in empty root |
 | `component_layout` | `layouts::app` | the view that wraps a page component |
 | `make_command` | `kind: Sfc`, `emoji: true`, others `false` | the defaults of `make:livewire`; `emoji` prefixes an `--mfc` view file with `⚡`, as upstream does |
@@ -150,7 +150,7 @@ gap status](index.html#shortcomings), and [what differs from PHP by design](inde
 | Form objects: a nested struct with `#[livewire(form)]` | done; the field crosses as `[object, {"s":"form"}]` and the client updates `field.subfield` paths; tagged `fil`, `wrbl`, and `enm` wrappers are available |
 | S3 storage | temporary uploads use any configured disk; an S3 disk presigns a direct single-file PUT; previews redirect to a bucket temporary URL; lifecycle cleanup needs the `s3` feature |
 
-Three gaps remain, each with a reason: `component_locations` and `component_namespaces` are accepted but do not drive the view finder; the counting emoji is a file convention, not a directory one; and `@placeholder` must be top-level (a nested one errors) while `memo.islands` is not written because the client never reads it. The [gap status](index.html#shortcomings) states each one.
+Two gaps remain, each with a reason: the counting emoji is a file convention, not a directory one; and `@placeholder` must be top-level (a nested one errors) while `memo.islands` is not written because the client never reads it. The [gap status](index.html#shortcomings) states each one.
 
 [Protocol internals](internals.html)
 [STATUS.md ↗](https://github.com/sdbruder/livewire-rust/blob/main/STATUS.md)

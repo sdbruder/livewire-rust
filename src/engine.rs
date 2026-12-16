@@ -390,8 +390,12 @@ fn build_environment(
         Value::from_safe_string(html)
     });
 
+    let locations: Vec<String> = (0..registry.config().component_locations.len())
+        .map(crate::config::component_location_namespace)
+        .collect();
+
     if let Some(finder) = finder {
-        environment.set_loader(move |name| load(&finder, name));
+        environment.set_loader(move |name| load(&finder, &locations, name));
     }
 
     crate::jinja_helpers::register(&mut environment);
@@ -543,13 +547,27 @@ pub(crate) fn app_key() -> Option<String> {
 }
 
 /// Loads a view a component template extends or includes, from the application's views.
-fn load(finder: &Weak<ViewFinder>, name: &str) -> Result<Option<String>, Error> {
+fn load(finder: &Weak<ViewFinder>, locations: &[String], name: &str) -> Result<Option<String>, Error> {
     let finder = finder
         .upgrade()
         .ok_or_else(|| Error::new(ErrorKind::InvalidOperation, "the application's views are gone"))?;
 
     let file = finder
         .find_with(name, &["livewire", "html"])
+        .or_else(|error| {
+            if name.contains("::") {
+                return Err(error);
+            }
+
+            locations
+                .iter()
+                .find_map(|namespace| {
+                    finder
+                        .find_with(&format!("{namespace}::{name}"), &["livewire", "html"])
+                        .ok()
+                })
+                .ok_or(error)
+        })
         .map_err(|error| Error::new(ErrorKind::TemplateNotFound, error.to_string()))?;
 
     file.contents()

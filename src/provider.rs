@@ -87,6 +87,18 @@ where
         app.views()
             .engine("livewire", LivewireEngine::new(Arc::clone(&registry)));
 
+        // Component namespaces resolve like the framework's own view namespaces, and each component
+        // location gets a private namespace so the view finder searches the configured directories.
+        for (namespace, location) in &registry.config().component_namespaces {
+            app.views().namespace(namespace.as_str(), location.clone());
+        }
+        for index in 0..registry.config().component_locations.len() {
+            app.views().namespace(
+                &crate::config::component_location_namespace(index),
+                registry.config().component_locations[index].clone(),
+            );
+        }
+
         // An ordinary page renders components and puts the runtime on itself with the same
         // functions a component view uses.
         let page_registry = Arc::clone(&registry);

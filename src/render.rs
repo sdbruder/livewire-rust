@@ -742,7 +742,7 @@ fn render_view_of(
 
     match view {
         ComponentView::Named(name) => {
-            let name = resolve_view_name(name);
+            let name = resolve_view_name(registry, name);
             let mut page = laravel::view::view(name.clone(), Value::Object(data));
             for (slot, html) in &wrapped {
                 page = page.with_html(
@@ -774,8 +774,27 @@ fn render_view_of(
 /// Upstream's finder accepts either file name, so a component whose default view is
 /// `livewire.counter` renders `resources/views/livewire/⚡counter.livewire` when that is the file
 /// present. An existing plain view always wins, so adding the emoji never changes a working view.
-fn resolve_view_name(name: &str) -> String {
-    for candidate in view_candidates(name) {
+///
+/// A non-namespaced component view is also searched through each configured
+/// `component_locations` root, in order, before the framework's own view root; a namespaced view
+/// resolves through `component_namespaces`, which the provider registered with the framework's
+/// views.
+fn resolve_view_name(registry: &ComponentRegistry, name: &str) -> String {
+    let candidates = view_candidates(name);
+
+    if !name.contains("::") {
+        for index in 0..registry.config().component_locations.len() {
+            let namespace = crate::config::component_location_namespace(index);
+            for candidate in &candidates {
+                let scoped = format!("{namespace}::{candidate}");
+                if laravel::view::exists(&scoped) {
+                    return scoped;
+                }
+            }
+        }
+    }
+
+    for candidate in candidates {
         if laravel::view::exists(&candidate) {
             return candidate;
         }

@@ -26,6 +26,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Config section with upstream defaults | done | `cargo test --lib config` |
 | Registry: names, duplicates, normalization, synth keys | done | `cargo test --lib registry` |
 | Provider: registry freeze, engine, routes, asset injection | done | `tests/livewire.rs` |
+| Configured `component_locations` and `component_namespaces` drive component view lookup and template includes, alongside the framework's view roots and namespaces | done | `tests/browser/livewire.spec.ts` |
 | Request-local state instead of statics | done | `cargo test --lib context` |
 | Snapshot envelope, minified order, `{}` children | done | `cargo test --lib snapshot` |
 | HMAC-SHA256 checksum over `{data, memo}` without `children` | done | `cargo test --lib checksum` |
@@ -147,11 +148,8 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 ## Not implemented yet
 
 The protocol and authoring gaps are closed; the differences from upstream are the by-design
-deviations above. These file-naming options are not ported:
+deviations above. The remaining file-naming options are not ported:
 
-- `component_locations` and `component_namespaces` are accepted for upstream parity, but the view
-  finder does not consult them: component views resolve through the framework's view roots and
-  namespaces.
 - The finder does not try an emoji on a directory or upstream's multi-file directory forms; a view
   component here is a file, and the index/self-named forms carry the emoji on the file.
 - `@placeholder` must be a top-level block of the island, and `memo.islands` is not written (the

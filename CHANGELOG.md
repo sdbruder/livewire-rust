@@ -10,6 +10,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - `#[livewire(computed(cache|persist, tags(..)))]` keys the cached value by each tag's current
   generation, and `livewire::computed::flush_tags(..)` invalidates every value that carries a
   flushed tag.
+- `component_locations` and `component_namespaces` drive component view lookup: locations are
+  searched in order before the framework's view root, template includes fall back to them, and a
+  configured namespace is registered with the framework's views.
 
 ## [0.1.18] 2026-12-16
 

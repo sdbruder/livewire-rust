@@ -98,8 +98,8 @@
     <div class="table-scroll"><table>
       <thead><tr><th>Field</th><th>Default</th><th>Meaning</th></tr></thead>
       <tbody>
-        <tr><td><code>component_locations</code></td><td><code>resources/views/components</code>, <code>resources/views/livewire</code></td><td>accepted for upstream parity; the port resolves component views through the framework's view roots, not this list</td></tr>
-        <tr><td><code>component_namespaces</code></td><td><code>layouts</code> → <code>resources/views/layouts</code>; <code>pages</code> → <code>resources/views/pages</code></td><td>accepted for upstream parity; register view namespaces with the framework instead</td></tr>
+        <tr><td><code>component_locations</code></td><td><code>resources/views/components</code>, <code>resources/views/livewire</code></td><td>component views are searched here in order before the framework's view root; template includes fall back to these directories</td></tr>
+        <tr><td><code>component_namespaces</code></td><td><code>layouts</code> → <code>resources/views/layouts</code>; <code>pages</code> → <code>resources/views/pages</code></td><td>each namespace is registered with the framework's views, so <code>namespace::name</code> resolves in its directory</td></tr>
         <tr><td><code>component_placeholder</code></td><td><code>None</code></td><td>the view a lazy component shows; <code>None</code> uses the built-in empty root</td></tr>
         <tr><td><code>component_layout</code></td><td><code>layouts::app</code></td><td>the view that wraps a page component</td></tr>
         <tr><td><code>make_command</code></td><td><code>kind: Sfc</code>, <code>emoji: true</code>, others <code>false</code></td><td>the defaults of <code>make:livewire</code>; <code>emoji</code> prefixes an <code>--mfc</code> view file with <code>⚡</code>, as upstream does</td></tr>
@@ -215,7 +215,7 @@
       </tbody>
     </table></div>
 
-    <p class="section-lede" style="margin-top:1.4rem">Three gaps remain, each with a reason: <code>component_locations</code> and <code>component_namespaces</code> are accepted but do not drive the view finder; the counting emoji is a file convention, not a directory one; and <code>@placeholder</code> must be top-level (a nested one errors) while <code>memo.islands</code> is not written because the client never reads it. The <a href="index.html#shortcomings">gap status</a> states each one.</p>
+    <p class="section-lede" style="margin-top:1.4rem">Two gaps remain, each with a reason: the counting emoji is a file convention, not a directory one; and <code>@placeholder</code> must be top-level (a nested one errors) while <code>memo.islands</code> is not written because the client never reads it. The <a href="index.html#shortcomings">gap status</a> states each one.</p>
 
     <div class="actions">
       <a class="btn primary" href="internals.html">Protocol internals</a>

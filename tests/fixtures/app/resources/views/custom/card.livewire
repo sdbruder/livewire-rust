@@ -1,0 +1,6 @@
+<div class="card" data-namespace-card>
+    <h2>Configured namespace</h2>
+    <p class="muted">Found through the configured <code>component_namespaces</code> map.</p>
+    <p>Count: <strong data-namespace-count>{{ count }}</strong></p>
+    <button type="button" wire:click="increment" data-namespace-increment>+</button>
+</div>

@@ -1,0 +1,7 @@
+<div class="card" data-alternate-card>
+    <h2>Alternate location</h2>
+    <p class="muted">Found through the configured <code>component_locations</code> list.</p>
+    {% include "shared-note.html" %}
+    <p>Count: <strong data-alternate-count>{{ count }}</strong></p>
+    <button type="button" wire:click="increment" data-alternate-increment>+</button>
+</div>

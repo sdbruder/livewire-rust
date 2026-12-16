@@ -15,6 +15,10 @@ pub fn configure() -> ApplicationBuilder {
             let mut livewire = config.get::<livewire::LivewireConfig>().cloned().unwrap_or_default();
             livewire.component_placeholder = Some("livewire.placeholder".to_owned());
             livewire.legacy_model_binding = true;
+            livewire.component_locations.push("resources/views/alt".to_owned());
+            livewire
+                .component_namespaces
+                .insert("custom".to_owned(), "resources/views/custom".to_owned());
             config.set(livewire);
         })
         // An upload the browser never finished is nobody's after its signed URL expires, so the
@@ -37,6 +41,12 @@ pub fn configure() -> ApplicationBuilder {
                     components
                         .register::<crate::livewire::cached::Cached>("cached")
                         .expect("the cached component is registered once");
+                    components
+                        .register::<crate::livewire::configured_paths::AlternateCard>("alternate-card")
+                        .expect("the alternate location component is registered once");
+                    components
+                        .register::<crate::livewire::configured_paths::NamespacedCard>("namespaced-card")
+                        .expect("the namespaced component is registered once");
                     components
                         .register::<crate::livewire::counter::Counter>("counter")
                         .expect("the counter component is registered once");

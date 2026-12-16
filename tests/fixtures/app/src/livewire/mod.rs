@@ -1,6 +1,7 @@
 //! The Livewire components this application demonstrates.
 
 pub mod cached;
+pub mod configured_paths;
 pub mod counter;
 pub mod deferred;
 pub mod emoji_view;

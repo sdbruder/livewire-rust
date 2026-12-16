@@ -46,6 +46,21 @@ test('a registered gate lets its action run', async ({ page }) => {
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('component locations and namespaces drive view lookup', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/config-paths')
+  await expect(page.locator('[data-alt-include]')).toBeVisible()
+  await expect(page.locator('[data-alternate-count]')).toHaveText('0')
+  await expect(page.locator('[data-namespace-count]')).toHaveText('0')
+
+  await page.locator('[data-alternate-increment]').click()
+  await expect(page.locator('[data-alternate-count]')).toHaveText('1')
+  await page.locator('[data-namespace-increment]').click()
+  await expect(page.locator('[data-namespace-count]')).toHaveText('1')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('a view file named with the counting emoji renders by its plain name', async ({ page }) => {
   const errors = await watchConsole(page)
 

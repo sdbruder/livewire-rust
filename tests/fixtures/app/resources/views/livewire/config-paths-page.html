@@ -1,0 +1,16 @@
+{% extends "layouts.app" %}
+
+{% block title %}Configured component paths{% endblock %}
+
+{% block content %}
+    <h1>Configured component paths</h1>
+    <p class="muted">
+        The left component's view is named <code>alternate-card</code> and lives in a configured
+        <code>component_locations</code> directory. The right component's view is named
+        <code>custom::card</code> and lives in a configured <code>component_namespaces</code>
+        directory.
+    </p>
+
+    {{ livewire("alternate-card", {}, "alternate-card-main") }}
+    {{ livewire("namespaced-card", {}, "namespaced-card-main") }}
+{% endblock %}

@@ -216,12 +216,11 @@
 
 <section id="shortcomings"><div class="wrap">
   <p class="kicker">04 · Gap status</p>
-  <h2>Three gaps remain, each with a reason.</h2>
-  <p class="section-lede">Everything else is done, and the protocol fixtures are checked against a response captured from the pinned PHP Livewire code. These three are not stubs or silent fallbacks: each says what it does instead, and <code>STATUS.md</code> in the repository carries the per-item proof.</p>
+  <h2>Two gaps remain, each with a reason.</h2>
+  <p class="section-lede">Everything else is done, and the protocol fixtures are checked against a response captured from the pinned PHP Livewire code. These two are not stubs or silent fallbacks: each says what it does instead, and <code>STATUS.md</code> in the repository carries the per-item proof.</p>
   <div class="table-scroll"><table>
     <thead><tr><th>Gap</th><th>Why it remains</th><th>What you see</th></tr></thead>
     <tbody>
-      <tr><td><strong><code>component_locations</code> / <code>component_namespaces</code></strong></td><td>the port resolves views through the framework's finder, not a second Livewire finder</td><td>the options are accepted for upstream parity but do not change lookup</td></tr>
       <tr><td><strong>The counting emoji on a directory</strong></td><td>a view component here is one file; there is no class directory to name</td><td>the emoji is on the file, including the <code>index</code> and self-named forms</td></tr>
       <tr><td><strong>Top-level <code>@placeholder</code></strong></td><td>the compiler extracts the block, and a nested one has no unambiguous boundary</td><td>a nested or unclosed placeholder stops the render with a clear error; <code>memo.islands</code> is not written because the client never reads it</td></tr>
     </tbody>
@@ -230,8 +229,8 @@
 
 <section id="parity"><div class="wrap">
   <p class="kicker">05 · Parity</p>
-  <h2>Three gaps, no stubs.</h2>
-  <p class="section-lede">The three above are the complete remaining set, and none is queued as a placeholder for later work. Everything else matches upstream; the by-design differences below are inherent, not deferred.</p>
+  <h2>Two gaps, no stubs.</h2>
+  <p class="section-lede">The two above are the complete remaining set, and none is queued as a placeholder for later work. Everything else matches upstream; the by-design differences below are inherent, not deferred.</p>
 </div></section>
 
 <section id="by-design"><div class="wrap">

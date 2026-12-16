@@ -15,10 +15,11 @@ use laravel::time::ExactDuration;
 /// `with_config`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LivewireConfig {
-    /// The directories that hold view components, searched in order.
+    /// The directories that hold view components, searched in order before the framework's view
+    /// root. `make:livewire` writes to `view_path`; this list drives component view lookup.
     pub component_locations: Vec<String>,
     /// Namespaces that resolve relative to a directory, such as `layouts` to
-    /// `resources/views/layouts`.
+    /// `resources/views/layouts`. The provider registers each one with the framework's views.
     pub component_namespaces: BTreeMap<String, String>,
     /// The view that wraps a page component, or `None` to render the component alone.
     pub component_layout: Option<String>,
@@ -92,6 +93,14 @@ impl Default for LivewireConfig {
             payload: PayloadLimits::default(),
         }
     }
+}
+
+/// The framework view namespace that exposes component location `index` to the view finder.
+///
+/// The framework's view configuration has no second root, so each configured component location
+/// becomes a private namespace that component view lookup searches in order.
+pub(crate) fn component_location_namespace(index: usize) -> String {
+    format!("__livewire_component_location_{index}")
 }
 
 impl LivewireConfig {
@@ -343,6 +352,11 @@ impl Default for PayloadLimits {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_component_location_has_a_private_view_namespace() {
+        assert_eq!(component_location_namespace(2), "__livewire_component_location_2");
+    }
 
     #[test]
     fn matches_upstream_config_defaults() {

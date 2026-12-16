@@ -20,6 +20,11 @@ pub async fn emoji_view() -> View {
     view("livewire.emoji-view-page", ())
 }
 
+/// Renders components whose views live in configured locations and namespaces.
+pub async fn config_paths() -> View {
+    view("livewire.config-paths-page", ())
+}
+
 /// Renders the island lab: one component whose islands update independently.
 pub async fn island_lab() -> View {
     view("livewire.island-lab-page", ())
