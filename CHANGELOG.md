@@ -13,6 +13,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - `component_locations` and `component_namespaces` drive component view lookup: locations are
   searched in order before the framework's view root, template includes fall back to them, and a
   configured namespace is registered with the framework's views.
+- The view finder accepts the counting emoji on a directory and upstream's multi-file directory
+  forms (`⚡name/name`, `name/⚡index/index`, `name/⚡name/name`, `name/index/index`, and
+  `name/name/name`).
 
 ## [0.1.18] 2026-12-16
 

@@ -1,0 +1,13 @@
+<div class="card" data-folder-view>
+    <h2>Emoji directory</h2>
+    <p class="muted">
+        This markup lives in <code>⚡folder-view/folder-view.livewire</code>; the component names
+        <code>livewire.folder-view</code> and the finder accepts the emoji on the directory.
+    </p>
+
+    <p>Count: <strong data-folder-count>{{ count }}</strong></p>
+
+    <p>
+        <button type="button" wire:click="increment" data-folder-increment>+</button>
+    </p>
+</div>

@@ -20,6 +20,11 @@ pub async fn emoji_view() -> View {
     view("livewire.emoji-view-page", ())
 }
 
+/// Renders a component whose view lives in an emoji-named directory.
+pub async fn folder_view() -> View {
+    view("livewire.folder-view-page", ())
+}
+
 /// Renders components whose views live in configured locations and namespaces.
 pub async fn config_paths() -> View {
     view("livewire.config-paths-page", ())

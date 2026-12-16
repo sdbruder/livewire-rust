@@ -825,6 +825,13 @@ fn view_candidates(name: &str) -> Vec<String> {
         candidates.push(format!("{prefix}{leaf}.⚡index"));
         candidates.push(format!("{prefix}{leaf}.{leaf}"));
         candidates.push(format!("{prefix}{leaf}.⚡{leaf}"));
+        // Upstream's multi-file directory forms: the counting emoji may name the directory, and
+        // the view may sit in an `index` or self-named directory beneath it.
+        candidates.push(format!("{prefix}⚡{leaf}.{leaf}"));
+        candidates.push(format!("{prefix}{leaf}.⚡index.index"));
+        candidates.push(format!("{prefix}{leaf}.⚡{leaf}.{leaf}"));
+        candidates.push(format!("{prefix}{leaf}.index.index"));
+        candidates.push(format!("{prefix}{leaf}.{leaf}.{leaf}"));
     }
 
     candidates
@@ -2185,9 +2192,19 @@ mod tests {
         assert!(candidates.contains(&"livewire.posts.⚡index".to_owned()));
         assert!(candidates.contains(&"livewire.posts.posts".to_owned()));
         assert!(candidates.contains(&"livewire.posts.⚡posts".to_owned()));
+        assert!(candidates.contains(&"livewire.⚡posts.posts".to_owned()));
+        assert!(candidates.contains(&"livewire.posts.⚡index.index".to_owned()));
+        assert!(candidates.contains(&"livewire.posts.⚡posts.posts".to_owned()));
+        assert!(candidates.contains(&"livewire.posts.index.index".to_owned()));
+        assert!(candidates.contains(&"livewire.posts.posts.posts".to_owned()));
+
+        let nested = view_candidates("livewire.articles.posts");
+        assert!(nested.contains(&"livewire.articles.⚡posts.posts".to_owned()));
+        assert!(nested.contains(&"livewire.articles.posts.⚡posts.posts".to_owned()));
 
         let namespaced = view_candidates("pkg::views.posts");
         assert!(namespaced.contains(&"pkg::views.posts.index".to_owned()));
+        assert!(namespaced.contains(&"pkg::views.⚡posts.posts".to_owned()));
 
         // An explicit `index` view is used as written, without deriving an `.index.index` form.
         let explicit = view_candidates("livewire.posts.index");

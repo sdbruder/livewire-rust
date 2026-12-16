@@ -61,6 +61,17 @@ test('component locations and namespaces drive view lookup', async ({ page }) =>
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('a view in a counting-emoji directory renders', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/folder-view')
+  await expect(page.locator('[data-folder-count]')).toHaveText('0')
+
+  await page.locator('[data-folder-increment]').click()
+  await expect(page.locator('[data-folder-count]')).toHaveText('1')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('a view file named with the counting emoji renders by its plain name', async ({ page }) => {
   const errors = await watchConsole(page)
 
