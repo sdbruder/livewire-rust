@@ -5,6 +5,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `#[livewire(computed(cache|persist, tags(..)))]` keys the cached value by each tag's current
+  generation, and `livewire::computed::flush_tags(..)` invalidates every value that carries a
+  flushed tag.
+
 ## [0.1.18] 2026-12-16
 
 Laravel Rust 0.4.0.

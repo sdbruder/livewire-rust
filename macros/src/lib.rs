@@ -1632,7 +1632,7 @@ struct Method {
     computed_seconds: u64,
     /// The explicit cache key, or `None` for the generated one.
     computed_key: Option<String>,
-    /// Tags for a tagged cache store, which laravel-rust's cache does not provide.
+    /// Cache tags; flushing any of them invalidates the stored value.
     computed_tags: Vec<String>,
 }
 
@@ -2142,22 +2142,22 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
         .filter(|method| method.computed_cache || method.computed_persist)
         .collect();
 
-    for method in &cached {
-        if !method.computed_tags.is_empty() {
-            return Err(syn::Error::new(
-                method.name.span(),
-                "`computed(tags(..))` needs a tagged cache store, which laravel-rust's cache does not \
-                 provide: remove `tags`",
-            ));
-        }
-    }
-
     let resolve_arms = cached.iter().map(|method| {
         let name = method.name.to_string();
         let key = computed_key(method);
+        let tags: Vec<LitStr> = method
+            .computed_tags
+            .iter()
+            .map(|tag| LitStr::new(tag, method.name.span()))
+            .collect();
         quote! {
             {
-                let key = #key;
+                let base = #key;
+                let key = ::livewire::computed::key(&base, &[#(#tags),*])
+                    .await
+                    .map_err(|error| {
+                        ::livewire::error::LivewireError::Database { message: error.to_string() }
+                    })?;
                 match ::laravel::cache::get::<::livewire::__private::serde_json::Value>(&key).await {
                     ::core::result::Result::Ok(::core::option::Option::Some(value)) => {
                         if let ::core::option::Option::Some(request) = ::livewire::context::LivewireRequest::current() {
@@ -2179,6 +2179,11 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
         let name = method.name.to_string();
         let key = computed_key(method);
         let seconds = method.computed_seconds;
+        let tags: Vec<LitStr> = method
+            .computed_tags
+            .iter()
+            .map(|tag| LitStr::new(tag, method.name.span()))
+            .collect();
         quote! {
             {
                 let request = ::livewire::context::LivewireRequest::current();
@@ -2187,7 +2192,12 @@ fn generate_component(item: &ItemImpl, options: &ClassOptions) -> syn::Result<To
                     .filter(|request| request.computed_is_fresh(&context.id, #name))
                     .and_then(|request| request.computed(&context.id, #name))
                 {
-                    let key = #key;
+                    let base = #key;
+                    let key = ::livewire::computed::key(&base, &[#(#tags),*])
+                        .await
+                        .map_err(|error| {
+                            ::livewire::error::LivewireError::Database { message: error.to_string() }
+                        })?;
                     let ttl = ::laravel::time::Span::new().seconds(#seconds as i64);
                     ::laravel::cache::put(&key, &value, ttl).await.map_err(|error| {
                         ::livewire::error::LivewireError::Database { message: error.to_string() }

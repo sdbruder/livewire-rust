@@ -62,6 +62,7 @@ pub mod checksum;
 pub mod commands;
 pub mod compile;
 pub mod component;
+pub mod computed;
 pub mod config;
 pub mod context;
 pub mod engine;

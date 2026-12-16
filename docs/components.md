@@ -202,7 +202,7 @@ Only an inherent method that appears in the annotated implementation is reachabl
 | `json` | The return value is the response body. The method is listed in `memo.json` and `memo.async`. |
 | `async` | The client sends this call ahead of the others; the method is listed in `memo.async`. |
 | `authorize(path::to::policy)` or `authorize(gate("name"))` | A refused call is `403`. The policy is `async fn(&mut Self) -> Result<bool, String>`; the gate is registered once on `ComponentRegistry` and receives the update request. |
-| `computed` | The method's value is available to the template like a field, memoized for the request. It is not dispatchable. `computed(cache, persist, seconds, key)` reads the value before the render and stores the value it computed; `tags` is a compile error. |
+| `computed` | The method's value is available to the template like a field, memoized for the request. It is not dispatchable. `computed(cache, persist, seconds, key, tags)` reads the value before the render and stores the value it computed; tags key the entry and `livewire::computed::flush_tags` invalidates every value carrying a tag. |
 
 The tagged wrappers `synthesizers::Form<T>`, `File`, `WireableValue<T>`, and `Enum<T>` supply the `form`, `fil`, `wrbl`, and `enm` keys. Mark a field with `#[livewire(synth(livewire::synthesizers::Form<MyForm>))]` when it must carry that tag; the existing `#[livewire(form)]` and upload string fields still cross as plain JSON.
 

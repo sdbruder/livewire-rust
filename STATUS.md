@@ -50,7 +50,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Session-backed properties: render, persist, stay out of the snapshot | done | `tests/livewire.rs` |
 | Query-string properties: read on mount, described to the client | done | `tests/livewire.rs` (`as`, `use`, `alwaysShow`, `except`) |
 | Downloads: `download` effect with base64 content and no render | done | `tests/livewire.rs` |
-| Computed properties: template-visible, memoized per request, not dispatchable; `computed(cache, persist, seconds, key)` reads the stored value before the render and writes the value it computed | done | `cargo test --lib component`, `tests/ui/pass_computed.rs`, `tests/browser/livewire.spec.ts` |
+| Computed properties: template-visible, memoized per request, not dispatchable; `computed(cache, persist, seconds, key, tags)` reads the stored value before the render and writes the value it computed; tags key the entry and `livewire::computed::flush_tags` invalidates every value that carries a flushed tag | done | `cargo test --lib computed`, `tests/ui/pass_computed_tags.rs`, `tests/browser/livewire.spec.ts` |
 | Server events: `__dispatch` resolves a declared listener, then the action allowlist | done | `tests/livewire.rs` |
 | JSON actions: `memo.json`, aligned `returns`, `returnsMeta` with a status | done | `tests/livewire.rs` |
 | `memo.async`, `memo.isolate`, and the `transition` effect | done | `tests/livewire.rs` |
@@ -139,8 +139,6 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
   change framework messages.
 - **Back-button cache is opt-in per component.** `disable_back_button_cache()` sets a request-local
   flag; response middleware adds `Pragma`, `Expires`, and `Cache-Control` headers to that response.
-- **`computed(tags(..))` is refused.** The framework's cache has no tagged stores, so the option is
-  a compile error rather than a silently untagged write.
 - **A direct S3 upload keeps the client's extension in its temporary name.** Upstream embeds the
   original name in a `-meta{base64}-.bin` key; this port uses the same `temporary_name` as the local
   path, so the preview handler's extension check still works, and the original name is not

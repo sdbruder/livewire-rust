@@ -7,6 +7,8 @@
     </p>
     <p>Computed: <strong data-cached-label>{{ cached_label }}</strong></p>
     <p>Persisted: <strong data-persisted-label>{{ persisted_label }}</strong></p>
+    <p>Tagged cached: <strong data-tagged-cache-label>{{ tagged_label }}</strong></p>
+    <p>Tagged persisted: <strong data-tagged-persisted-label>{{ tagged_persisted_label }}</strong></p>
     <p>
         One:
         {% if lazy %}
@@ -25,4 +27,5 @@
     </p>
     <button type="button" wire:click="load" data-load>Load rows</button>
     <button type="button" wire:click="$refresh" data-refresh>Refresh</button>
+    <button type="button" wire:click="flush_posts" data-flush-posts>Flush posts tag</button>
 </div>

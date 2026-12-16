@@ -157,20 +157,38 @@ test('a computed value is cached and lazy rows resolve before the render', async
   await page.goto('/livewire/cached')
   await expect(page.locator('[data-cached-label]')).toHaveText('evaluation-1')
   await expect(page.locator('[data-persisted-label]')).toHaveText('persisted-1')
+  await expect(page.locator('[data-tagged-cache-label]')).toHaveText('tagged-1')
+  await expect(page.locator('[data-tagged-persisted-label]')).toHaveText('tagged-persisted-1')
   await expect(page.locator('[data-lazy-one-empty]')).toBeVisible()
 
   // The first update computes both values once and stores them; the rows load in the same request.
   await page.locator('[data-load]').click()
   await expect(page.locator('[data-cached-label]')).toHaveText('evaluation-2')
   await expect(page.locator('[data-persisted-label]')).toHaveText('persisted-2')
+  await expect(page.locator('[data-tagged-cache-label]')).toHaveText('tagged-2')
+  await expect(page.locator('[data-tagged-persisted-label]')).toHaveText('tagged-persisted-2')
   await expect(page.locator('[data-lazy-one]')).toHaveText('Why this example exists')
   await expect(page.locator('[data-lazy-many]')).toHaveCount(2)
 
-  // The second update reads the cached values: neither counter moves.
+  // The second update reads the cached values: no counter moves.
   await page.locator('[data-refresh]').click()
   await expect(page.locator('[data-cached-label]')).toHaveText('evaluation-2')
   await expect(page.locator('[data-persisted-label]')).toHaveText('persisted-2')
+  await expect(page.locator('[data-tagged-cache-label]')).toHaveText('tagged-2')
+  await expect(page.locator('[data-tagged-persisted-label]')).toHaveText('tagged-persisted-2')
   await expect(page.locator('[data-lazy-one]')).toHaveText('Why this example exists')
+
+  // Flushing the shared tag invalidates both tagged values and leaves the untagged ones alone.
+  await page.locator('[data-flush-posts]').click()
+  await expect(page.locator('[data-cached-label]')).toHaveText('evaluation-2')
+  await expect(page.locator('[data-persisted-label]')).toHaveText('persisted-2')
+  await expect(page.locator('[data-tagged-cache-label]')).toHaveText('tagged-3')
+  await expect(page.locator('[data-tagged-persisted-label]')).toHaveText('tagged-persisted-3')
+
+  // The flushed values are now cached under the new tag generation.
+  await page.locator('[data-refresh]').click()
+  await expect(page.locator('[data-tagged-cache-label]')).toHaveText('tagged-3')
+  await expect(page.locator('[data-tagged-persisted-label]')).toHaveText('tagged-persisted-3')
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 

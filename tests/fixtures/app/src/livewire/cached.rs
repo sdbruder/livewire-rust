@@ -14,6 +14,12 @@ static EVALUATIONS: AtomicI64 = AtomicI64::new(0);
 /// Counts how many times the persisted computed property actually ran, across requests.
 static PERSISTED_EVALUATIONS: AtomicI64 = AtomicI64::new(0);
 
+/// Counts how many times the tagged cached computed property actually ran, across requests.
+static TAGGED_EVALUATIONS: AtomicI64 = AtomicI64::new(0);
+
+/// Counts how many times the tagged persisted computed property actually ran, across requests.
+static TAGGED_PERSISTED_EVALUATIONS: AtomicI64 = AtomicI64::new(0);
+
 /// A component whose computed value is cached and whose rows load before the render.
 #[derive(Default, LivewireComponent)]
 #[livewire(view = "livewire.cached")]
@@ -40,6 +46,29 @@ impl Cached {
     pub fn persisted_label(&self) -> String {
         let count = PERSISTED_EVALUATIONS.fetch_add(1, Ordering::Relaxed) + 1;
         format!("persisted-{count}")
+    }
+
+    /// A value cached under two tags; flushing either tag recomputes it.
+    #[livewire(computed(cache, seconds = 30, tags("posts", "users")))]
+    pub fn tagged_label(&self) -> String {
+        let count = TAGGED_EVALUATIONS.fetch_add(1, Ordering::Relaxed) + 1;
+        format!("tagged-{count}")
+    }
+
+    /// A persisted value cached under the `posts` tag.
+    #[livewire(computed(persist, seconds = 30, tags("posts")))]
+    pub fn tagged_persisted_label(&self) -> String {
+        let count = TAGGED_PERSISTED_EVALUATIONS.fetch_add(1, Ordering::Relaxed) + 1;
+        format!("tagged-persisted-{count}")
+    }
+
+    /// Invalidates both tagged computed values through the `posts` tag.
+    pub async fn flush_posts(&mut self) -> Result<(), livewire::LivewireError> {
+        livewire::computed::flush_tags(["posts"])
+            .await
+            .map_err(|error| livewire::LivewireError::Database {
+                message: error.to_string(),
+            })
     }
 
     /// Points the lazy fields at rows; the pipeline fetches them before this response renders.

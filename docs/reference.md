@@ -146,11 +146,11 @@ gap status](index.html#shortcomings), and [what differs from PHP by design](inde
 | Composition: nesting, slots, forwarded attributes, reactive props, modelable bindings, lazy placeholders and their slots, islands, SFC, component modules, script and asset effects | done |
 | Uploads, signed previews, the stream response, cleanup schedule | done; frames flush while the action runs |
 | Pages, route context, origin check, persistent guards, back-button cache headers, request locale, deferred page bodies | done |
-| Model references (batched lists, lazy model and collection, bare legacy fields), pagination, computed properties (request memo or cache) | done behind `database` |
+| Model references (batched lists, lazy model and collection, bare legacy fields), pagination, computed properties (request memo or cache, with cache tags flushable through `livewire::computed::flush_tags`) | done behind `database` |
 | Form objects: a nested struct with `#[livewire(form)]` | done; the field crosses as `[object, {"s":"form"}]` and the client updates `field.subfield` paths; tagged `fil`, `wrbl`, and `enm` wrappers are available |
 | S3 storage | temporary uploads use any configured disk; an S3 disk presigns a direct single-file PUT; previews redirect to a bucket temporary URL; lifecycle cleanup needs the `s3` feature |
 
-Four gaps remain, each with a reason: `computed(tags(..))` is refused because the framework cache has no tagged stores; `component_locations` and `component_namespaces` are accepted but do not drive the view finder; the counting emoji is a file convention, not a directory one; and `@placeholder` must be top-level (a nested one errors) while `memo.islands` is not written because the client never reads it. The [gap status](index.html#shortcomings) states each one.
+Three gaps remain, each with a reason: `component_locations` and `component_namespaces` are accepted but do not drive the view finder; the counting emoji is a file convention, not a directory one; and `@placeholder` must be top-level (a nested one errors) while `memo.islands` is not written because the client never reads it. The [gap status](index.html#shortcomings) states each one.
 
 [Protocol internals](internals.html)
 [STATUS.md ↗](https://github.com/sdbruder/livewire-rust/blob/main/STATUS.md)

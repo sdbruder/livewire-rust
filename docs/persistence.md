@@ -182,7 +182,7 @@ The value is memoized for the rest of the request, keyed by component ID and pro
 
 A computed method takes `&self`, no arguments, and is not an action. A call naming it is an unknown method (`419`).
 
-**Caching and persistence.** `#[livewire(computed(cache, seconds = 30))]` stores the value under `lw_computed.{component}.{method}` for `seconds` (default 3600). `computed(persist)` stores it under `lw_computed.{id}.{method}`, so it follows the component instance. An explicit `key` overrides both. The value is read before the render and written after it, only when the render actually computed it; a cache hit keeps its original lifetime. `tags(..)` is a compile error because the framework's cache has no tagged stores.
+**Caching and persistence.** `#[livewire(computed(cache, seconds = 30))]` stores the value under `lw_computed.{component}.{method}` for `seconds` (default 3600). `computed(persist)` stores it under `lw_computed.{id}.{method}`, so it follows the component instance. An explicit `key` overrides both. The value is read before the render and written after it, only when the render actually computed it; a cache hit keeps its original lifetime. `tags(..)` adds cache tags: the key includes each tag's current generation, and `livewire::computed::flush_tags(["posts"])` makes every value carrying that tag miss and recompute on its next read. Laravel tags through its cache store; Laravel for Rust's cache has no tags, so the generation lives in the cache as `lw_computed_tag.{tag}`.
 
 ## What is deferred
 

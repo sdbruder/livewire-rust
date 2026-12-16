@@ -26,7 +26,7 @@ Live example[open ↗](https://live.livewirerust.com/examples/counter)
 
 ## Computed
 
-`#[livewire(computed)]` exposes a method to the template like a field. It is memoized for the request and is not dispatchable. `computed(cache, persist, seconds, key)` reads the stored value before the render and writes the value it computed.
+`#[livewire(computed)]` exposes a method to the template like a field. It is memoized for the request and is not dispatchable. `computed(cache, persist, seconds, key, tags)` reads the stored value before the render and writes the value it computed; tags key the entry and `livewire::computed::flush_tags` invalidates every value carrying a tag.
 
 ## URL
 

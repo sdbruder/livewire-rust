@@ -81,7 +81,7 @@
       <div class="live"><header><span>Live example</span><a href="https://live.livewirerust.com/examples/counter" target="_blank" rel="noopener">open ↗</a></header><iframe title="Properties, computed, and the counter" src="https://live.livewirerust.com/examples/counter" height="460" loading="lazy"></iframe></div>
     </div>
     <h2 id="computed">Computed</h2>
-    <p><code>#[livewire(computed)]</code> exposes a method to the template like a field. It is memoized for the request and is not dispatchable. <code>computed(cache, persist, seconds, key)</code> reads the stored value before the render and writes the value it computed.</p>
+    <p><code>#[livewire(computed)]</code> exposes a method to the template like a field. It is memoized for the request and is not dispatchable. <code>computed(cache, persist, seconds, key, tags)</code> reads the stored value before the render and writes the value it computed; tags key the entry and <code>livewire::computed::flush_tags</code> invalidates every value carrying a tag.</p>
     <h2 id="url">URL</h2>
     <p><code>#[livewire(url(as = "q", use = "replace"))]</code> binds the field to the query string; the snapshot records the effect and the browser updates the URL. <code>use = "push"</code> adds a history entry.</p>
     <h2 id="session">Session</h2>
