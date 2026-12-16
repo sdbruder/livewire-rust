@@ -36,19 +36,14 @@ fn the_captured_php_oracle_matches_the_envelope() {
     assert_eq!(snapshot.data["label"], serde_json::json!("a"));
 
     // The keys the port writes are present in the running PHP envelope. Upstream also writes
-    // `route` and `islands`, which the port does not. `js/component.js` has a `get islands()`,
-    // but its only consumer (`Island.skipIslandContents`) is tree-shaken out of the pinned
-    // `dist/` build, so the port's client reads neither from the memo.
+    // `route`, which the port does not; both write `islands`, the component's island list.
     for key in [
         "id", "name", "path", "method", "origin", "release", "children", "scripts", "assets", "errors", "locale",
+        "islands",
     ] {
         assert!(snapshot.memo_value(key).is_some(), "the oracle carries memo.{key}");
     }
     assert!(snapshot.memo_value("route").is_some(), "upstream carries the route");
-    assert!(
-        snapshot.memo_value("islands").is_some(),
-        "upstream carries the island list"
-    );
 
     // PHP writes an empty child list as `[]`; the port normalizes it to the object the client reads.
     assert!(snapshot.children().is_empty());

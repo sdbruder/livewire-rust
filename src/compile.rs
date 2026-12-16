@@ -498,14 +498,15 @@ impl Compiler {
         let token = format!("{}-{}", self.hash, self.island_occurrence);
         self.island_occurrence += 1;
 
-        let (raw_body, raw_placeholder, placeholder_error) = split_placeholder(&text[after..end_at]);
+        let (marked, has_placeholder, placeholder_error) = mark_placeholders(&text[after..end_at]);
 
         if let Some(message) = placeholder_error {
             self.errors.push(message.to_owned());
         }
 
-        let body = self.translate(&raw_body, false);
-        let placeholder = raw_placeholder.map(|source| self.translate(&source, false));
+        let translated = self.translate(&marked, false);
+        let body = strip_placeholder_spans(&translated);
+        let placeholder = has_placeholder.then(|| placeholder_template(&translated));
 
         let mut with = Vec::new();
 
@@ -1002,92 +1003,38 @@ fn find_matching_endisland(text: &str, from: usize) -> Option<(usize, usize)> {
     None
 }
 
-/// What an island body's `@placeholder` block turned out to be.
-enum PlaceholderBlock {
-    /// The body has no placeholder.
-    None,
-    /// The body has one, but not at the island's top level.
-    Nested,
-    /// A placeholder opens but never closes.
-    Unclosed,
-    /// A top-level block, with its start, content start, content end, and the position after
-    /// `@endplaceholder`.
-    TopLevel {
-        /// Where `@placeholder` starts.
-        start: usize,
-        /// Where its content starts.
-        content_start: usize,
-        /// Where its content ends.
-        end: usize,
-        /// Where the body resumes after `@endplaceholder`.
-        end_after: usize,
-    },
-}
+/// Private-use sentinels that carry `@placeholder` boundaries through translation.
+const PLACEHOLDER_START: &str = "\u{1f}livewire:placeholder:start\u{1f}";
+const PLACEHOLDER_END: &str = "\u{1f}livewire:placeholder:end\u{1f}";
 
-/// Split an island body at its top-level `@placeholder … @endplaceholder` block.
+/// Marks every `@placeholder … @endplaceholder` block with sentinels before translation.
 ///
-/// The placeholder must be a top-level block of the island, as the documentation writes it; a
-/// placeholder inside a conditional would leave the conditional unbalanced when the block moves,
-/// so it is reported as an error instead.
-fn split_placeholder(text: &str) -> (String, Option<String>, Option<&'static str>) {
-    match find_placeholder_block(text) {
-        PlaceholderBlock::None => (text.to_owned(), None, None),
-        PlaceholderBlock::Nested => (
-            text.to_owned(),
-            None,
-            Some("`@placeholder` must be a top-level block of `@island`"),
-        ),
-        PlaceholderBlock::Unclosed => (
-            text.to_owned(),
-            None,
-            Some("`@placeholder` is missing its `@endplaceholder`"),
-        ),
-        PlaceholderBlock::TopLevel {
-            start,
-            content_start,
-            end,
-            end_after,
-        } => {
-            let mut body = String::with_capacity(text.len());
-            body.push_str(&text[..start]);
-            body.push_str(&text[end_after..]);
-
-            (body, Some(text[content_start..end].to_owned()), None)
-        }
-    }
-}
-
-/// Find the first `@placeholder` block in an island body, and whether it is top level.
-fn find_placeholder_block(text: &str) -> PlaceholderBlock {
+/// A placeholder may sit inside a Jinja control block, so it is not extracted at compile time;
+/// the marked body translates once, and the sentinels split the normal body from the
+/// placeholder-mode template. A placeholder inside a nested island belongs to that island.
+fn mark_placeholders(text: &str) -> (String, bool, Option<&'static str>) {
     let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
     let mut index = 0;
     let mut island_depth = 0usize;
-    let mut jinja_depth = 0usize;
+    let mut found = false;
 
     while index < bytes.len() {
         if bytes[index] == b'{' && starts_jinja(bytes, index) {
-            let end = jinja_end(text, index).unwrap_or(bytes.len());
-
-            match jinja_keyword(&text[index..end]) {
-                "if" | "for" | "block" | "macro" | "filter" | "with" | "autoescape" => jinja_depth += 1,
-                "endif" | "endfor" | "endblock" | "endmacro" | "endfilter" | "endwith" | "endautoescape" => {
-                    jinja_depth = jinja_depth.saturating_sub(1);
-                }
-                _ => {}
-            }
-
-            index = end;
+            index = jinja_end(text, index).unwrap_or(bytes.len());
             continue;
         }
 
         if bytes[index] == b'@' {
-            let mut word_end = index + 1;
+            let word_start = index + 1;
+            let mut word_end = word_start;
 
             while word_end < bytes.len() && (bytes[word_end].is_ascii_alphanumeric() || bytes[word_end] == b'_') {
                 word_end += 1;
             }
 
-            match &text[index + 1..word_end] {
+            match &text[word_start..word_end] {
                 "island" => {
                     island_depth += 1;
                     index = word_end;
@@ -1099,43 +1046,23 @@ fn find_placeholder_block(text: &str) -> PlaceholderBlock {
                     continue;
                 }
                 "placeholder" if island_depth == 0 => {
-                    if jinja_depth > 0 {
-                        return PlaceholderBlock::Nested;
-                    }
-
                     let content_start = skip_arguments(text, word_end);
-                    let mut cursor = content_start;
+                    let Some((end_start, end_after)) = find_endplaceholder(text, content_start) else {
+                        return (
+                            text.to_owned(),
+                            false,
+                            Some("`@placeholder` is missing its `@endplaceholder`"),
+                        );
+                    };
 
-                    while cursor < bytes.len() {
-                        if bytes[cursor] == b'{' && starts_jinja(bytes, cursor) {
-                            cursor = jinja_end(text, cursor).unwrap_or(bytes.len());
-                            continue;
-                        }
-
-                        if bytes[cursor] == b'@' {
-                            let mut end = cursor + 1;
-
-                            while end < bytes.len() && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_') {
-                                end += 1;
-                            }
-
-                            if &text[cursor + 1..end] == "endplaceholder" {
-                                return PlaceholderBlock::TopLevel {
-                                    start: index,
-                                    content_start,
-                                    end: cursor,
-                                    end_after: end,
-                                };
-                            }
-
-                            cursor = end;
-                            continue;
-                        }
-
-                        cursor += 1;
-                    }
-
-                    return PlaceholderBlock::Unclosed;
+                    out.push_str(&text[copied..index]);
+                    out.push_str(PLACEHOLDER_START);
+                    out.push_str(&text[content_start..end_start]);
+                    out.push_str(PLACEHOLDER_END);
+                    copied = end_after;
+                    index = end_after;
+                    found = true;
+                    continue;
                 }
                 _ => {}
             }
@@ -1147,7 +1074,211 @@ fn find_placeholder_block(text: &str) -> PlaceholderBlock {
         index += 1;
     }
 
-    PlaceholderBlock::None
+    if found {
+        out.push_str(&text[copied..]);
+        (out, true, None)
+    } else {
+        (text.to_owned(), false, None)
+    }
+}
+
+/// Finds the `@endplaceholder` that closes a placeholder opened at `from`.
+fn find_endplaceholder(text: &str, from: usize) -> Option<(usize, usize)> {
+    let bytes = text.as_bytes();
+    let mut index = from;
+    let mut island_depth = 0usize;
+
+    while index < bytes.len() {
+        if bytes[index] == b'{' && starts_jinja(bytes, index) {
+            index = jinja_end(text, index).unwrap_or(bytes.len());
+            continue;
+        }
+
+        if bytes[index] == b'@' {
+            let mut end = index + 1;
+
+            while end < bytes.len() && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_') {
+                end += 1;
+            }
+
+            match &text[index + 1..end] {
+                "island" => island_depth += 1,
+                "endisland" => island_depth = island_depth.saturating_sub(1),
+                "endplaceholder" if island_depth == 0 => return Some((index, end)),
+                _ => {}
+            }
+
+            index = end;
+            continue;
+        }
+
+        index += 1;
+    }
+
+    None
+}
+
+/// Removes every placeholder block from a translated island body.
+fn strip_placeholder_spans(text: &str) -> String {
+    if !text.contains(PLACEHOLDER_START) {
+        return text.to_owned();
+    }
+
+    let mut body = String::with_capacity(text.len());
+    let mut rest = text;
+
+    while let Some(start) = rest.find(PLACEHOLDER_START) {
+        body.push_str(&rest[..start]);
+        let after = &rest[start + PLACEHOLDER_START.len()..];
+
+        if let Some(end) = after.find(PLACEHOLDER_END) {
+            rest = &after[end + PLACEHOLDER_END.len()..];
+        } else {
+            rest = after;
+        }
+    }
+
+    body.push_str(rest);
+    body
+}
+
+/// Builds the placeholder-mode template: every output is guarded by `__lw_placeholder_done()`
+/// and `@endplaceholder` marks completion, so a placeholder reached inside a conditional stops
+/// the rest of the body as upstream's `return` does.
+fn placeholder_template(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 128);
+    let mut rest = text;
+
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix(PLACEHOLDER_START) {
+            rest = after;
+            continue;
+        }
+
+        if let Some(after) = rest.strip_prefix(PLACEHOLDER_END) {
+            out.push_str("{{ __lw_placeholder_stop() }}");
+            rest = after;
+            continue;
+        }
+
+        if rest.starts_with("<!--[if ")
+            && let Some(end) = rest.find("><![endif]-->")
+        {
+            let stop = end + "><![endif]-->".len();
+            out.push_str(&rest[..stop]);
+            rest = &rest[stop..];
+            continue;
+        }
+
+        if rest.starts_with("{#")
+            && let Some(end) = rest[2..].find("#}")
+        {
+            let stop = 2 + end + 2;
+            out.push_str(&rest[..stop]);
+            rest = &rest[stop..];
+            continue;
+        }
+
+        if rest.starts_with("{{")
+            && let Some(end) = rest[2..].find("}}")
+        {
+            let stop = 2 + end + 2;
+            push_placeholder_guard(&mut out, &rest[..stop]);
+            rest = &rest[stop..];
+            continue;
+        }
+
+        if rest.starts_with("{%")
+            && let Some(end) = rest[2..].find("%}")
+        {
+            let stop = 2 + end + 2;
+            let tag = &rest[..stop];
+            let name = jinja_tag_name(&rest[2..2 + end]);
+
+            if name == "raw"
+                && let Some(offset) = rest[stop..].find("{% endraw %}")
+            {
+                let raw_stop = stop + offset + "{% endraw %}".len();
+                push_placeholder_guard(&mut out, &rest[..raw_stop]);
+                rest = &rest[raw_stop..];
+                continue;
+            }
+
+            if is_placeholder_control_tag(name) {
+                out.push_str(tag);
+            } else {
+                push_placeholder_guard(&mut out, tag);
+            }
+            rest = &rest[stop..];
+            continue;
+        }
+
+        let next = ["{{", "{%", "{#", "<!--[if ", PLACEHOLDER_START, PLACEHOLDER_END]
+            .iter()
+            .filter_map(|marker| rest.find(marker))
+            .filter(|offset| *offset > 0)
+            .min()
+            .unwrap_or(rest.len());
+
+        push_placeholder_guard(&mut out, &rest[..next]);
+        rest = &rest[next..];
+    }
+
+    out
+}
+
+/// Guards one output chunk so it renders only before the placeholder was reached.
+fn push_placeholder_guard(out: &mut String, chunk: &str) {
+    if chunk.is_empty() {
+        return;
+    }
+
+    out.push_str("{% if not __lw_placeholder_done() %}");
+    out.push_str(chunk);
+    out.push_str("{% endif %}");
+}
+
+/// The name of a Jinja tag, such as `if` from `{% if count %}`.
+fn jinja_tag_name(inner: &str) -> &str {
+    let trimmed = inner.trim_start().trim_start_matches(['-', '+']).trim_start();
+    let end = trimmed
+        .find(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
+        .unwrap_or(trimmed.len());
+
+    &trimmed[..end]
+}
+
+/// Tags that structure the template rather than emit output on their own.
+fn is_placeholder_control_tag(name: &str) -> bool {
+    matches!(
+        name,
+        "if" | "elif"
+            | "else"
+            | "endif"
+            | "for"
+            | "endfor"
+            | "block"
+            | "endblock"
+            | "extends"
+            | "import"
+            | "from"
+            | "macro"
+            | "endmacro"
+            | "call"
+            | "endcall"
+            | "filter"
+            | "endfilter"
+            | "set"
+            | "endset"
+            | "with"
+            | "endwith"
+            | "autoescape"
+            | "endautoescape"
+            | "raw"
+            | "endraw"
+            | "break"
+            | "continue"
+    )
 }
 
 /// Read an island's `with:` map literal into `(name, expression)` pairs.
@@ -1924,9 +2055,49 @@ mod tests {
 
         let compiled = compiled(source);
         assert_eq!(compiled.islands[0].source.trim(), "<p>ready</p>");
-        assert_eq!(
-            compiled.islands[0].placeholder.as_deref().map(str::trim),
-            Some("<p>wait</p>")
+
+        let placeholder = compiled.islands[0]
+            .placeholder
+            .as_deref()
+            .expect("a placeholder template");
+        assert!(placeholder.contains("<p>wait</p>"), "{placeholder}");
+        assert!(placeholder.contains("__lw_placeholder_stop()"), "{placeholder}");
+        assert!(
+            placeholder.contains("{% if not __lw_placeholder_done() %}<p>ready</p>{% endif %}"),
+            "the body after the placeholder is guarded: {placeholder}"
+        );
+    }
+
+    #[test]
+    fn a_placeholder_inside_a_conditional_compiles() {
+        let source = "@island(name: 'x'){% if show %}@placeholder<p>p {{ count }}</p>@endplaceholder{% endif %}<p>x</p>@endisland";
+        let compiled = compiled(source);
+
+        assert!(compiled.errors.is_empty(), "{:?}", compiled.errors);
+        assert!(
+            !compiled.islands[0].source.contains("<p>p"),
+            "{}",
+            compiled.islands[0].source
+        );
+        assert!(compiled.islands[0].source.contains("<p>x</p>"));
+
+        let placeholder = compiled.islands[0]
+            .placeholder
+            .as_deref()
+            .expect("a placeholder template");
+        assert!(placeholder.contains("{% if show %}"), "{placeholder}");
+        assert!(
+            placeholder.contains("{% if not __lw_placeholder_done() %}<p>p {% endif %}"),
+            "{placeholder}"
+        );
+        assert!(
+            placeholder.contains("{% if not __lw_placeholder_done() %}{{ count }}{% endif %}"),
+            "{placeholder}"
+        );
+        assert!(placeholder.contains("__lw_placeholder_stop()"), "{placeholder}");
+        assert!(
+            placeholder.contains("{% if not __lw_placeholder_done() %}<p>x</p>{% endif %}"),
+            "{placeholder}"
         );
     }
 
@@ -1938,12 +2109,7 @@ mod tests {
     }
 
     #[test]
-    fn a_placeholder_outside_the_top_level_is_an_error() {
-        let nested =
-            compiled("@island(name: 'x'){% if show %}@placeholder<p>p</p>@endplaceholder{% endif %}<p>x</p>@endisland");
-        assert_eq!(nested.errors.len(), 1);
-        assert!(nested.errors[0].contains("top-level"), "{}", nested.errors[0]);
-
+    fn an_unclosed_placeholder_is_an_error() {
         let unclosed = compiled("@island(name: 'x')@placeholder<p>p</p>@endisland");
         assert_eq!(unclosed.errors.len(), 1);
         assert!(unclosed.errors[0].contains("missing"), "{}", unclosed.errors[0]);

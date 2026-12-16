@@ -1166,6 +1166,16 @@ fn snapshot_for(
         );
     }
 
+    // Upstream writes every island the component's template declares, in source order, as the
+    // client's `memo.islands` list.
+    let islands: Vec<Value> = request
+        .read(id, |state| state.islands.clone())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(name, token)| serde_json::json!({ "name": name, "token": token }))
+        .collect();
+    memo.insert("islands".to_owned(), Value::Array(islands));
+
     for (key, value) in &context.memo {
         memo.insert(key.clone(), value.clone());
     }
@@ -1440,12 +1450,29 @@ pub async fn update(
         .map(str::to_owned);
 
     // The parent may already have handed this child its props, and a modelable child its seed;
-    // the state entry is kept and only its identity is recorded.
+    // the state entry is kept and only its identity is recorded. A render that skips the template
+    // keeps the island list from the snapshot it answers.
+    let previous_islands: Vec<(String, String)> = snapshot
+        .memo_value("islands")
+        .and_then(Value::as_array)
+        .map(|islands| {
+            islands
+                .iter()
+                .filter_map(|island| {
+                    let name = island.get("name")?.as_str()?.to_owned();
+                    let token = island.get("token")?.as_str()?.to_owned();
+                    Some((name, token))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
     request.change(&id, |state| {
         state.name = name.clone();
         state.parent = parent.clone();
         state.seen_scripts = string_list(snapshot.memo_value("scripts"));
         state.seen_assets = string_list(snapshot.memo_value("assets"));
+        state.islands = previous_islands;
     });
 
     // A snapshot rendered on one origin may not be driven from another, even with a valid

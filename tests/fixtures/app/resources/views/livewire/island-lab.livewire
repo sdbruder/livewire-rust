@@ -66,4 +66,11 @@
         @endplaceholder
         <div data-lazy-content>Lazy: <span data-lazy-count>{{ count }}</span></div>
     @endisland
+
+    @island(name: 'nested-placeholder', lazy: true)
+        {% if count >= 0 %}
+            @placeholder<div data-nested-placeholder>nested loading {{ count }}</div>@endplaceholder
+        {% endif %}
+        <div data-nested-content>Nested lazy: <span data-nested-count>{{ count }}</span></div>
+    @endisland
 </div>

@@ -5,6 +5,7 @@
 //! wire keys, then renders with the framework's helpers and Livewire's own functions, so a component
 //! template behaves like an ordinary `.html` view that can also render child components.
 
+use std::cell::RefCell;
 use std::fmt::Write as _;
 use std::sync::{Arc, PoisonError, RwLock, Weak};
 
@@ -168,6 +169,11 @@ fn render_compiled(
         });
     }
 
+    if let (Some(request), Some(id)) = (&request, &rendering) {
+        let islands = island_list(compiled);
+        request.change(id, |state| state.islands = islands);
+    }
+
     // Every island body renders on its own, with the component's data and no template locals from
     // the component's own view. Each fragment is published as soon as it exists, because a later
     // (outer) body inserts its nested islands through `__lw_island_html` while it renders.
@@ -181,7 +187,7 @@ fn render_compiled(
                 let inner = island_body(environment, island, &serde_json::Map::new(), context)?;
                 crate::compile::island_fragment(&island.name, &island.token, &island.mode, &inner)
             }
-            IslandMode::Placeholder => island_placeholder(island),
+            IslandMode::Placeholder => island_placeholder(environment, island, context)?,
             IslandMode::Skip => crate::compile::island_fragment(&island.name, &island.token, "skip", ""),
         };
 
@@ -243,10 +249,65 @@ fn island_mode(phase: crate::context::IslandPhase, island: &crate::compile::Isla
     }
 }
 
+/// The islands a compiled template declares, in source order as `(name, token)`.
+fn island_list(compiled: &crate::compile::Compiled) -> Vec<(String, String)> {
+    let mut islands: Vec<&crate::compile::Island> = compiled.islands.iter().collect();
+    islands.sort_by_key(|island| {
+        island
+            .token
+            .rsplit_once('-')
+            .and_then(|(_, occurrence)| occurrence.parse::<usize>().ok())
+            .unwrap_or(usize::MAX)
+    });
+
+    islands
+        .into_iter()
+        .map(|island| (island.name.clone(), island.token.clone()))
+        .collect()
+}
+
+thread_local! {
+    /// One frame per placeholder render in progress; true once its `@endplaceholder` ran.
+    static PLACEHOLDER_FRAMES: RefCell<Vec<bool>> = const { RefCell::new(Vec::new()) };
+}
+
+fn placeholder_push() {
+    PLACEHOLDER_FRAMES.with(|frames| frames.borrow_mut().push(false));
+}
+
+fn placeholder_pop() {
+    PLACEHOLDER_FRAMES.with(|frames| {
+        frames.borrow_mut().pop();
+    });
+}
+
+fn placeholder_done() -> bool {
+    PLACEHOLDER_FRAMES.with(|frames| frames.borrow().last().copied().unwrap_or(false))
+}
+
+fn placeholder_stop() {
+    PLACEHOLDER_FRAMES.with(|frames| {
+        if let Some(done) = frames.borrow_mut().last_mut() {
+            *done = true;
+        }
+    });
+}
+
 /// Renders one island's body, with the directive's `with` values and the call's over them.
 fn island_body(
     environment: &Environment<'static>,
     island: &crate::compile::Island,
+    with: &serde_json::Map<String, serde_json::Value>,
+    context: &Value,
+) -> Result<String, Error> {
+    render_island_source(environment, island, &island.source, with, context)
+}
+
+/// Renders an island template with the directive's `with` locals and the call's overrides.
+fn render_island_source(
+    environment: &Environment<'static>,
+    island: &crate::compile::Island,
+    source_text: &str,
     with: &serde_json::Map<String, serde_json::Value>,
     context: &Value,
 ) -> Result<String, Error> {
@@ -267,7 +328,7 @@ fn island_body(
         let _ = write!(source, "{{% set {key} = {} %}}", jinja_literal(value));
     }
 
-    source.push_str(&island.source);
+    source.push_str(source_text);
 
     let prepared = preprocess_blocks(&source);
     let template = environment.template_from_str(&prepared)?;
@@ -276,8 +337,20 @@ fn island_body(
 }
 
 /// The placeholder fragment for a lazy, deferred, or skipped island.
-fn island_placeholder(island: &crate::compile::Island) -> String {
-    let mut html = island.placeholder.clone().unwrap_or_default();
+fn island_placeholder(
+    environment: &Environment<'static>,
+    island: &crate::compile::Island,
+    context: &Value,
+) -> Result<String, Error> {
+    let mut html = match &island.placeholder {
+        Some(source) => {
+            placeholder_push();
+            let rendered = render_island_source(environment, island, source, &serde_json::Map::new(), context);
+            placeholder_pop();
+            rendered?
+        }
+        None => String::new(),
+    };
 
     let attribute = if island.lazy {
         Some("wire:intersect.once=\"__lazyLoadIsland\"")
@@ -291,7 +364,12 @@ fn island_placeholder(island: &crate::compile::Island) -> String {
         html = crate::compile::inject_island_attribute(&html, attribute);
     }
 
-    crate::compile::island_fragment(&island.name, &island.token, "morph", &html)
+    Ok(crate::compile::island_fragment(
+        &island.name,
+        &island.token,
+        "morph",
+        &html,
+    ))
 }
 
 /// Renders a component view written in the component module, which has no finder.
@@ -370,6 +448,12 @@ fn build_environment(
 
     // A compiled island is a placeholder call: the engine rendered its body separately, with the
     // component's data, and the template inserts that fragment here.
+    environment.add_function("__lw_placeholder_done", placeholder_done);
+    environment.add_function("__lw_placeholder_stop", || {
+        placeholder_stop();
+        ""
+    });
+
     environment.add_function("__lw_island_html", |token: &str| -> Value {
         let html = LivewireRequest::current()
             .and_then(|request| {
@@ -713,7 +797,26 @@ impl std::fmt::Debug for LivewireEngine {
 
 #[cfg(test)]
 mod tests {
-    use super::{directive, preprocess_blocks};
+    use super::{directive, island_list, preprocess_blocks};
+
+    #[test]
+    fn islands_are_listed_in_source_order() {
+        let compiled = crate::compile::compile_with_islands(
+            "@island(name: 'outer')@island(name: 'inner')x@endisland@endisland@island(name: 'after')y@endisland",
+            &crate::compile::TemplateIdentity {
+                name: "inline".to_owned(),
+                source: "inline".to_owned(),
+            },
+            crate::compile::CompileOptions {
+                inject_morph_markers: false,
+                smart_wire_keys: false,
+            },
+        );
+
+        let names: Vec<String> = island_list(&compiled).into_iter().map(|(name, _token)| name).collect();
+
+        assert_eq!(names, ["outer", "inner", "after"]);
+    }
 
     #[test]
     fn a_script_block_is_captured_and_numbered_from_zero() {

@@ -150,7 +150,7 @@ gap status](index.html#shortcomings), and [what differs from PHP by design](inde
 | Form objects: a nested struct with `#[livewire(form)]` | done; the field crosses as `[object, {"s":"form"}]` and the client updates `field.subfield` paths; tagged `fil`, `wrbl`, and `enm` wrappers are available |
 | S3 storage | temporary uploads use any configured disk; an S3 disk presigns a direct single-file PUT; previews redirect to a bucket temporary URL; lifecycle cleanup needs the `s3` feature |
 
-One gap remains, with a reason: `@placeholder` must be top-level (a nested one errors) while `memo.islands` is not written because the client never reads it. The [gap status](index.html#shortcomings) states it.
+No gaps remain. The [gap status](index.html#shortcomings) lists what is done, and [what differs from PHP by design](index.html#by-design) is inherent, not deferred.
 
 [Protocol internals](internals.html)
 [STATUS.md ↗](https://github.com/sdbruder/livewire-rust/blob/main/STATUS.md)

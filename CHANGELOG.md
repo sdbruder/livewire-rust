@@ -16,6 +16,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - The view finder accepts the counting emoji on a directory and upstream's multi-file directory
   forms (`⚡name/name`, `name/⚡index/index`, `name/⚡name/name`, `name/index/index`, and
   `name/name/name`).
+- Islands write `memo.islands` in source order, and `@placeholder` may sit inside a conditional:
+  the placeholder render stops at the first reached `@endplaceholder` as upstream does.
 
 ## [0.1.18] 2026-12-16
 

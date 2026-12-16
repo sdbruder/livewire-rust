@@ -158,6 +158,42 @@ test('an island action renders only the island it targets', async ({ page }) => 
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('a nested placeholder renders and memo.islands lists the islands in source order', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/islands')
+
+  const islands = await page.evaluate(() => {
+    const element = document.querySelector('[wire\\:id]') as HTMLElement
+    const snapshot = JSON.parse(element.getAttribute('wire:snapshot')!)
+    return snapshot.memo.islands as { name: string; token: string }[]
+  })
+  expect(islands.map((island) => island.name)).toEqual([
+    'a',
+    'b',
+    'always',
+    'outer',
+    'inner',
+    'pair',
+    'pair',
+    'labels',
+    'details',
+    'feed',
+    'lazy',
+    'nested-placeholder',
+  ])
+  expect(islands.every((island) => island.token.length > 0)).toBe(true)
+
+  // The placeholder nested inside a conditional renders with the component's data, then loads.
+  await expect(page.locator('[data-nested-placeholder]')).toHaveText('nested loading 0')
+  await expect(page.locator('[data-nested-content]')).toHaveCount(0)
+  await page.locator('[data-nested-placeholder]').scrollIntoViewIfNeeded()
+  await expect(page.locator('[data-nested-content]')).toBeVisible()
+  await expect(page.locator('[data-nested-count]')).toHaveText('0')
+  await expect(page.locator('[data-nested-placeholder]')).toHaveCount(0)
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('a lazy component loads its view after the placeholder', async ({ page }) => {
   const errors = await watchConsole(page)
 

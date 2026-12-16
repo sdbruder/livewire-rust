@@ -129,6 +129,8 @@ pub struct ComponentState {
     pub island_mount: bool,
     /// The rendered island fragments this render inserts, keyed by token.
     pub island_html: Map<String, Value>,
+    /// The islands the component's last render recorded, in source order as `(name, token)`.
+    pub islands: Vec<(String, String)>,
     /// The slot fragments the component rendered for its parent, keyed by slot name.
     pub slots: Map<String, Value>,
     /// The validate errors the component's last validation produced.
