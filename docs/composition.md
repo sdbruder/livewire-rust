@@ -156,6 +156,32 @@ A full component update renders an island only when it is `always`; the others a
 
 A `@placeholder` may sit anywhere in an island, including inside a conditional: on a lazy, deferred, or skipped island the placeholder render stops at the first reached `@endplaceholder` as upstream does, and the normal body skips the placeholder block. An unclosed placeholder stops the render with a clear error. Every island body renders on its own with the component's data, so a variable declared outside the island in the component template is not visible inside it, as upstream requires. The snapshot lists every island in source order as `memo.islands`.
 
+```
+@island(name: 'details', lazy: true)
+    {% if show_details %}
+        @placeholder
+            <div data-placeholder>Loading… {{ count }}</div>
+        @endplaceholder
+    {% endif %}
+    <div>Details for {{ count }}</div>
+@endisland
+```
+
+The placeholder render takes the component's data and stops at the first reached `@endplaceholder`; a placeholder inside a false branch is skipped and the rest of the island renders. The snapshot records every island and its token in source order:
+
+```
+{
+  "memo": {
+    "islands": [
+      {"name": "log", "token": "1f2e3d4c-0"},
+      {"name": "details", "token": "1f2e3d4c-1"}
+    ]
+  }
+}
+```
+
+Live example[open ↗](https://live.livewirerust.com/livewire/ticker)
+
 ## Teleport and persist
 
 Both directives compile to Alpine attributes; the browser runtime does the work.

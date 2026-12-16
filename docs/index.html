@@ -136,7 +136,7 @@
     </article>
     <article class="card">
       <h3>Rendering</h3>
-      <p><code>.livewire</code> templates on MiniJinja with the framework's helpers, <code>livewire:name</code>, <code>@this</code>, <code>@entangle</code>, <code>@island</code>, <code>@teleport</code>, <code>@persist</code>, and <code>@assets</code>/<code>@script</code>, morph markers, and root-tag injection that never reformats your markup.</p>
+      <p><code>.livewire</code> templates on MiniJinja with the framework's helpers, <code>livewire:name</code>, <code>@this</code>, <code>@entangle</code>, <code>@island</code> (including a <code>@placeholder</code> inside a conditional and <code>memo.islands</code>), <code>@teleport</code>, <code>@persist</code>, and <code>@assets</code>/<code>@script</code>, morph markers, and root-tag injection that never reformats your markup.</p>
     </article>
     <article class="card">
       <h3>Interactions and effects</h3>
@@ -144,7 +144,7 @@
     </article>
     <article class="card">
       <h3>Composition</h3>
-      <p>Nesting with <code>memo.children</code>, slots as child fragments, forwarded attributes printed with <code>{{ attributes }}</code>, reactive props answering <code>{skip:true}</code>, lazy and deferred placeholders (including a configured <code>component_placeholder</code> that prints <code>{{ slot }}</code>), modelable bindings, islands, single-file and module-and-view components, and the JS/CSS modules they ship, with scoped styles.</p>
+      <p>Nesting with <code>memo.children</code>, slots as child fragments, forwarded attributes printed with <code>{{ attributes }}</code>, reactive props answering <code>{skip:true}</code>, lazy and deferred placeholders (including a configured <code>component_placeholder</code> that prints <code>{{ slot }}</code>), modelable bindings, islands, configured <code>component_locations</code> and <code>component_namespaces</code>, counting-emoji directory forms, single-file and module-and-view components, and the JS/CSS modules they ship, with scoped styles.</p>
     </article>
     <article class="card">
       <h3>Persistence</h3>

@@ -5,6 +5,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.19] 2026-12-16
+
+Islands and the last four gaps closed.
+
 ### Added
 
 - `#[livewire(computed(cache|persist, tags(..)))]` keys the cached value by each tag's current
@@ -18,6 +22,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `name/name/name`).
 - Islands write `memo.islands` in source order, and `@placeholder` may sit inside a conditional:
   the placeholder render stops at the first reached `@endplaceholder` as upstream does.
+
+### Changed
+
+- The `livewire-rust-macros` crate moves to 0.1.2 for the generated tagged cache keys.
 
 ## [0.1.18] 2026-12-16
 

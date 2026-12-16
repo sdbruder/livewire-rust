@@ -52,7 +52,7 @@ database-sqlite = [
 laravel = { package = "laravel-rust", version = "=0.4.0", default-features = false, features = ["minijinja"] }
 laravel_core = { package = "laravel-rust-core", version = "=0.4.0", default-features = false }
 laravel_http = { package = "laravel-rust-http", version = "=0.4.0", default-features = false, features = ["minijinja"] }
-livewire-rust-macros = { version = "=0.1.1", path = "macros" }
+livewire-rust-macros = { version = "=0.1.2", path = "macros" }
 
 async-trait = "0.1"
 aws-config = { version = "1.13", optional = true, default-features = false, features = ["rt-tokio", "credentials-process", "sso"] }

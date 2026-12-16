@@ -129,6 +129,43 @@ Two cases cannot carry it. `--sfc` keeps the markup inline in the Rust module, s
 
 Keep component views `.livewire`: the view finder tries the registered engines in order, and a same-named `.html` would be found first and rendered without the Livewire directives.
 
+A multi-file directory form names the view without the emoji: `livewire.folder-view` resolves `resources/views/livewire/⚡folder-view/folder-view.livewire`.
+
+Live example[open ↗](https://live.livewirerust.com/livewire/folder-view)
+
+### Component locations and namespaces
+
+`component_locations` lists extra view-component directories. A non-namespaced view name is searched there in order, before the framework's view root, and an `include` or `extends` in a located view falls back to the same directories. `component_namespaces` maps a namespace to a directory: a view named `namespace::name` resolves inside it, and the provider registers each configured namespace with the framework's views so page layouts and includes can use it too.
+
+```
+// Application setup:
+.with_config(|config, _| {
+    let mut livewire = config.get::<livewire::LivewireConfig>().cloned().unwrap_or_default();
+    livewire.component_locations.push("resources/views/located".to_owned());
+    livewire.component_namespaces.insert("configured".to_owned(), "resources/views/configured".to_owned());
+    config.set(livewire);
+})
+```
+
+```
+// src/livewire/configured_paths.rs
+use livewire::{LivewireComponent, component};
+
+#[derive(Default, LivewireComponent)]
+#[livewire(view = "located-card")] // resources/views/located/located-card.livewire
+pub struct LocatedCard {
+    pub count: i64,
+}
+
+#[derive(Default, LivewireComponent)]
+#[livewire(view = "configured::card")] // resources/views/configured/card.livewire
+pub struct NamespacedCard {
+    pub count: i64,
+}
+```
+
+Live example[open ↗](https://live.livewirerust.com/livewire/configured-paths)
+
 ## Mount it from a page
 
 An ordinary page template embeds the component with `livewire(name, props, key)`:

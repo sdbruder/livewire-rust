@@ -184,6 +184,25 @@ A computed method takes `&self`, no arguments, and is not an action. A call nami
 
 **Caching and persistence.** `#[livewire(computed(cache, seconds = 30))]` stores the value under `lw_computed.{component}.{method}` for `seconds` (default 3600). `computed(persist)` stores it under `lw_computed.{id}.{method}`, so it follows the component instance. An explicit `key` overrides both. The value is read before the render and written after it, only when the render actually computed it; a cache hit keeps its original lifetime. `tags(..)` adds cache tags: the key includes each tag's current generation, and `livewire::computed::flush_tags(["posts"])` makes every value carrying that tag miss and recompute on its next read. Laravel tags through its cache store; Laravel for Rust's cache has no tags, so the generation lives in the cache as `lw_computed_tag.{tag}`.
 
+A tagged value and its flush action look like this:
+
+```
+// Cache the value under two tags; the key carries both generations.
+#[livewire(computed(cache, seconds = 30, tags("posts", "users")))]
+pub fn cached_total(&self) -> String {
+    expensive_total()
+}
+
+// Invalidate every computed value carrying `posts`; untagged values stay.
+pub async fn clear_posts(&mut self) -> Result<(), livewire::LivewireError> {
+    livewire::computed::flush_tags(["posts"]).await.map_err(|error| {
+        livewire::LivewireError::Database { message: error.to_string() }
+    })
+}
+```
+
+Live example[open ↗](https://live.livewirerust.com/livewire/computed-tags)
+
 ## What is deferred
 
 The update pipeline has an async phase after the actions and before the render: `resolve_state` reads cached computed values, and `hydrate_models` resolves `ModelRef`, `LazyModel`, and `LazyCollection` fields. The mount and the render stay synchronous, so a value a component needs on its first render must be passed as a prop or held with `of(..)`. `#[component(lazy)]` and `#[component(defer)]` add the placeholder path, and a page component uses the same path for its document.

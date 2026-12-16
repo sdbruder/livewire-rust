@@ -78,8 +78,10 @@ URL, and enables `livewire:configure-s3-upload-cleanup` to write the one-day lif
 
 ## What works, and what does not
 
-[`STATUS.md`](STATUS.md) lists each area with the test or command that proves it, and each gap
-without one. It is the only current list: this file does not duplicate it.
+[`STATUS.md`](STATUS.md) lists each area with the test or command that proves it. No tracked gap
+remains; what differs from upstream is by design. The deployed lab demonstrates the closed gaps:
+computed cache tags, configured component locations and namespaces, counting-emoji directory forms,
+and island placeholders inside conditionals with `memo.islands`.
 
 ## Development
 

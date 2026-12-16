@@ -152,6 +152,24 @@
     <p>An action can send an island before it finishes: <code>self.stream_island(context, "feed", "morph")</code> renders the island from the current state and writes it as a stream frame, which the browser applies at once.</p>
     <p>A full component update renders an island only when it is <code>always</code>; the others answer with a skip marker, and the browser keeps their DOM. <code>__lazyLoadIsland</code> renders the extracted island, so the component's other markup and islands do not run. If the targeted island cannot be found, the response falls back to the full markup.</p>
     <p>A <code>@placeholder</code> may sit anywhere in an island, including inside a conditional: on a lazy, deferred, or skipped island the placeholder render stops at the first reached <code>@endplaceholder</code> as upstream does, and the normal body skips the placeholder block. An unclosed placeholder stops the render with a clear error. Every island body renders on its own with the component's data, so a variable declared outside the island in the component template is not visible inside it, as upstream requires. The snapshot lists every island in source order as <code>memo.islands</code>.</p>
+    <pre><code class="language-html+jinja">@island(name: 'details', lazy: true)
+    <span class="cp">{%</span> <span class="k">if</span> <span class="nv">show_details</span> <span class="cp">%}</span>
+        @placeholder
+            <span class="p">&lt;</span><span class="nt">div</span> <span class="na">data-placeholder</span><span class="p">&gt;</span>Loading… <span class="cp">{{</span> <span class="nv">count</span> <span class="cp">}}</span><span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span>
+        @endplaceholder
+    <span class="cp">{%</span> <span class="k">endif</span> <span class="cp">%}</span>
+    <span class="p">&lt;</span><span class="nt">div</span><span class="p">&gt;</span>Details for <span class="cp">{{</span> <span class="nv">count</span> <span class="cp">}}</span><span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span>
+@endisland</code></pre>
+    <p>The placeholder render takes the component's data and stops at the first reached <code>@endplaceholder</code>; a placeholder inside a false branch is skipped and the rest of the island renders. The snapshot records every island and its token in source order:</p>
+    <pre><code class="language-json"><span class="p">{</span>
+<span class="w">  </span><span class="nt">"memo"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"islands"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"log"</span><span class="p">,</span><span class="w"> </span><span class="nt">"token"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1f2e3d4c-0"</span><span class="p">},</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"details"</span><span class="p">,</span><span class="w"> </span><span class="nt">"token"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1f2e3d4c-1"</span><span class="p">}</span>
+<span class="w">    </span><span class="p">]</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span></code></pre>
+    <div class="live"><header><span>Live example</span><a href="https://live.livewirerust.com/livewire/ticker" target="_blank" rel="noopener">open ↗</a></header><iframe title="Islands with a nested placeholder" src="https://live.livewirerust.com/examples/ticker" height="520" loading="lazy"></iframe></div>
 
     <h2 id="teleport-persist">Teleport and persist</h2>
     <p>Both directives compile to Alpine attributes; the browser runtime does the work.</p>
