@@ -5,6 +5,25 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A page component whose mount hook adds a `redirect` effect answers a page request with HTTP `302`
+  and `Location`, even when the request carries `X-Livewire`; the component view is skipped. On the
+  update endpoint the redirect stays an effect.
+- Uploads reach nested dotted fields such as `form.attachment`; `_finishUpload` appends multiple
+  uploads to an existing array when `append` is true and appends a single upload to an array field;
+  `_removeUpload` removes matching entries from an array field or clears a scalar field.
+
+### Changed
+
+- The vendored browser runtime is synced to Livewire v4.4.13 (`d51410ae`): `wire:navigate` hands
+  non-HTML responses to the browser instead of swapping them into the document.
+
+### Fixed
+
+- A lazy or deferred placeholder refuses any update or call other than `__lazyLoad` with `419`
+  (the framework debug page in debug mode), as upstream Livewire 4.4.12 does.
+
 ## [0.1.19] 2026-12-16
 
 Islands and the last four gaps closed.

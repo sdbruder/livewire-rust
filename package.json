@@ -1,7 +1,7 @@
 {
   "main": "dist/livewire.js",
   "name": "laravel-livewire",
-  "livewireSourceCommit": "e8ffabecdfa9795f89f1ba8791161bcab6dab6c6",
+  "livewireSourceCommit": "d51410aeccd61d16cf00ec584ca474ceb87195a9",
   "scripts": {
     "build": "node ./scripts/build.js",
     "watch": "node ./scripts/build.js --watch",

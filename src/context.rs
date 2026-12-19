@@ -191,6 +191,10 @@ pub struct LivewireRequest {
     checksum_checked: AtomicBool,
     /// Whether the response must tell the browser not to cache the page.
     back_button_cache_disabled: AtomicBool,
+    /// Whether the request is being handled by the Livewire update endpoint.
+    update_route: AtomicBool,
+    /// The URL a component asked to redirect to while mounting outside the update endpoint.
+    mount_redirect: Mutex<Option<String>>,
     /// The locale the current request renders with.
     locale: Mutex<Option<String>>,
     /// Whether the page rendered the styles or scripts itself.
@@ -239,6 +243,8 @@ impl LivewireRequest {
         Self::lock(&self.mounting).clear();
         self.checksum_checked.store(false, Ordering::Relaxed);
         self.back_button_cache_disabled.store(false, Ordering::Relaxed);
+        self.update_route.store(false, Ordering::Relaxed);
+        *Self::lock(&self.mount_redirect) = None;
         *Self::lock(&self.locale) = None;
         self.styles_rendered.store(false, Ordering::Relaxed);
         self.scripts_rendered.store(false, Ordering::Relaxed);
@@ -272,6 +278,28 @@ impl LivewireRequest {
     #[must_use]
     pub fn back_button_cache_disabled(&self) -> bool {
         self.back_button_cache_disabled.load(Ordering::Relaxed)
+    }
+
+    /// Marks this request as going through the Livewire update endpoint.
+    pub fn set_update_route(&self) {
+        self.update_route.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether this request is going through the Livewire update endpoint.
+    #[must_use]
+    pub fn is_update_route(&self) -> bool {
+        self.update_route.load(Ordering::Relaxed)
+    }
+
+    /// Records a mount-time redirect for the HTTP response middleware to answer with.
+    pub fn set_mount_redirect(&self, to: impl Into<String>) {
+        *Self::lock(&self.mount_redirect) = Some(to.into());
+    }
+
+    /// Takes the mount-time redirect, if a component asked for one.
+    #[must_use]
+    pub fn take_mount_redirect(&self) -> Option<String> {
+        Self::lock(&self.mount_redirect).take()
     }
 
     /// Sets the locale this request renders with.

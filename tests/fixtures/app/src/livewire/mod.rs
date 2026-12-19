@@ -15,6 +15,7 @@ pub mod modelable;
 pub mod nested;
 pub mod page_deferred;
 pub mod page_demo;
+pub mod page_redirect;
 pub mod podcast;
 pub mod post_card;
 pub mod post_list;

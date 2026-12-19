@@ -75,7 +75,8 @@
     <h2 id="offline">Offline</h2>
     <p><code>wire:offline</code> shows while the browser reports no network; the runtime retries the next action when it returns.</p>
     <h2 id="redirects">Redirects</h2>
-    <p><code>context.add_effect("redirect", url)</code> answers with a redirect effect; the client follows it. <code>redirectUsingNavigate</code> navigates instead, and both skip the render.</p>
+    <p><code>context.add_effect("redirect", url)</code> during an update answers with a redirect effect; the client follows it. <code>redirectUsingNavigate</code> navigates instead, and both skip the render unless <code>render_on_redirect</code> is enabled.</p>
+    <p>During a mount on a page request the same call answers with HTTP <code>302</code> and a <code>Location</code> header, and the view does not render. The <code>X-Livewire</code> header does not turn that response into an effect: only the update endpoint answers with effects.</p>
   </article>
 </div>
 <footer class="site"><div class="wrap">

@@ -126,6 +126,7 @@ pub async fn update(registry: Inject<Arc<ComponentRegistry>>, request: Request) 
     // Rendering and the template helpers read the request-local state; the handler must use the
     // same instance, or the assets and checksums it reports come from a different request.
     let state = LivewireRequest::current().unwrap_or_default();
+    state.set_update_route();
     state.set_http_request(Arc::new(request));
 
     // The batch runs in its own task so the response can start on the first frame. The task

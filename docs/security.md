@@ -15,6 +15,10 @@ assert_eq!(error.status(), StatusCode::FORBIDDEN);
 
 Every snapshot is checksum-signed. A forged one answers `419` and counts against the client's failure allowance; too many answers `429` with a retry. The release token in the checksum invalidates snapshots from a previous deployment.
 
+## Lazy placeholders
+
+A lazy or deferred component that has not loaded accepts only `__lazyLoad`. Any other update or call answers `419` (the debug page is `500`), so a placeholder cannot drive the component before it loads.
+
 ## Headers and CSRF
 
 The update endpoint requires `X-Livewire`, the JSON content type, and the application's CSRF token. The framework's middleware supplies the rest; the crate adds the security headers and the CSP nonce for its inline scripts.

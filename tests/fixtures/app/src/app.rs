@@ -78,6 +78,9 @@ pub fn configure() -> ApplicationBuilder {
                         .register::<crate::livewire::page_demo::PageDemo>("page-demo")
                         .expect("the page component is registered once");
                     components
+                        .register::<crate::livewire::page_redirect::PageRedirect>("page-redirect")
+                        .expect("the redirect page is registered once");
+                    components
                         .register::<crate::livewire::page_deferred::PageDeferred>("page-deferred")
                         .expect("the deferred page component is registered once");
                     components

@@ -125,7 +125,15 @@ placeholder, and it can print the parent's `{{ slot }}`.
 
 The fixture application's `page-deferred` component is the test case: its view is
 the body, `#[component(defer, title = "A deferred page")]` supplies the title, and
-`render_page` wraps the placeholder first.
+`render_page` wraps the placeholder first. Until the load call arrives, the update
+endpoint refuses any other update or call on the placeholder with `419`. This port
+mounts the component before rendering the placeholder, whereas upstream defers mount.
+
+A mount hook may add a `redirect` effect, for example
+`context.add_effect("redirect", json!("/somewhere"))`. On a page request the response
+is an HTTP `302` with `Location`, even when the request carries
+`X-Livewire`, and the component view is skipped. On the update endpoint the same
+effect is returned to the client as usual.
 
 ## Route parameters as mount props
 

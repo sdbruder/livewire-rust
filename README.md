@@ -4,9 +4,9 @@
 [![Docs](https://img.shields.io/badge/docs-livewirerust.com-fb70a9)](https://livewirerust.com/)
 
 Server-rendered reactive components for [Laravel for Rust](https://laravel.com/rust). This crate is
-the server half of a port of [Livewire](https://livewire.laravel.com) 4.x, pinned to the upstream
-commit `e8ffabe`; the browser runtime under `js/` and `dist/` is Livewire's own and is reused
-unchanged.
+the server half of a port of [Livewire](https://livewire.laravel.com) 4.x, audited against v4.4.13
+with the pinned PHP source commit `e8ffabe` (the v4.4.11 source); the browser runtime under `js/`
+and `dist/` is Livewire's own, synced to v4.4.13 (`d51410ae`), and reused unchanged.
 
 The documentation site is at <https://livewirerust.com/>, and its source is `docs/`. A deployed example plays
 through every capability at <https://livewire-rust-example.bruder.com.br/>. What is tested is in `STATUS.md`; the

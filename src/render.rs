@@ -190,6 +190,21 @@ fn mount_with(
         component.initialize(&mut context)?;
         component.mount(component_params, &mut context)?;
 
+        // A mount redirect on a page request becomes an HTTP redirect from the response
+        // middleware; on the update endpoint it stays an effect.
+        let mount_redirect = if request.is_update_route() {
+            None
+        } else {
+            context
+                .effects
+                .get("redirect")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        };
+        if let Some(url) = &mount_redirect {
+            request.set_mount_redirect(url.clone());
+        }
+
         // The parent's value wins over the child's default for the first render.
         if let Some(binding) = &binding
             && let Some(value) = &binding.value
@@ -224,6 +239,9 @@ fn mount_with(
             // at mount. A configured `component_placeholder` view replaces the root and receives the
             // forwarded attributes and the slot, as upstream forwards them.
             render_placeholder(registry, name, &context.request_metadata, &slots)?
+        } else if mount_redirect.is_some() {
+            // The response middleware replaces the whole answer with the redirect; skip the view.
+            String::from("<div></div>")
         } else {
             request.change(&context.id, |state| state.island_phase = IslandPhase::Mount);
             render_component(
@@ -1443,6 +1461,21 @@ pub async fn update(
         _ => return Err(LivewireError::ReleaseTokenMismatch),
     }
 
+    // A lazy placeholder may only be driven by its load call until it has mounted its real view.
+    if snapshot.memo_value("lazyLoaded").and_then(Value::as_bool) == Some(false) {
+        let mut resumed = false;
+        for call in &calls {
+            if call.method == "__lazyLoad" {
+                resumed = true;
+            } else if !resumed {
+                return Err(LivewireError::CorruptPayload);
+            }
+        }
+        if !resumed || !updates.is_empty() {
+            return Err(LivewireError::CorruptPayload);
+        }
+    }
+
     let parent = snapshot
         .memo_value("parent")
         .and_then(|parent| parent.get(0))
@@ -1618,9 +1651,12 @@ pub async fn update(
         if crate::uploads::is_upload_call(&call.method) {
             let outcome = match call.method.as_str() {
                 "_startUpload" => crate::uploads::start_upload(&mut context, registry.config(), &call).await?,
-                "_finishUpload" => crate::uploads::finish_upload(&mut *component, &mut context, &call)?,
+                "_finishUpload" => crate::uploads::finish_upload(&mut *component, fields, &mut context, &call)?,
                 "_uploadErrored" => crate::uploads::upload_errored(&mut context, &call)?,
-                _ => crate::uploads::remove_upload(&mut context, registry.config(), &call).await?,
+                _ => {
+                    crate::uploads::remove_upload(&mut *component, fields, &mut context, registry.config(), &call)
+                        .await?
+                }
             };
 
             // An upload call never skips the render: the response carries the new field.

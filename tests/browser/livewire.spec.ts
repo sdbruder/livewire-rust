@@ -428,6 +428,25 @@ test('a stream reaches an element and a ref target', async ({ page }) => {
   expect(errors, 'the page logs no console errors').toEqual([])
 })
 
+test('wire:navigate hands a non-HTML response to the browser', async ({ page }) => {
+  const errors = await watchConsole(page)
+
+  await page.goto('/livewire/page-demo')
+  await page.evaluate(() => {
+    const link = document.createElement('a')
+    link.id = 'plain-text-link'
+    link.href = '/plain-text'
+    link.setAttribute('wire:navigate', '')
+    link.textContent = 'plain'
+    document.body.appendChild(link)
+  })
+  await page.locator('#plain-text-link').click()
+
+  await expect(page).toHaveURL(/\/plain-text$/)
+  expect(await page.evaluate(() => document.contentType)).toBe('text/plain')
+  expect(errors, 'the page logs no console errors').toEqual([])
+})
+
 test('a file uploads through the signed URL', async ({ page }) => {
   const errors = await watchConsole(page)
 

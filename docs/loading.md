@@ -26,4 +26,6 @@ Live example[open ↗](https://live.livewirerust.com/examples/counter)
 
 ## Redirects
 
-`context.add_effect("redirect", url)` answers with a redirect effect; the client follows it. `redirectUsingNavigate` navigates instead, and both skip the render.
+`context.add_effect("redirect", url)` during an update answers with a redirect effect; the client follows it. `redirectUsingNavigate` navigates instead, and both skip the render unless `render_on_redirect` is enabled.
+
+During a mount on a page request the same call answers with HTTP `302` and a `Location` header, and the view does not render. The `X-Livewire` header does not turn that response into an effect: only the update endpoint answers with effects.

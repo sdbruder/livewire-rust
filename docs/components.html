@@ -225,7 +225,7 @@
     <div class="table-scroll"><table>
       <thead><tr><th>Class option</th><th>Effect</th></tr></thead>
       <tbody>
-        <tr><td><code>lazy</code>, <code>defer</code></td><td>The first render is a placeholder with <code>wire:init="__lazyLoad"</code>; the update that follows renders the view and sets <code>memo.lazyLoaded</code>.</td></tr>
+        <tr><td><code>lazy</code>, <code>defer</code></td><td>The first render is a placeholder with <code>wire:init="__lazyLoad"</code>; the load update renders the view and sets <code>memo.lazyLoaded</code>. Until it arrives, any other update or call answers <code>419</code> (the debug page is <code>500</code>).</td></tr>
         <tr><td><code>isolate</code></td><td>The snapshot records <code>memo.isolate</code>, so the client sends this component's requests alone.</td></tr>
         <tr><td><code>transition = "fade"</code></td><td>Every render adds <code>effects.transition = {"type": "fade"}</code>.</td></tr>
         <tr><td><code>layout = "layouts.app"</code>, <code>title = "Posts"</code></td><td>A page component wraps its fragment in this layout, with this title; <code>component_layout</code> is the fallback.</td></tr>

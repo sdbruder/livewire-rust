@@ -66,7 +66,7 @@ Nothing is stored by `_startUpload`. The signature covers the component and the 
 
 These four are the runtime's own. They never reach a component method of the same name, and an upload call never skips the render: the response carries the new field and the markup that shows it.
 
-`_finishUpload` verifies the signed references it was given — a forged one is `403` — then writes the field with the bare names, and the response renders. When the field already holds an array, the names are added to it. Otherwise a single upload writes the first name and a `multiple` one writes the whole array. `_removeUpload` deletes the file only when the name it was given is safe: non-empty, with no `..`, `/`, or `\`.
+`_finishUpload` verifies the signed references it was given — a forged one is `403` — then writes the field with the bare names, and the response renders. A field name may be a dotted path, so a file field inside a `#[livewire(form)]` object works. With `multiple`, the names replace the field or append to an existing array when `append` is true (the default). A single upload replaces a scalar field, or appends to an existing array. `_removeUpload` deletes the file only when the name it was given is safe — non-empty, with no `..`, `/`, or `\` — removes matching entries from an array field or clears a scalar field, and dispatches `upload:removed`.
 
 ## Temporary storage
 
@@ -94,7 +94,7 @@ The endpoint is public, so the crate treats every byte as a stranger's:
   `default-src 'none'; sandbox` policy, and a sanitized
   `Content-Disposition`, so an uploaded SVG cannot run script and the browser cannot
   guess a type;
-- `_removeUpload` deletes the file at once.
+- `_removeUpload` deletes the file at once and updates the field.
 
 ## Preview
 

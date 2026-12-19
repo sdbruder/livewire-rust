@@ -70,13 +70,13 @@
       <div class="live"><header><span>Live example</span><a href="https://live.livewirerust.com/livewire/page-demo" target="_blank" rel="noopener">open ↗</a></header><iframe title="A page with a wire:navigate link" src="https://live.livewirerust.com/livewire/page-demo" height="350" loading="lazy"></iframe></div>
     </div>
     <h2 id="variants">Variants</h2>
-    <p><code>wire:navigate</code>, <code>wire:navigate.hover</code> (prefetch on hover), and <code>wire:navigate.preserve-scroll</code> are all client-side. The target must be a full document from the crate's page path.</p>
+    <p><code>wire:navigate</code>, <code>wire:navigate.hover</code> (prefetch on hover), and <code>wire:navigate.preserve-scroll</code> are all client-side. The target must be a full document from the crate's page path. A response whose content type is not <code>text/html</code>, or a redirect to another origin, is handed to the browser rather than swapped into the document.</p>
     <h2 id="events">Events</h2>
     <p>The client fires <code>livewire:navigating</code>, <code>livewire:navigated</code>, and <code>livewire:navigate</code>; listen with <code>document.addEventListener</code> or Alpine's <code>x-on</code>.</p>
     <h2 id="persist">Persist and assets</h2>
     <p><code>@persist('name') ... @endpersist</code> compiles to <code>x-persist</code>, so the element survives the swap. <code>@assets</code> and <code>@script</code> add head assets and scripts that the client merges after the visit.</p>
     <h2 id="redirects">Redirecting</h2>
-    <p><code>context.add_effect("redirect", url)</code> is a normal redirect; <code>context.add_effect("redirectUsingNavigate", url)</code> makes the client navigate instead. The update path recognises both and skips the render.</p>
+    <p><code>context.add_effect("redirect", url)</code> is a normal redirect; <code>context.add_effect("redirectUsingNavigate", url)</code> makes the client navigate instead. The update path recognises both and skips the render. A redirect during mount on a page request answers with an HTTP <code>302</code>.</p>
     <div class="callout"><p>The target route must return a full document (a page component or a layout with <code>livewire:scripts</code>). A partial fragment is not a navigation target.</p></div>
   </article>
 </div>

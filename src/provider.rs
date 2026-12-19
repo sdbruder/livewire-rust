@@ -121,6 +121,7 @@ where
 
         app.middleware().append(RememberPage);
         app.middleware().append(DisableBackButtonCache);
+        app.middleware().append(MountRedirect);
 
         if registry.config().inject_assets {
             app.middleware().append(InjectAssets {
@@ -206,6 +207,24 @@ impl Middleware for RememberPage {
         }
 
         Ok(next.run(request).await)
+    }
+}
+
+/// Answers a component's mount-time redirect with an HTTP redirect outside the update endpoint.
+#[derive(Debug)]
+pub struct MountRedirect;
+
+impl Middleware for MountRedirect {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        let response = next.run(request).await;
+
+        if let Some(livewire) = LivewireRequest::current()
+            && let Some(to) = livewire.take_mount_redirect()
+        {
+            return Ok(Response::new(laravel::http::Redirect::to(to)));
+        }
+
+        Ok(response)
     }
 }
 

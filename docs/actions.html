@@ -126,7 +126,7 @@
         <tr><td><code>$set</code></td><td><code>property</code>, <code>value</code></td><td>Writes one field through its setter, so a locked field is refused with <code>419</code>.</td></tr>
         <tr><td><code>$sync</code></td><td>none</td><td>No-op; the client's sync signal.</td></tr>
         <tr><td><code>__dispatch</code></td><td><code>name</code>, <code>params</code></td><td>Resolves a declared listener to its method, which then goes through the action allowlist.</td></tr>
-        <tr><td><code>__lazyLoad</code></td><td>none</td><td>The first update of a lazy or deferred component. It renders the real view and sets <code>memo.lazyLoaded</code>.</td></tr>
+        <tr><td><code>__lazyLoad</code></td><td>none</td><td>The first update of a lazy or deferred component. It renders the real view and sets <code>memo.lazyLoaded</code>. Until it arrives, any other update or call on the placeholder answers <code>419</code> (the debug page is <code>500</code>).</td></tr>
         <tr><td><code>__lazyLoadIsland</code></td><td>island metadata</td><td>Accepted by the dispatcher; islands answer through <code>effects.islandFragments</code>.</td></tr>
         <tr><td><code>_startUpload</code>, <code>_finishUpload</code>, <code>_uploadErrored</code>, <code>_removeUpload</code></td><td>from the runtime</td><td>The upload handshake. These are the client's own and never reach an action of the same name.</td></tr>
       </tbody>
@@ -189,7 +189,7 @@
         <tr><td><code>islandFragments</code></td><td>an action that came from an island</td><td>Morphs each named island fragment instead of the whole component.</td></tr>
         <tr><td><code>slotFragments</code></td><td>a parent that stubbed a child</td><td>Morphs the slot content inside the child that was not re-rendered.</td></tr>
         <tr><td><code>skipRender</code></td><td><code>renderless</code>, <code>json</code>, a download</td><td>Leaves the markup alone.</td></tr>
-        <tr><td><code>redirect</code></td><td><code>add_effect("redirect", url)</code></td><td>Leaves the page. The render is skipped unless <code>render_on_redirect</code> is enabled.</td></tr>
+        <tr><td><code>redirect</code></td><td><code>add_effect("redirect", url)</code></td><td>Leaves the page. The render is skipped unless <code>render_on_redirect</code> is enabled. During mount on a page request it is an HTTP <code>302</code> instead.</td></tr>
         <tr><td><code>redirectUsingNavigate</code></td><td><code>add_effect("redirectUsingNavigate", url)</code></td><td>The same, through <code>wire:navigate</code>.</td></tr>
         <tr><td><code>download</code></td><td><code>context.download(name, content, content_type)</code></td><td>Saves a file from <code>{name, content, contentType}</code>, with the content base64. The render is skipped.</td></tr>
         <tr><td><code>dispatches</code></td><td><code>push_effect</code>, or a mount-time list</td><td>Dispatches each <code>{name, params}</code> after the DOM morphs.</td></tr>

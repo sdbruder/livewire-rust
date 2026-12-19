@@ -68,6 +68,8 @@
 <span class="fm">assert_eq!</span><span class="p">(</span><span class="n">error</span><span class="p">.</span><span class="n">status</span><span class="p">(),</span><span class="w"> </span><span class="n">StatusCode</span><span class="p">::</span><span class="n">FORBIDDEN</span><span class="p">);</span></code></pre>
     <h2 id="snapshots">Snapshots</h2>
     <p>Every snapshot is checksum-signed. A forged one answers <code>419</code> and counts against the client's failure allowance; too many answers <code>429</code> with a retry. The release token in the checksum invalidates snapshots from a previous deployment.</p>
+    <h2 id="lazy">Lazy placeholders</h2>
+    <p>A lazy or deferred component that has not loaded accepts only <code>__lazyLoad</code>. Any other update or call answers <code>419</code> (the debug page is <code>500</code>), so a placeholder cannot drive the component before it loads.</p>
     <h2 id="headers">Headers and CSRF</h2>
     <p>The update endpoint requires <code>X-Livewire</code>, the JSON content type, and the application's CSRF token. The framework's middleware supplies the rest; the crate adds the security headers and the CSP nonce for its inline scripts.</p>
     <h2 id="uploads">Uploads</h2>

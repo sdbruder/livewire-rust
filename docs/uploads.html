@@ -114,7 +114,7 @@
       </tbody>
     </table></div>
     <p>These four are the runtime's own. They never reach a component method of the same name, and an upload call never skips the render: the response carries the new field and the markup that shows it.</p>
-    <p><code>_finishUpload</code> verifies the signed references it was given — a forged one is <code>403</code> — then writes the field with the bare names, and the response renders. When the field already holds an array, the names are added to it. Otherwise a single upload writes the first name and a <code>multiple</code> one writes the whole array. <code>_removeUpload</code> deletes the file only when the name it was given is safe: non-empty, with no <code>..</code>, <code>/</code>, or <code>\</code>.</p>
+    <p><code>_finishUpload</code> verifies the signed references it was given — a forged one is <code>403</code> — then writes the field with the bare names, and the response renders. A field name may be a dotted path, so a file field inside a <code>#[livewire(form)]</code> object works. With <code>multiple</code>, the names replace the field or append to an existing array when <code>append</code> is true (the default). A single upload replaces a scalar field, or appends to an existing array. <code>_removeUpload</code> deletes the file only when the name it was given is safe — non-empty, with no <code>..</code>, <code>/</code>, or <code>\</code> — removes matching entries from an array field or clears a scalar field, and dispatches <code>upload:removed</code>.</p>
 
     <h2 id="storage">Temporary storage</h2>
     <p>The file is written to the configured directory of the application's default local disk, which is <code>storage/app/private</code>:</p>
@@ -136,7 +136,7 @@
       <code>default-src 'none'; sandbox</code> policy, and a sanitized
       <code>Content-Disposition</code>, so an uploaded SVG cannot run script and the browser cannot
       guess a type;</li>
-      <li><code>_removeUpload</code> deletes the file at once.</li>
+      <li><code>_removeUpload</code> deletes the file at once and updates the field.</li>
     </ul>
 
     <h2 id="preview">Preview</h2>

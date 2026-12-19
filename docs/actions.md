@@ -86,7 +86,7 @@ The client sends some calls that do not name a method of the component. The macr
 | `$set` | `property`, `value` | Writes one field through its setter, so a locked field is refused with `419`. |
 | `$sync` | none | No-op; the client's sync signal. |
 | `__dispatch` | `name`, `params` | Resolves a declared listener to its method, which then goes through the action allowlist. |
-| `__lazyLoad` | none | The first update of a lazy or deferred component. It renders the real view and sets `memo.lazyLoaded`. |
+| `__lazyLoad` | none | The first update of a lazy or deferred component. It renders the real view and sets `memo.lazyLoaded`. Until it arrives, any other update or call on the placeholder answers `419` (the debug page is `500`). |
 | `__lazyLoadIsland` | island metadata | Accepted by the dispatcher; islands answer through `effects.islandFragments`. |
 | `_startUpload`, `_finishUpload`, `_uploadErrored`, `_removeUpload` | from the runtime | The upload handshake. These are the client's own and never reach an action of the same name. |
 
@@ -160,7 +160,7 @@ The server resolves a dispatch only for an event the component declares, and the
 | `islandFragments` | an action that came from an island | Morphs each named island fragment instead of the whole component. |
 | `slotFragments` | a parent that stubbed a child | Morphs the slot content inside the child that was not re-rendered. |
 | `skipRender` | `renderless`, `json`, a download | Leaves the markup alone. |
-| `redirect` | `add_effect("redirect", url)` | Leaves the page. The render is skipped unless `render_on_redirect` is enabled. |
+| `redirect` | `add_effect("redirect", url)` | Leaves the page. The render is skipped unless `render_on_redirect` is enabled. During mount on a page request it is an HTTP `302` instead. |
 | `redirectUsingNavigate` | `add_effect("redirectUsingNavigate", url)` | The same, through `wire:navigate`. |
 | `download` | `context.download(name, content, content_type)` | Saves a file from `{name, content, contentType}`, with the content base64. The render is skipped. |
 | `dispatches` | `push_effect`, or a mount-time list | Dispatches each `{name, params}` after the DOM morphs. |

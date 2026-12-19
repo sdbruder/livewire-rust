@@ -188,7 +188,7 @@ Only an inherent method that appears in the annotated implementation is reachabl
 
 | Class option | Effect |
 | --- | --- |
-| `lazy`, `defer` | The first render is a placeholder with `wire:init="__lazyLoad"`; the update that follows renders the view and sets `memo.lazyLoaded`. |
+| `lazy`, `defer` | The first render is a placeholder with `wire:init="__lazyLoad"`; the load update renders the view and sets `memo.lazyLoaded`. Until it arrives, any other update or call answers `419` (the debug page is `500`). |
 | `isolate` | The snapshot records `memo.isolate`, so the client sends this component's requests alone. |
 | `transition = "fade"` | Every render adds `effects.transition = {"type": "fade"}`. |
 | `layout = "layouts.app"`, `title = "Posts"` | A page component wraps its fragment in this layout, with this title; `component_layout` is the fallback. |

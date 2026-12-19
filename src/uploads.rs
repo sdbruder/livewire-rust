@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
-use crate::component::{Call, Component, ComponentContext};
+use crate::component::{Call, Component, ComponentContext, WireField};
 use crate::config::LivewireConfig;
 use crate::error::LivewireError;
 
@@ -317,49 +317,52 @@ fn path_from_signed(signed: &str) -> Option<String> {
 /// value does not fit its type.
 pub fn finish_upload(
     component: &mut dyn Component,
+    fields: &[WireField],
     context: &mut ComponentContext,
     call: &Call,
 ) -> Result<Option<Value>, LivewireError> {
     let name: String = call.params.arg("name", 0)?;
     let signed_paths: Vec<String> = call.params.arg("tmpFilenames", 1)?;
     let multiple: bool = call.params.optional("multiple", 2)?.unwrap_or(false);
-    let append: bool = call.params.optional("append", 3)?.unwrap_or(false);
+    let append: bool = call.params.optional("append", 3)?.unwrap_or(true);
 
     let mut paths = Vec::with_capacity(signed_paths.len());
     for signed in &signed_paths {
         paths.push(path_from_signed(signed).ok_or(LivewireError::InvalidSignedReference)?);
     }
 
-    let value = if multiple || append {
-        Value::Array(paths.iter().map(|path| Value::from(path.clone())).collect())
+    let bare: Vec<Value> = paths.iter().cloned().map(Value::from).collect();
+    let file = if multiple {
+        let mut file = Value::Array(bare.clone());
+        if append && let Value::Array(mut existing) = field_at_path(component, &name) {
+            existing.extend(bare.iter().cloned());
+            file = Value::Array(existing);
+        }
+        file
     } else {
-        paths
-            .first()
-            .map(|path| Value::from(path.clone()))
-            .unwrap_or(Value::Null)
+        let single = bare.first().cloned().unwrap_or(Value::Null);
+        if let Value::Array(mut existing) = field_at_path(component, &name) {
+            existing.push(single);
+            Value::Array(existing)
+        } else {
+            single
+        }
     };
 
-    let root = name.split('.').next().unwrap_or(&name);
-    let (existing, _) = crate::synthesizers::split_tuple(&component_field(component, root));
-    let replaced = if let Value::Array(mut existing) = existing {
-        existing.extend(value.as_array().cloned().unwrap_or_default());
-        Value::Array(existing)
+    crate::render::apply_update(component, fields, None, &name, file)?;
+
+    let finished = if multiple {
+        bare
     } else {
-        value
+        bare.first().cloned().into_iter().collect()
     };
-
-    component.set_field(&name, replaced)?;
-
     context.push_effect(
         "dispatches",
         dispatch(
             "upload:finished",
             Value::Object(Map::from_iter([
                 ("name".to_owned(), Value::from(name)),
-                (
-                    "tmpFilenames".to_owned(),
-                    Value::Array(paths.iter().map(|path| Value::from(path.clone())).collect()),
-                ),
+                ("tmpFilenames".to_owned(), Value::Array(finished)),
             ])),
         ),
     );
@@ -367,12 +370,29 @@ pub fn finish_upload(
     Ok(None)
 }
 
-/// The field's current value, as it crosses the wire.
-fn component_field(component: &dyn Component, root: &str) -> Value {
+/// Reads the field at a dotted path out of the component's dehydrated wire fields.
+fn field_at_path(component: &dyn Component, path: &str) -> Value {
+    let mut segments = path.split('.');
+    let root = segments.next().unwrap_or(path);
+
     let mut data = Map::new();
     component.dehydrate_fields(&mut data);
+    let mut current = data.get(root).cloned().unwrap_or(Value::Null);
 
-    data.get(root).cloned().unwrap_or(Value::Null)
+    for segment in segments {
+        let (value, _) = crate::synthesizers::split_tuple(&current);
+        current = match value {
+            Value::Object(map) => map.get(segment).cloned().unwrap_or(Value::Null),
+            Value::Array(items) => segment
+                .parse::<usize>()
+                .ok()
+                .and_then(|index| items.get(index).cloned())
+                .unwrap_or(Value::Null),
+            _ => Value::Null,
+        };
+    }
+
+    crate::synthesizers::split_tuple(&current).0
 }
 
 /// Handles `_uploadErrored`, which tells the browser the upload failed.
@@ -423,12 +443,14 @@ pub fn upload_errored(context: &mut ComponentContext, call: &Call) -> Result<Opt
     Ok(None)
 }
 
-/// Handles `_removeUpload`, which deletes a temporary file and tells the browser.
+/// Handles `_removeUpload`, which deletes a temporary file and removes it from the field.
 ///
 /// # Errors
 ///
 /// Fails when the call carries no field name or file name.
 pub async fn remove_upload(
+    component: &mut dyn Component,
+    fields: &[WireField],
     context: &mut ComponentContext,
     config: &LivewireConfig,
     call: &Call,
@@ -436,22 +458,65 @@ pub async fn remove_upload(
     let name: String = call.params.arg("name", 0)?;
     let filename: String = call.params.arg("tmpFilename", 1)?;
 
-    if filename_is_safe(&filename)
-        && let Ok(disk) = upload_disk(config)
-    {
-        let _ = disk.delete(&upload_key(config, &filename)).await;
-    }
+    match field_at_path(component, &name) {
+        Value::Array(items) if items.first().is_some_and(Value::is_string) => {
+            context.push_effect(
+                "dispatches",
+                dispatch(
+                    "upload:removed",
+                    Value::Object(Map::from_iter([
+                        ("name".to_owned(), Value::from(name.clone())),
+                        ("tmpFilename".to_owned(), Value::from(filename.clone())),
+                    ])),
+                ),
+            );
 
-    context.push_effect(
-        "dispatches",
-        dispatch(
-            "upload:removed",
-            Value::Object(Map::from_iter([
-                ("name".to_owned(), Value::from(name)),
-                ("tmpFilename".to_owned(), Value::from(filename)),
-            ])),
-        ),
-    );
+            let mut deleted = false;
+            let mut kept = Vec::with_capacity(items.len());
+            for item in items {
+                if item.as_str() == Some(filename.as_str()) {
+                    if !deleted
+                        && filename_is_safe(&filename)
+                        && let Ok(disk) = upload_disk(config)
+                    {
+                        let _ = disk.delete(&upload_key(config, &filename)).await;
+                        deleted = true;
+                    }
+                } else {
+                    kept.push(item);
+                }
+            }
+
+            crate::render::apply_update(component, fields, None, &name, Value::Array(kept))?;
+        }
+        Value::String(current) if current == filename => {
+            if filename_is_safe(&filename)
+                && let Ok(disk) = upload_disk(config)
+            {
+                let _ = disk.delete(&upload_key(config, &filename)).await;
+            }
+
+            context.push_effect(
+                "dispatches",
+                dispatch(
+                    "upload:removed",
+                    Value::Object(Map::from_iter([
+                        ("name".to_owned(), Value::from(name.clone())),
+                        ("tmpFilename".to_owned(), Value::from(filename.clone())),
+                    ])),
+                ),
+            );
+
+            let root = name.split('.').next().unwrap_or(&name);
+            let cleared = fields
+                .iter()
+                .find(|field| field.name == root)
+                .filter(|field| field.type_name.starts_with("Option<"))
+                .map_or_else(|| Value::String(String::new()), |_| Value::Null);
+            crate::render::apply_update(component, fields, None, &name, cleared)?;
+        }
+        _ => {}
+    }
 
     Ok(None)
 }

@@ -1,7 +1,9 @@
 # livewire-rust: implementation status
 
-A Rust port of Livewire 4.x's server for Laravel for Rust, from the pinned upstream commit
-`e8ffabecdfa9795f89f1ba8791161bcab6dab6c6`. The browser runtime is upstream's, unmodified.
+A Rust port of Livewire 4.x's server for Laravel for Rust, audited against upstream v4.4.13, with
+the pinned PHP source commit `e8ffabecdfa9795f89f1ba8791161bcab6dab6c6` (the v4.4.11 source). The
+browser runtime is upstream's, synced to v4.4.13 (`d51410aeccd61d16cf00ec584ca474ceb87195a9`) and
+unmodified.
 
 This file records what is built, what is verified, and what is still missing. It is deliberately
 specific: every claim below has a test or a command behind it.
@@ -21,7 +23,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Area | State | Proof |
 | --- | --- | --- |
 | Workspace, pinned framework (`=0.4.0`), macros crate | done | `cargo build --workspace` |
-| Vendored runtime, deterministic `dist`, Vitest | done | `npm run test:run` 115 pass; two builds byte-identical |
+| Vendored runtime synced to Livewire v4.4.13 (`d51410ae`), deterministic `dist`, Vitest; `wire:navigate` hands non-HTML responses to the browser | done | `npm run test:run` 115 pass; two builds byte-identical; `tests/browser/livewire.spec.ts` |
 | Wire payload contract (`_token`, three component fields, JSON, `X-Livewire`) | done | `js/request/request.spec.js` |
 | Config section with upstream defaults | done | `cargo test --lib config` |
 | Registry: names, duplicates, normalization, synth keys | done | `cargo test --lib registry` |
@@ -77,11 +79,11 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Validation errors reach the browser through `memo.errors`; `error(field)` sees them on the same render; a JSON action answers `returnsMeta[index].errors` | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/validation.rs` |
 | Validation rules: presence, text, numbers, choice, formats, and files (the table in `docs/reference.html`) | done | `tests/validation.rs` |
 | Upload settings: any configured disk is accepted, an unknown name stops boot, and `cleanup = false` skips the per-upload trim | done | `cargo test --lib disk_tests`, `cargo test --lib sweep_tests` |
-| Lazy and deferred components render a placeholder with `wire:init="__lazyLoad"`, then their view; a page component defers its body the same way; a configured placeholder receives the forwarded attributes and the parent's slot | done | `tests/lab.rs`, `tests/livewire.rs`, `tests/browser/livewire.spec.ts` |
+| Lazy and deferred components render a placeholder with `wire:init="__lazyLoad"`, then their view; until loaded only `__lazyLoad` is accepted (any other update or call is `419`, or the debug page `500`); a page component defers its body the same way; a configured placeholder receives the forwarded attributes and the parent's slot | done | `tests/lab.rs`, `tests/livewire.rs`, `tests/browser/livewire.spec.ts` |
 | Forwarded HTML attributes are available to the child view as `{{ attributes }}` and persist in `memo.attributes` | done | `tests/lab.rs` |
 | `disable_back_button_cache()` adds `Pragma`, `Expires`, and `Cache-Control` no-store headers | done | `tests/livewire.rs` |
 | Islands: the compiler extracts each body; an island action renders only the targeted islands (all sharing a name), a full update skips islands unless `always`, a nested island updates without its parent, and `lazy`/`defer`/`skip` load from `@placeholder`, which may sit inside a conditional; `with:` values are locals, and a call's `with` overrides them; `stream_island` sends a fragment while the action runs; `memo.islands` lists every island in source order | done | `cargo test --lib compile`, `cargo test --lib engine`, `tests/browser/livewire.spec.ts` |
-| Page components: `page::render_page` mounts the fragment and wraps it in the class `layout` or `component_layout`, passing `title` | done | `tests/livewire.rs` |
+| Page components: `page::render_page` mounts the fragment and wraps it in the class `layout` or `component_layout`, passing `title`; a mount redirect on a page request answers HTTP `302` with `Location` even under `X-Livewire`, while an update redirect stays an effect | done | `tests/livewire.rs` |
 | `@script`/`@assets` block preprocessing: numbering, both counters apart, and ordinary Jinja untouched | done | `cargo test --lib engine` |
 | Reactive props: a child takes its parent's value, and an unchanged child answers `{skip:true}` | done | `tests/livewire.rs` |
 | Modelable bindings: `wire:model` on a child records `memo.bindings`/`bindingsDirectives`, injects `x-model`/`x-modelable`, seeds on mount, and honours a parent value committed in the same batch | done | `tests/lab.rs` |
@@ -103,7 +105,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | An update's markup carries `wire:id`, `wire:snapshot`, and `wire:effects`, so the client keeps the component | done | `tests/browser` |
 | The client's `__lazyLoad` and `__lazyLoadIsland` reach the dispatcher | done | `tests/browser` |
 | A debug error page no longer ships a stale `content-length` | done | `cargo test --lib the_debug_page_lets_hyper_set_the_length` |
-| Local uploads: a signed upload URL, a signed temporary reference, and the field holding the bare name | done | `tests/livewire.rs`, `tests/browser` |
+| Local uploads: a signed upload URL, a signed temporary reference, and the field holding the bare name; nested dotted paths, multiple append, single-upload append into arrays, and `_removeUpload` filtering arrays or clearing scalar fields | done | `tests/livewire.rs`, `tests/browser` |
 | A forged temporary reference is refused with `403`; `_uploadErrored` records its message in `memo.errors` | done | `tests/livewire.rs` |
 | A preview URL is signed and served only for an extension the configuration allows | done | `tests/livewire.rs` |
 | A streamed answer sends its frames before the payload, with the stream headers | done | `tests/livewire.rs`, `tests/browser` |
@@ -144,10 +146,29 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
   original name in a `-meta{base64}-.bin` key; this port uses the same `temporary_name` as the local
   path, so the preview handler's extension check still works, and the original name is not
   recoverable from the key.
+- **A lazy component mounts eagerly.** The placeholder snapshot already holds the state its mount
+  hook set; only `__lazyLoad` may drive it until it loads. Upstream defers mount and carries the
+  mount params in a signed container component.
+
+## Upstream 4.4.13 audit
+
+The v4.4.11→v4.4.13 changes are ported except where the port has no analogue:
+
+- The vendored runtime is synced to v4.4.13: `wire:navigate` hands non-HTML responses to the browser.
+- Lazy placeholders accept only `__lazyLoad`, matching the v4.4.12 hardening (with eager mount, as
+  noted above).
+- Nested upload paths read and write through their dotted paths, append per upstream's rules, and
+  `_removeUpload` removes the matching entry or clears the scalar field.
+- Mount redirects answer with HTTP `302` outside the update endpoint, using the handler's update
+  route mark rather than the `X-Livewire` header.
+- Upstream's parameterized update-route guard and resolved-route-model cache reset have no analogue:
+  this port's update endpoint is a fixed hashed path and models resolve per component. Its Eloquent
+  model read guard has no analogue either: typed Rust model fields call no dynamic methods.
 
 ## Not implemented yet
 
-No tracked gaps remain. The differences from upstream are the by-design deviations above.
+No tracked gaps remain against Livewire v4.4.13. The differences from upstream are the by-design
+deviations above.
 
 The protocol fixtures are checked against a response captured from the pinned PHP code
 (`tests/fixtures/protocol/php_oracle.json`), not only against its source text.
