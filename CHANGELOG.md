@@ -5,6 +5,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.20] 2026-12-19
+
+Livewire 4.4.13 parity: lazy placeholders, nested uploads, and mount redirects.
+
 ### Added
 
 - A page component whose mount hook adds a `redirect` effect answers a page request with HTTP `302`
