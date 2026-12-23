@@ -5,6 +5,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.21] 2026-12-23
+
+Laravel Rust 0.5.0.
+
+### Changed
+
+- The framework pin moves from `=0.4.0` to `=0.5.0`, so an application must run Laravel Rust
+  0.5.0 beside the crate. The 0.4 line still gets 0.1.20 from the registry.
+
 ## [0.1.20] 2026-12-19
 
 Livewire 4.4.13 parity: lazy placeholders, nested uploads, and mount redirects.

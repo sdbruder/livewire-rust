@@ -22,7 +22,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 
 | Area | State | Proof |
 | --- | --- | --- |
-| Workspace, pinned framework (`=0.4.0`), macros crate | done | `cargo build --workspace` |
+| Workspace, pinned framework (`=0.5.0`), macros crate | done | `cargo build --workspace` |
 | Vendored runtime synced to Livewire v4.4.13 (`d51410ae`), deterministic `dist`, Vitest; `wire:navigate` hands non-HTML responses to the browser | done | `npm run test:run` 115 pass; two builds byte-identical; `tests/browser/livewire.spec.ts` |
 | Wire payload contract (`_token`, three component fields, JSON, `X-Livewire`) | done | `js/request/request.spec.js` |
 | Config section with upstream defaults | done | `cargo test --lib config` |
