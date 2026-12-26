@@ -10,6 +10,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - A `url` field reads the page's own query on a page request. The `Referer` header was read first,
   so a link from `/results?page=1` to `/results?page=2` mounted page 1.
 - A text `url` field keeps a value that reads as JSON, such as `?q=2024` or `?q=true`.
+- A nested component without a key keeps its instance when its parent updates. Its position was
+  counted on top of the children the snapshot recorded, so every update mounted a new one.
 
 ## [0.1.22] 2026-12-28
 

@@ -642,17 +642,20 @@ fn attribute_value(value: &Value) -> String {
     }
 }
 
-/// A key for a child the template did not give one, stable for the child's position.
+/// A key for a child the template did not give one, stable for the child's position among the
+/// children of the same name.
+///
+/// The recorded children can't be counted instead: an update starts with the ones its snapshot
+/// holds, so the count would skip past the child the browser already has.
 fn next_child_key(request: &LivewireRequest, parent: &str, name: &str) -> String {
-    let children = request.children(parent);
-    let count = children
-        .iter()
-        .filter(|child| !child.id.is_empty() && !child.tag.is_empty())
-        .count();
-    let existing = children.iter().filter(|child| child.key.starts_with(name)).count();
-    let _ = count;
+    let mut position = 0;
+    request.change(parent, |state| {
+        let count = state.unkeyed_children.entry(name.to_owned()).or_default();
+        position = *count;
+        *count += 1;
+    });
 
-    format!("{name}-{existing}")
+    format!("{name}-{position}")
 }
 
 /// Renders one component's view to markup.
