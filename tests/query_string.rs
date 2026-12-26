@@ -1,0 +1,58 @@
+//! `#[livewire(url)]` fields read the query of the page they mount on.
+
+use std::sync::Arc;
+
+use laravel::container::Inject;
+use laravel::testing::prelude::*;
+use livewire::component::Params;
+use livewire::{ComponentRegistry, LivewireComponent, LivewireServiceProvider, component};
+use serde_json::Map;
+
+#[derive(Default, LivewireComponent)]
+#[livewire(inline = "<div>[{{ search }}] page {{ page }}</div>")]
+struct Results {
+    #[livewire(url)]
+    search: String,
+    #[livewire(url)]
+    page: i64,
+}
+
+#[component]
+impl Results {}
+
+async fn results(registry: Inject<Arc<ComponentRegistry>>) -> laravel::Result<String> {
+    livewire::render::mount(&registry, "results", Params::default(), None, Map::new())
+        .map(|rendered| rendered.html)
+        .map_err(|error| laravel::Error::msg(error.to_string()))
+}
+
+fn app() -> Application {
+    Application::configure()
+        .for_testing(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/app"))
+        .with_providers(|providers| {
+            providers.add(LivewireServiceProvider::new(|components: &mut ComponentRegistry| {
+                components.register::<Results>("results").expect("registers");
+            }));
+        })
+        .with_routing(|routing, _| {
+            routing.web(|route| {
+                route.get("/results", results);
+            });
+        })
+        .create()
+}
+
+#[laravel::test(app = app)]
+async fn a_page_reads_its_own_query_and_not_the_one_it_was_linked_from(app: Application) {
+    app.get("/results?search=new&page=2")
+        .header("referer", "http://localhost/results?search=old&page=1")
+        .await
+        .assert_ok()
+        .assert_see("[new] page 2");
+
+    app.get("/results")
+        .header("referer", "http://localhost/results?search=old&page=1")
+        .await
+        .assert_ok()
+        .assert_see("[] page 0");
+}
