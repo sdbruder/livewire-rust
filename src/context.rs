@@ -110,6 +110,8 @@ pub struct ComponentState {
     pub slot_fragments: Vec<String>,
     /// The nested components the component rendered, in render order.
     pub children: Vec<Child>,
+    /// How many children the current render has met without a key, by component name.
+    pub unkeyed_children: std::collections::HashMap<String, usize>,
     /// The `@script` blocks this render ran, keyed by component name and template position, with
     /// the markup the browser executes.
     pub scripts: Vec<(String, String)>,
@@ -336,6 +338,9 @@ impl LivewireRequest {
 
     /// Marks a component as rendering, and returns a guard that unmarks it when dropped.
     pub fn push_rendering(&self, id: &str) -> StackGuard<'_> {
+        // Every render counts its keyless children from zero, so each one gets the key it had in
+        // the render before.
+        self.change(id, |state| state.unkeyed_children.clear());
         Self::lock(&self.rendering).push(id.to_owned());
         StackGuard { stack: &self.rendering }
     }
