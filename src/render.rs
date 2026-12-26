@@ -888,19 +888,21 @@ fn hydrate_query(component: &mut dyn Component, fields: &[WireField]) {
 /// The page's query string, decoded, or `None` outside a request.
 ///
 /// An update request has no query of its own, so the page's query comes from the `Referer` header
-/// the browser sent with it, which is what upstream reads.
+/// the browser sent with it, which is what upstream reads. On a page request that header names the
+/// page the visitor came from, so the request's own query is the one to read.
 fn page_query() -> Option<Vec<(String, String)>> {
     use laravel_core::context::Internals as _;
 
     let context = laravel_core::context::Context::current()?;
     let request = context.request()?;
 
-    let referer = request.referer();
-    let query = referer
-        .as_deref()
-        .and_then(|referer| referer.split_once('?'))
-        .map(|(_, query)| query.to_owned())
-        .unwrap_or_else(|| request.query().to_owned());
+    let query = if state().is_update_route() {
+        let referer = request.referer()?;
+        let (_, query) = referer.split_once('?')?;
+        query.split('#').next().unwrap_or_default().to_owned()
+    } else {
+        request.query().to_owned()
+    };
 
     serde_urlencoded::from_str(&query).ok()
 }
