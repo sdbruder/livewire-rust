@@ -56,3 +56,13 @@ async fn a_page_reads_its_own_query_and_not_the_one_it_was_linked_from(app: Appl
         .assert_ok()
         .assert_see("[] page 0");
 }
+
+#[laravel::test(app = app)]
+async fn a_text_field_keeps_a_query_value_that_reads_as_json(app: Application) {
+    for search in ["2024", "true", "1.50"] {
+        app.get(format!("/results?search={search}&page=2"))
+            .await
+            .assert_ok()
+            .assert_see(&format!("[{search}] page 2"));
+    }
+}

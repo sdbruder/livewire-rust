@@ -879,9 +879,13 @@ fn hydrate_query(component: &mut dyn Component, fields: &[WireField]) {
         };
 
         // A bare query value is a string, but the field may be a number or a boolean, so the value
-        // is read as JSON first and kept as a string only when it is not JSON.
-        let value = serde_json::from_str::<Value>(&raw).unwrap_or(Value::from(raw));
-        let _ = component.set_field(field.name, value);
+        // is read as JSON first and kept as a string when it is not JSON or its field refuses the
+        // JSON reading: `?q=2024` is text for a `String` field.
+        let read =
+            serde_json::from_str::<Value>(&raw).is_ok_and(|value| component.set_field(field.name, value).is_ok());
+        if !read {
+            let _ = component.set_field(field.name, Value::from(raw));
+        }
     }
 }
 
