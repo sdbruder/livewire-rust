@@ -5,6 +5,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.23] 2026-12-28
+
+Query strings, keyless children, and child validation.
+
 ### Fixed
 
 - A `url` field reads the page's own query on a page request. The `Referer` header was read first,
