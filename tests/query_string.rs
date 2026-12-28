@@ -23,7 +23,7 @@ impl Results {}
 
 #[derive(LivewireComponent)]
 #[livewire(
-    inline = "<div>[{{ search }}] {{ tags|join(\",\") }} {{ filters.status }} page={{ page }} choice=[{{ choice }}]</div>"
+    inline = "<div>[{{ search }}] {{ tags|join(\",\") }} {{ filters.status }} order={{ filters.order }} page={{ page }} choice=[{{ choice }}]</div>"
 )]
 struct Nested {
     #[livewire(url(as = "form.search"))]
@@ -42,8 +42,11 @@ impl Default for Nested {
     fn default() -> Self {
         Self {
             search: String::new(),
-            tags: Vec::new(),
-            filters: BTreeMap::from([("status".to_owned(), String::new())]),
+            tags: vec!["first".to_owned(), "second".to_owned()],
+            filters: BTreeMap::from([
+                ("status".to_owned(), String::new()),
+                ("order".to_owned(), "name".to_owned()),
+            ]),
             page: Some(7),
             choice: Some("default".to_owned()),
         }
@@ -130,7 +133,15 @@ async fn nested_and_bracketed_query_values_reach_url_fields(app: Application) {
     )
     .await
     .assert_ok()
-    .assert_see("[hello] alpha,beta active page=2 choice=[hi]");
+    .assert_see("[hello] alpha,beta active order=name page=2 choice=[hi]");
+}
+
+#[laravel::test(app = app)]
+async fn partial_bracket_values_merge_over_field_defaults(app: Application) {
+    app.get("/nested?filters%5Bstatus%5D=active&tags%5B0%5D=only")
+        .await
+        .assert_ok()
+        .assert_see("only,second active order=name page=7 choice=[default]");
 }
 
 #[laravel::test(app = app)]

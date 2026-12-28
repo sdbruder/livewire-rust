@@ -10,8 +10,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - A `url` field reads the page's own query on a page request. The `Referer` header was read first,
   so a link from `/results?page=1` to `/results?page=2` mounted page 1.
 - A text `url` field keeps a value that reads as JSON, such as `?q=2024` or `?q=true`.
-- `url` fields decode nested and bracketed query parameters and arrays, a repeated key keeps its
-  last value, and an empty or `null` value keeps the default of a nullable non-text field.
+- `url` fields decode nested and bracketed query parameters and arrays, partial objects and
+  arrays merge over the field's default, a repeated key keeps its last value, and an empty or
+  `null` value keeps the default of a nullable non-text field.
 - A nested component without a key keeps its instance when its parent updates, including a
   conditional sibling or one inside an island. Its key is derived at compile time from its template
   position.
