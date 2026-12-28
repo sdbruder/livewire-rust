@@ -176,7 +176,7 @@ The mount writes this effect, which the client keeps for the life of the compone
 }
 ```
 
-An update has no query string of its own, so the first value is read from the `Referer` query, which is what upstream reads.
+A page request reads the page's own query string. An update has no query string of its own, so the first value is read from the `Referer` query, which is what upstream reads. A text field keeps a value that reads as JSON, such as `?q=2024` or `?q=true`.
 
 ### Session-backed fields
 

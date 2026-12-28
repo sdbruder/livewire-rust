@@ -66,3 +66,18 @@ async fn a_text_field_keeps_a_query_value_that_reads_as_json(app: Application) {
             .assert_see(&format!("[{search}] page 2"));
     }
 }
+
+#[laravel::test(app = app)]
+async fn a_text_field_keeps_structured_and_scientific_query_text(app: Application) {
+    for (query, expected) in [
+        ("%5B123%5D", "[123]"),
+        ("74350194073086909398128", "74350194073086909398128"),
+        ("123456e7890", "123456e7890"),
+        ("-123456e7890", "-123456e7890"),
+    ] {
+        app.get(format!("/results?search={query}&page=2"))
+            .await
+            .assert_ok()
+            .assert_see(&format!("[{expected}] page 2"));
+    }
+}
