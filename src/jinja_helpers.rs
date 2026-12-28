@@ -777,11 +777,11 @@ fn destination(
     let origin = match domain {
         Some(pattern) => {
             let domain = Domain::parse(pattern)?;
-            origin_on(&domain.host(&mut params).map_err(&unfilled)?, origin)
+            origin_on(&domain.host(&mut params).map_err(unfilled)?, origin)
         }
         None => origin.to_owned(),
     };
-    let path = fill(uri, &mut params).map_err(&unfilled)?;
+    let path = fill(uri, &mut params).map_err(unfilled)?;
 
     if let Some(unused) = params.positional.first() {
         return Err(format!(
