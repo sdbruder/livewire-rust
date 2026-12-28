@@ -49,7 +49,9 @@ On the next render of the parent, each recorded child becomes its stub, and the 
 <div wire:id="n3Pq8sVtY2bKcW7hJ5Lm" wire:name="post-row" wire:key="post-1"></div>
 ```
 
-A key you write always wins. With `smart_wire_keys` enabled (the default), a nested component without a key that sits inside a loop receives one derived from the template's identity, its position in the source, and each enclosing `loop.index0`. Set `smart_wire_keys = false` in the `livewire` config section to turn that off; the compiler then passes no key.
+A key you write always wins. With `smart_wire_keys` enabled (the default), a nested component without a key receives one derived from the template's identity, its position in the source, and each enclosing `loop.index0`. Set `smart_wire_keys = false` in the `livewire` config section to turn that off; the compiler then passes no key.
+
+A normal render records only the children it met, so a child that a conditional no longer renders leaves `memo.children`. A render that is skipped keeps the previous children.
 
 ## Slots
 

@@ -90,7 +90,7 @@ impl Engine for LivewireEngine {
         let source = template.source()?;
         let identity = TemplateIdentity {
             name: template.name().to_owned(),
-            source: template.extension().to_owned(),
+            source: template.name().to_owned(),
         };
 
         let compiled = crate::compile::compile_with_islands(
@@ -394,7 +394,7 @@ pub fn render_inline_with(
 ) -> Result<String, crate::error::LivewireError> {
     let identity = TemplateIdentity {
         name: "inline".to_owned(),
-        source: "inline".to_owned(),
+        source: format!("inline:{}", crate::compile::hash_text(source)),
     };
 
     let compiled = crate::compile::compile_with_islands(source, &identity, compile_options(registry.config()));

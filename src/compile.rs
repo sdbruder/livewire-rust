@@ -14,9 +14,9 @@
 //!   closing tag, matching `SupportMorphAwareBladeCompilation` byte for byte.
 //!   A block inside an HTML tag (a conditional class, for example) gets none:
 //!   the browser's morph would otherwise see a marker inside an attribute.
-//! * Smart wire keys — a nested component with no `wire:key` that sits inside a
-//!   loop receives a deterministic key built from the template identity, the
-//!   component's position in the source, and each enclosing `loop.index0`.
+//! * Smart wire keys — a nested component with no `wire:key` receives a
+//!   deterministic key built from the template identity, the component's
+//!   position in the source, and each enclosing `loop.index0`.
 //!
 //! `@island … @endisland` compiles to the `<!--[if FRAGMENT:…]><![endif]-->`
 //! marker pair that `js/fragment.js` and `js/island.js` parse, carrying `type`,
@@ -43,15 +43,20 @@ impl TemplateIdentity {
             self.source.as_str()
         };
 
-        let mut hash: u32 = 0x811c_9dc5;
-
-        for byte in seed.as_bytes() {
-            hash ^= u32::from(*byte);
-            hash = hash.wrapping_mul(0x0100_0193);
-        }
-
-        format!("{hash:08x}")
+        hash_text(seed)
     }
+}
+
+/// A stable FNV-1a tag for a string, used to identify a template or an inline view.
+pub(crate) fn hash_text(value: &str) -> String {
+    let mut hash: u32 = 0x811c_9dc5;
+
+    for byte in value.as_bytes() {
+        hash ^= u32::from(*byte);
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+
+    format!("{hash:08x}")
 }
 
 /// What to inject while compiling.
@@ -59,7 +64,7 @@ impl TemplateIdentity {
 pub struct CompileOptions {
     /// Wrap conditionals, loops, and conditional class output in morph comments.
     pub inject_morph_markers: bool,
-    /// Derive keys for nested components that have none, inside loops.
+    /// Derive keys for nested components that have none.
     pub smart_wire_keys: bool,
 }
 
@@ -574,7 +579,7 @@ impl Compiler {
 
     /// The key argument for a component whose source declared none.
     fn missing_key(&self, occurrence: usize) -> String {
-        if !self.options.smart_wire_keys || self.loops.is_empty() {
+        if !self.options.smart_wire_keys {
             return "none".to_string();
         }
 
@@ -1403,6 +1408,37 @@ fn loops_need_aliases(source: &str) -> bool {
             continue;
         }
 
+        if bytes[index] == b'@'
+            && source[index..].starts_with("@livewire")
+            && bytes
+                .get(index + "@livewire".len())
+                .is_none_or(|byte| !byte.is_ascii_alphanumeric() && *byte != b'_')
+        {
+            let mut cursor = index + "@livewire".len();
+
+            while bytes.get(cursor).is_some_and(|byte| byte.is_ascii_whitespace()) {
+                cursor += 1;
+            }
+
+            if bytes.get(cursor) == Some(&b'(')
+                && let Some(end) = balanced_paren(source, cursor)
+            {
+                let expression = &source[cursor + 1..end - 1];
+                let arguments = split_top_level(expression, ',');
+                let keyed = arguments.iter().skip(2).any(|argument| {
+                    let argument = argument.trim();
+                    argument.starts_with("key:") || (argument.starts_with("key(") && argument.ends_with(')'))
+                });
+
+                if depth > 0 && !keyed {
+                    return true;
+                }
+
+                index = end;
+                continue;
+            }
+        }
+
         index += 1;
     }
 
@@ -2221,6 +2257,28 @@ mod tests {
     }
 
     #[test]
+    fn smart_keys_name_a_top_level_component() {
+        assert_eq!(
+            run("<div><livewire:child /></div>", KEYS),
+            format!("<div>{{{{ livewire('child', {{}}, 'lw-{}-0') }}}}</div>", hash())
+        );
+    }
+
+    #[test]
+    fn smart_keys_apply_to_the_livewire_directive() {
+        let output = run("@livewire('counter', ['step' => 2])", KEYS);
+
+        assert_eq!(
+            output,
+            format!("{{{{ livewire('counter', {{'step': 2}}, 'lw-{}-0') }}}}", hash())
+        );
+
+        let output = run("@livewire('counter', ['step' => 2])", NO_OPTIONS);
+
+        assert_eq!(output, "{{ livewire('counter', {'step': 2}, none) }}");
+    }
+
+    #[test]
     fn smart_keys_use_the_enclosing_loop() {
         let output = run(
             r#"<div>{% for post in posts %}<livewire:post-row :post="post" />{% endfor %}</div>"#,
@@ -2246,6 +2304,26 @@ mod tests {
             "'lw-{}-0' ~ '-' ~ lw_loop_0.index0 ~ '-' ~ lw_loop_1.index0",
             hash()
         )));
+    }
+
+    #[test]
+    fn a_directive_inside_a_loop_gets_a_loop_key() {
+        let output = run("{% for post in posts %}@livewire('post-row'){% endfor %}", KEYS);
+
+        assert!(output.contains("{% set lw_loop_0 = loop %}"));
+        assert!(output.contains(&format!("'lw-{}-0' ~ '-' ~ lw_loop_0.index0", hash())));
+    }
+
+    #[test]
+    fn smart_keys_inside_an_island_keep_the_template_position() {
+        let compiled = compile_with_islands(
+            "<div>@island(name: 'log')<livewire:child />@endisland</div>",
+            &identity(),
+            KEYS,
+        );
+        let island = compiled.islands.first().expect("the island");
+
+        assert!(island.source.contains(&format!("'lw-{}-0'", hash())));
     }
 
     #[test]

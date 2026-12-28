@@ -88,7 +88,8 @@
 <span class="p">}</span></code></pre>
     <p>On the next render of the parent, each recorded child becomes its stub, and the browser then updates the child with its own request:</p>
 <pre><code class="language-html"><span class="p">&lt;</span><span class="nt">div</span> <span class="na">wire:id</span><span class="o">=</span><span class="s">"n3Pq8sVtY2bKcW7hJ5Lm"</span> <span class="na">wire:name</span><span class="o">=</span><span class="s">"post-row"</span> <span class="na">wire:key</span><span class="o">=</span><span class="s">"post-1"</span><span class="p">&gt;&lt;/</span><span class="nt">div</span><span class="p">&gt;</span></code></pre>
-    <p>A key you write always wins. With <code>smart_wire_keys</code> enabled (the default), a nested component without a key that sits inside a loop receives one derived from the template's identity, its position in the source, and each enclosing <code>loop.index0</code>. Set <code>smart_wire_keys = false</code> in the <code>livewire</code> config section to turn that off; the compiler then passes no key.</p>
+    <p>A key you write always wins. With <code>smart_wire_keys</code> enabled (the default), a nested component without a key receives one derived from the template's identity, its position in the source, and each enclosing <code>loop.index0</code>. Set <code>smart_wire_keys = false</code> in the <code>livewire</code> config section to turn that off; the compiler then passes no key.</p>
+    <p>A normal render records only the children it met, so a child that a conditional no longer renders leaves <code>memo.children</code>. A render that is skipped keeps the previous children.</p>
 
     <h2 id="slots">Slots</h2>
     <p>The content of a paired tag is passed to the child as its <code>slot</code>. It is rendered by the parent, never stored in the <code>data</code> object, and reaches the child's view as safe markup.</p>

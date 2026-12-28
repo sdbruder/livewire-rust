@@ -108,10 +108,8 @@ pub struct ComponentState {
     pub provided_props: Option<Map<String, Value>>,
     /// The slot fragments this component stubbed a child with, sent so the browser can morph them.
     pub slot_fragments: Vec<String>,
-    /// The nested components the component rendered, in render order.
+    /// The nested components the current render recorded, in render order.
     pub children: Vec<Child>,
-    /// How many children the current render has met without a key, by component name.
-    pub unkeyed_children: std::collections::HashMap<String, usize>,
     /// The `@script` blocks this render ran, keyed by component name and template position, with
     /// the markup the browser executes.
     pub scripts: Vec<(String, String)>,
@@ -218,6 +216,9 @@ pub struct LivewireRequest {
     /// The computed properties this request calculated rather than read from the cache, so a
     /// cache hit is not written back and its lifetime is not refreshed.
     fresh_computed: Mutex<BTreeSet<String>>,
+    /// The nested components each component's previous snapshot held, so a render can stub them
+    /// and a skipped render can keep them.
+    previous_children: Mutex<BTreeMap<String, Vec<Child>>>,
     /// Values the route's persistent middleware resolved, so the batch reuses them.
     persistent: Mutex<Map<String, Value>>,
     /// The HTTP request being handled, so an action can read the signed-in user or a service.
@@ -257,6 +258,7 @@ impl LivewireRequest {
         *Self::lock(&self.stream_sink) = None;
         Self::lock(&self.computed).clear();
         Self::lock(&self.fresh_computed).clear();
+        Self::lock(&self.previous_children).clear();
         Self::lock(&self.persistent).clear();
         *Self::lock(&self.http) = None;
         *Self::lock(&self.page) = None;
@@ -338,9 +340,6 @@ impl LivewireRequest {
 
     /// Marks a component as rendering, and returns a guard that unmarks it when dropped.
     pub fn push_rendering(&self, id: &str) -> StackGuard<'_> {
-        // Every render counts its keyless children from zero, so each one gets the key it had in
-        // the render before.
-        self.change(id, |state| state.unkeyed_children.clear());
         Self::lock(&self.rendering).push(id.to_owned());
         StackGuard { stack: &self.rendering }
     }
@@ -404,6 +403,7 @@ impl LivewireRequest {
     /// Forgets a component's state, after its last render.
     pub fn forget(&self, id: &str) {
         Self::lock(&self.components).remove(id);
+        Self::lock(&self.previous_children).remove(id);
     }
 
     /// Records that a component rendered a nested component.
@@ -417,10 +417,38 @@ impl LivewireRequest {
         });
     }
 
-    /// The nested components a component rendered.
+    /// The nested components the current render recorded.
     #[must_use]
     pub fn children(&self, parent: &str) -> Vec<Child> {
         self.read(parent, |state| state.children.clone()).unwrap_or_default()
+    }
+
+    /// Starts a new render of a component, remembering the children its previous snapshot held.
+    pub fn set_previous_children(&self, parent: &str, children: Vec<Child>) {
+        self.change(parent, |state| state.children.clear());
+        Self::lock(&self.previous_children).insert(parent.to_owned(), children);
+    }
+
+    /// The nested components the component's previous snapshot held.
+    #[must_use]
+    pub fn previous_children(&self, parent: &str) -> Vec<Child> {
+        Self::lock(&self.previous_children)
+            .get(parent)
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// Keeps the previous children a skipped render did not meet.
+    pub fn keep_previous_children(&self, parent: &str) {
+        let previous = self.previous_children(parent);
+
+        self.change(parent, |state| {
+            for child in previous {
+                if !state.children.iter().any(|current| current.key == child.key) {
+                    state.children.push(child);
+                }
+            }
+        });
     }
 
     /// Records an asset and its markup once per request, returning whether it is new.
