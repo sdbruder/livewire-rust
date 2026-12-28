@@ -10,11 +10,16 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - A `url` field reads the page's own query on a page request. The `Referer` header was read first,
   so a link from `/results?page=1` to `/results?page=2` mounted page 1.
 - A text `url` field keeps a value that reads as JSON, such as `?q=2024` or `?q=true`.
+- `url` fields decode nested and bracketed query parameters and arrays, a repeated key keeps its
+  last value, and an empty or `null` value keeps the default of a nullable non-text field.
 - A nested component without a key keeps its instance when its parent updates, including a
   conditional sibling or one inside an island. Its key is derived at compile time from its template
   position.
 - A normal render records only the nested components it rendered, so a removed child leaves
-  `memo.children`; a skipped render keeps the previous children.
+  `memo.children`; a skipped render keeps the previous children. A child skips its own render
+  when its parent drops it in the same request.
+- Child snapshots record their parent ID and key, and a child updated beside a parent that stubbed
+  it must match them. Child map tags and IDs from the client are validated before use.
 
 ## [0.1.22] 2026-12-28
 

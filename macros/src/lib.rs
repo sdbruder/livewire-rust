@@ -1300,14 +1300,14 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
             }
         });
 
-    let setters = fields
+    let (setters, query_setters): (Vec<_>, Vec<_>) = fields
         .iter()
         .filter(|(_, _, options)| !options.skip)
         .map(|(ident, ty, options)| {
             let field_name = ident.to_string();
 
             if options.locked {
-                return quote! {
+                let arm = quote! {
                     #field_name => {
                         return ::core::result::Result::Err(::livewire::error::LivewireError::LockedProperty {
                             property: ::std::string::String::from(#field_name),
@@ -1317,29 +1317,29 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                         });
                     }
                 };
+                return Ok((arm.clone(), arm));
             }
 
             if options.model
                 && let Ok((_, shape)) = model_type(ty)
                 && matches!(shape, ModelShape::Direct | ModelShape::DirectOptional | ModelShape::DirectList)
             {
-                {
-                    return quote! {
-                        #field_name => {
-                            return ::core::result::Result::Err(::livewire::error::LivewireError::HydrationFailed {
-                                property: ::std::string::String::from(#field_name),
-                                component: ::std::string::String::from(
-                                    <Self as ::livewire::component::LivewireState>::component_name(),
-                                ),
-                                message: ::std::string::String::from("a direct model field is not writable from the wire"),
-                            });
-                        }
-                    };
-                }
+                let arm = quote! {
+                    #field_name => {
+                        return ::core::result::Result::Err(::livewire::error::LivewireError::HydrationFailed {
+                            property: ::std::string::String::from(#field_name),
+                            component: ::std::string::String::from(
+                                <Self as ::livewire::component::LivewireState>::component_name(),
+                            ),
+                            message: ::std::string::String::from("a direct model field is not writable from the wire"),
+                        });
+                    }
+                };
+                return Ok((arm.clone(), arm));
             }
 
             if options.form {
-                return quote! {
+                let arm = quote! {
                     #field_name => {
                         let value = match value {
                             ::livewire::__private::serde_json::Value::Array(parts) if parts.len() == 2 => parts[0].clone(),
@@ -1358,10 +1358,11 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                         }
                     }
                 };
+                return Ok((arm.clone(), arm));
             }
 
             if let Some(path) = synth_by_name.get(&field_name) {
-                return quote! {
+                let arm = quote! {
                     #field_name => {
                         self.#ident = <#path as ::livewire::synthesizers::Synth>::hydrate(&value, ::core::option::Option::None)
                             .map_err(|error| ::livewire::error::LivewireError::HydrationFailed {
@@ -1373,9 +1374,10 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                             })?;
                     }
                 };
+                return Ok((arm.clone(), arm));
             }
 
-            quote! {
+            let setter = quote! {
                 #field_name => {
                     self.#ident = ::livewire::component::coerce::<#ty>(&value).map_err(|error| {
                         ::livewire::error::LivewireError::HydrationFailed {
@@ -1387,8 +1389,26 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                         }
                     })?;
                 }
-            }
-        });
+            };
+            let query_setter = quote! {
+                #field_name => {
+                    self.#ident = ::livewire::__private::serde_json::from_value::<#ty>(value).map_err(|error| {
+                        ::livewire::error::LivewireError::HydrationFailed {
+                            property: ::std::string::String::from(#field_name),
+                            component: ::std::string::String::from(
+                                <Self as ::livewire::component::LivewireState>::component_name(),
+                            ),
+                            message: error.to_string(),
+                        }
+                    })?;
+                }
+            };
+
+            Ok((setter, query_setter))
+        })
+        .collect::<syn::Result<Vec<_>>>()?
+        .into_iter()
+        .unzip();
 
     let validation_rules = fields
         .iter()
@@ -1492,6 +1512,26 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
             ) -> ::livewire::component::Result<()> {
                 match field {
                     #(#setters)*
+                    other => {
+                        return ::core::result::Result::Err(::livewire::error::LivewireError::UnknownProperty {
+                            property: ::std::string::String::from(other),
+                            component: ::std::string::String::from(
+                                <Self as ::livewire::component::LivewireState>::component_name(),
+                            ),
+                        });
+                    }
+                }
+
+                ::core::result::Result::Ok(())
+            }
+
+            fn set_query_field(
+                &mut self,
+                field: &str,
+                value: ::livewire::__private::serde_json::Value,
+            ) -> ::livewire::component::Result<()> {
+                match field {
+                    #(#query_setters)*
                     other => {
                         return ::core::result::Result::Err(::livewire::error::LivewireError::UnknownProperty {
                             property: ::std::string::String::from(other),

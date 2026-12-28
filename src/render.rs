@@ -73,13 +73,17 @@ pub fn mount(
     let request = state();
     let http = current_request(&request);
 
-    mount_with(registry, name, params, key, attributes, &request, http)
+    mount_with(registry, name, params, key, attributes, &request, http, None)
 }
 
 /// Mounts a component within the caller's request state, which a nested render shares.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "the key is forwarded into the snapshot the caller keeps"
+)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the mount pipeline takes the request, the HTTP request, and the parent memo"
 )]
 fn mount_with(
     registry: &Arc<ComponentRegistry>,
@@ -89,6 +93,7 @@ fn mount_with(
     attributes: Map<String, Value>,
     request: &Arc<LivewireRequest>,
     http_request: Option<Arc<Request>>,
+    parent_memo: Option<(&str, &str)>,
 ) -> Result<Rendered, LivewireError> {
     let fields = registry
         .wire_fields(name)
@@ -130,6 +135,13 @@ fn mount_with(
 
     let mut context =
         ComponentContext::mounting(id.clone(), name.to_owned(), http_request).with_registry(Arc::clone(registry));
+
+    if let Some((parent, key)) = parent_memo {
+        context.memo.insert(
+            "parent".to_owned(),
+            Value::Array(vec![Value::from(parent.to_owned()), Value::from(key.to_owned())]),
+        );
+    }
 
     // A modelable child records its link to the parent's value, which the client keeps in the
     // snapshot and the render turns into Alpine directives.
@@ -533,6 +545,7 @@ pub fn mount_child(
 
     if let (Some(parent), Some(key), Some(existing)) = (parent.as_deref(), key.as_deref(), existing) {
         request.add_child(parent, existing.clone());
+        request.stub_child(&existing.id, parent, key);
         // The child re-renders only if these differ from what it already holds, so the params the
         // parent passes now are kept for its own payload in this batch.
         if let Params::Named(names) = &params {
@@ -572,7 +585,17 @@ pub fn mount_child(
     }
 
     let http = current_request(&request);
-    let rendered = mount_with(registry, name, params, key.clone(), attributes, &request, http)?;
+    let parent_memo = parent.as_deref().zip(key.as_deref());
+    let rendered = mount_with(
+        registry,
+        name,
+        params,
+        key.clone(),
+        attributes,
+        &request,
+        http,
+        parent_memo,
+    )?;
 
     if let Some(parent) = parent {
         let tag = first_tag_name(&rendered.html).unwrap_or_else(|| "div".to_owned());
@@ -889,31 +912,37 @@ fn hydrate_query(component: &mut dyn Component, fields: &[WireField]) {
         };
         let key = binding.as_name.unwrap_or(field.name);
 
-        let Some(raw) = query
-            .iter()
-            .find(|(name, _)| name == key)
-            .map(|(_, value)| value.clone())
-        else {
+        let Some(value) = query_get(&query, key) else {
             continue;
         };
 
-        // A bare query value is a string, but the field may be a number or a boolean, so the value
-        // is read as JSON first and kept as a string when it is not JSON or its field refuses the
-        // JSON reading: `?q=2024` is text for a `String` field.
-        let read =
-            serde_json::from_str::<Value>(&raw).is_ok_and(|value| component.set_field(field.name, value).is_ok());
-        if !read {
-            let _ = component.set_field(field.name, Value::from(raw));
+        match value {
+            Value::String(raw) => {
+                // A bare query value is a string, but the field may be a number or a boolean, so
+                // the value is read as JSON first, except `null`, which upstream treats as an
+                // invalid JSON value and keeps as text. When the field refuses the JSON reading,
+                // the raw text is tried without the wire coercion that turns empty into `None`.
+                let parsed = serde_json::from_str::<Value>(&raw)
+                    .ok()
+                    .filter(|value| !value.is_null());
+                let read = parsed.is_some_and(|value| component.set_query_field(field.name, value).is_ok());
+                if !read {
+                    let _ = component.set_query_field(field.name, Value::String(raw));
+                }
+            }
+            value => {
+                let _ = component.set_query_field(field.name, value);
+            }
         }
     }
 }
 
-/// The page's query string, decoded, or `None` outside a request.
+/// The page's query string, decoded into a nested value, or `None` outside a request.
 ///
 /// An update request has no query of its own, so the page's query comes from the `Referer` header
 /// the browser sent with it, which is what upstream reads. On a page request that header names the
 /// page the visitor came from, so the request's own query is the one to read.
-fn page_query() -> Option<Vec<(String, String)>> {
+fn page_query() -> Option<Value> {
     use laravel_core::context::Internals as _;
 
     let context = laravel_core::context::Context::current()?;
@@ -927,7 +956,148 @@ fn page_query() -> Option<Vec<(String, String)>> {
         request.query().to_owned()
     };
 
-    serde_urlencoded::from_str(&query).ok()
+    parse_query(&query)
+}
+
+/// A key part of a bracketed query parameter.
+enum QuerySegment {
+    /// A named object key.
+    Named(String),
+    /// `[]`, which appends the next numeric index.
+    Append,
+}
+
+/// Parses a query string into nested objects and arrays, with later values replacing earlier ones.
+fn parse_query(query: &str) -> Option<Value> {
+    let pairs: Vec<(String, String)> = serde_urlencoded::from_str(query).ok()?;
+    let mut root = Map::new();
+
+    for (key, value) in pairs {
+        let Some(segments) = query_segments(&key) else {
+            continue;
+        };
+        insert_query(&mut root, &segments, value);
+    }
+
+    let root = root
+        .into_iter()
+        .map(|(key, value)| (key, convert_query_value(value)))
+        .collect();
+
+    Some(Value::Object(root))
+}
+
+/// Splits `form[search]` into its named path, and `tags[]` into an append segment.
+fn query_segments(key: &str) -> Option<Vec<QuerySegment>> {
+    let Some(open) = key.find('[') else {
+        return Some(vec![QuerySegment::Named(key.to_owned())]);
+    };
+    let base = &key[..open];
+    if base.is_empty() {
+        return None;
+    }
+
+    let mut segments = vec![QuerySegment::Named(base.to_owned())];
+    let mut rest = &key[open..];
+
+    while let Some(stripped) = rest.strip_prefix('[') {
+        let close = stripped.find(']')?;
+        let segment = &stripped[..close];
+        segments.push(if segment.is_empty() {
+            QuerySegment::Append
+        } else {
+            QuerySegment::Named(segment.to_owned())
+        });
+        rest = &stripped[close + 1..];
+    }
+
+    rest.is_empty().then_some(segments)
+}
+
+/// Writes one decoded query value into the tree, appending `[]` entries after the highest index.
+fn insert_query(map: &mut Map<String, Value>, segments: &[QuerySegment], value: String) {
+    let Some((first, rest)) = segments.split_first() else {
+        return;
+    };
+
+    let key = match first {
+        QuerySegment::Named(name) => name.clone(),
+        QuerySegment::Append => {
+            let next = map
+                .keys()
+                .filter_map(|key| key.parse::<usize>().ok())
+                .filter_map(|index| index.checked_add(1))
+                .max()
+                .unwrap_or(0);
+            next.to_string()
+        }
+    };
+
+    if rest.is_empty() {
+        map.insert(key, Value::String(value));
+        return;
+    }
+
+    let entry = map.entry(key).or_insert_with(|| Value::Object(Map::new()));
+    if !entry.is_object() {
+        *entry = Value::Object(Map::new());
+    }
+    if let Value::Object(child) = entry {
+        insert_query(child, rest, value);
+    }
+}
+
+/// Converts a numeric-keyed query map into a JSON array when it is a zero-based run.
+fn convert_query_value(value: Value) -> Value {
+    let Value::Object(map) = value else {
+        return value;
+    };
+
+    let converted: Vec<(String, Value)> = map
+        .into_iter()
+        .map(|(key, value)| (key, convert_query_value(value)))
+        .collect();
+
+    let mut slots: Vec<Option<Value>> = vec![None; converted.len()];
+    let mut is_list = !converted.is_empty();
+    for (key, value) in &converted {
+        match key.parse::<usize>() {
+            Ok(index) if index < slots.len() && slots[index].is_none() => slots[index] = Some(value.clone()),
+            _ => {
+                is_list = false;
+                break;
+            }
+        }
+    }
+
+    if is_list {
+        Value::Array(slots.into_iter().map(|slot| slot.unwrap_or(Value::Null)).collect())
+    } else {
+        Value::Object(converted.into_iter().collect())
+    }
+}
+
+/// Reads a dotted key from the parsed query, checking a literal dotted key before traversing.
+fn query_get(query: &Value, key: &str) -> Option<Value> {
+    let root = query.as_object()?;
+
+    if let Some(value) = root.get(key) {
+        return Some(value.clone());
+    }
+
+    let mut segments = key.split('.');
+    let first = segments.next()?;
+    let mut current = root.get(first)?;
+
+    for segment in segments {
+        current = match current {
+            Value::Object(map) => map.get(segment)?,
+            Value::Array(list) => list.get(segment.parse::<usize>().ok()?)?,
+            _ => return None,
+        };
+    }
+
+    Some(current.clone())
 }
 
 /// The `url` effect: one descriptor per field that follows the query string.
@@ -1295,6 +1465,24 @@ fn first_tag_declares(html: &str, attribute: &str) -> bool {
     html[..end].contains(&format!("{attribute}="))
 }
 
+/// Whether a child's tag name is a plain HTML or custom-element name.
+fn valid_child_tag(tag: &str) -> bool {
+    let mut characters = tag.chars();
+    let Some(first) = characters.next() else {
+        return false;
+    };
+
+    first.is_ascii_alphabetic() && characters.all(|character| character.is_ascii_alphanumeric() || character == '-')
+}
+
+/// Whether a child's instance ID is the format the server generates.
+fn valid_child_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '-')
+}
+
 /// The first element's tag name, which a child's parent records.
 fn first_tag_name(html: &str) -> Option<String> {
     let start = html.find('<')?;
@@ -1501,6 +1689,13 @@ pub async fn update(
         }
     }
 
+    if let Some((parent, key)) = request.stubbed_child(&id) {
+        let expected = Value::Array(vec![Value::from(parent), Value::from(key)]);
+        if snapshot.memo_value("parent") != Some(&expected) {
+            return Err(LivewireError::CorruptPayload);
+        }
+    }
+
     let parent = snapshot
         .memo_value("parent")
         .and_then(|parent| parent.get(0))
@@ -1545,8 +1740,15 @@ pub async fn update(
 
     let mut context = ComponentContext::updating(id.clone(), name.clone(), http).with_registry(Arc::clone(registry));
 
+    if request.take_removed_child(&id) {
+        context.add_effect("skipRender", Value::Bool(true));
+    }
+
     // A slot is the parent's content: only mount sees it, so the child keeps it in its memo from
     // one snapshot to the next. The update context carries it, and the snapshot builder signs it.
+    if let Some(parent) = snapshot.memo_value("parent") {
+        context.memo.insert("parent".to_owned(), parent.clone());
+    }
     if let Some(slots) = snapshot.memo_value("slots") {
         context.memo.insert("slots".to_owned(), slots.clone());
     }
@@ -1568,22 +1770,30 @@ pub async fn update(
 
     // The children this component rendered last time are the ones its view will meet again: each
     // becomes a stub in the new markup, keeping its own ID rather than mounting afresh. Only the
-    // children this render meets are recorded for the next snapshot.
-    let previous: Vec<Child> = snapshot
-        .children()
-        .into_iter()
-        .filter_map(|(key, child)| {
-            let parts = child.as_array()?;
-            let tag = parts.first().and_then(Value::as_str)?;
-            let child_id = parts.get(1).and_then(Value::as_str)?;
+    // children this render meets are recorded for the next snapshot. The client may rewrite the
+    // child map without invalidating the checksum, so a tag or ID that could leave the stub's
+    // markup is refused.
+    let mut previous = Vec::new();
+    for (key, child) in snapshot.children() {
+        let Some(parts) = child.as_array() else {
+            continue;
+        };
+        let (Some(tag), Some(child_id)) = (
+            parts.first().and_then(Value::as_str),
+            parts.get(1).and_then(Value::as_str),
+        ) else {
+            continue;
+        };
+        if !valid_child_tag(tag) || !valid_child_id(child_id) {
+            return Err(LivewireError::CorruptPayload);
+        }
 
-            Some(Child {
-                key,
-                tag: tag.to_owned(),
-                id: child_id.to_owned(),
-            })
-        })
-        .collect();
+        previous.push(Child {
+            key,
+            tag: tag.to_owned(),
+            id: child_id.to_owned(),
+        });
+    }
     request.set_previous_children(&id, previous);
 
     component.hydrate_legacy_models(&snapshot.data, &mut context).await?;
@@ -1832,6 +2042,8 @@ pub async fn update(
     let island_rendered = request.read(&id, |state| state.island_rendered).unwrap_or(false);
     if island_rendered {
         request.keep_previous_children(&id);
+    } else {
+        request.record_removed_children(&id);
     }
 
     let island_fragments: Vec<Value> = if island_rendered {

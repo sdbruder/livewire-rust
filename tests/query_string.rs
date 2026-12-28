@@ -1,5 +1,6 @@
 //! `#[livewire(url)]` fields read the query of the page they mount on.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use laravel::container::Inject;
@@ -20,8 +21,46 @@ struct Results {
 #[component]
 impl Results {}
 
+#[derive(LivewireComponent)]
+#[livewire(
+    inline = "<div>[{{ search }}] {{ tags|join(\",\") }} {{ filters.status }} page={{ page }} choice=[{{ choice }}]</div>"
+)]
+struct Nested {
+    #[livewire(url(as = "form.search"))]
+    search: String,
+    #[livewire(url)]
+    tags: Vec<String>,
+    #[livewire(url)]
+    filters: BTreeMap<String, String>,
+    #[livewire(url)]
+    page: Option<i64>,
+    #[livewire(url)]
+    choice: Option<String>,
+}
+
+impl Default for Nested {
+    fn default() -> Self {
+        Self {
+            search: String::new(),
+            tags: Vec::new(),
+            filters: BTreeMap::from([("status".to_owned(), String::new())]),
+            page: Some(7),
+            choice: Some("default".to_owned()),
+        }
+    }
+}
+
+#[component]
+impl Nested {}
+
 async fn results(registry: Inject<Arc<ComponentRegistry>>) -> laravel::Result<String> {
     livewire::render::mount(&registry, "results", Params::default(), None, Map::new())
+        .map(|rendered| rendered.html)
+        .map_err(|error| laravel::Error::msg(error.to_string()))
+}
+
+async fn nested(registry: Inject<Arc<ComponentRegistry>>) -> laravel::Result<String> {
+    livewire::render::mount(&registry, "nested", Params::default(), None, Map::new())
         .map(|rendered| rendered.html)
         .map_err(|error| laravel::Error::msg(error.to_string()))
 }
@@ -32,11 +71,13 @@ fn app() -> Application {
         .with_providers(|providers| {
             providers.add(LivewireServiceProvider::new(|components: &mut ComponentRegistry| {
                 components.register::<Results>("results").expect("registers");
+                components.register::<Nested>("nested").expect("registers");
             }));
         })
         .with_routing(|routing, _| {
             routing.web(|route| {
                 route.get("/results", results);
+                route.get("/nested", nested);
             });
         })
         .create()
@@ -80,4 +121,48 @@ async fn a_text_field_keeps_structured_and_scientific_query_text(app: Applicatio
             .assert_ok()
             .assert_see(&format!("[{expected}] page 2"));
     }
+}
+
+#[laravel::test(app = app)]
+async fn nested_and_bracketed_query_values_reach_url_fields(app: Application) {
+    app.get(
+        "/nested?form%5Bsearch%5D=hello&tags%5B%5D=alpha&tags%5B%5D=beta&filters%5Bstatus%5D=active&page=2&choice=hi",
+    )
+    .await
+    .assert_ok()
+    .assert_see("[hello] alpha,beta active page=2 choice=[hi]");
+}
+
+#[laravel::test(app = app)]
+async fn a_repeated_query_key_uses_the_last_value(app: Application) {
+    app.get("/results?search=first&search=last&page=2")
+        .await
+        .assert_ok()
+        .assert_see("[last] page 2");
+}
+
+#[laravel::test(app = app)]
+async fn empty_and_null_query_values_keep_nullable_field_defaults(app: Application) {
+    app.get("/nested?page=&choice=")
+        .await
+        .assert_ok()
+        .assert_see("page=7 choice=[]");
+
+    app.get("/nested?page=null&choice=null")
+        .await
+        .assert_ok()
+        .assert_see("page=7 choice=[null]");
+
+    app.get("/nested?page=2&choice=hi")
+        .await
+        .assert_ok()
+        .assert_see("page=2 choice=[hi]");
+}
+
+#[laravel::test(app = app)]
+async fn a_structured_query_value_is_ignored_by_a_string_field(app: Application) {
+    app.get("/results?search%5Bfake%5D=x&page=2")
+        .await
+        .assert_ok()
+        .assert_see("[] page 2");
 }

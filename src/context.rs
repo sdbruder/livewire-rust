@@ -219,6 +219,10 @@ pub struct LivewireRequest {
     /// The nested components each component's previous snapshot held, so a render can stub them
     /// and a skipped render can keep them.
     previous_children: Mutex<BTreeMap<String, Vec<Child>>>,
+    /// The children stubbed this request, by child ID, with the parent ID and key that stubbed them.
+    stubbed_children: Mutex<BTreeMap<String, (String, String)>>,
+    /// The child IDs a parent's render removed this request, so their own update skips its render.
+    removed_children: Mutex<BTreeSet<String>>,
     /// Values the route's persistent middleware resolved, so the batch reuses them.
     persistent: Mutex<Map<String, Value>>,
     /// The HTTP request being handled, so an action can read the signed-in user or a service.
@@ -259,6 +263,8 @@ impl LivewireRequest {
         Self::lock(&self.computed).clear();
         Self::lock(&self.fresh_computed).clear();
         Self::lock(&self.previous_children).clear();
+        Self::lock(&self.stubbed_children).clear();
+        Self::lock(&self.removed_children).clear();
         Self::lock(&self.persistent).clear();
         *Self::lock(&self.http) = None;
         *Self::lock(&self.page) = None;
@@ -449,6 +455,37 @@ impl LivewireRequest {
                 }
             }
         });
+    }
+
+    /// Records the parent and key that stubbed a child this request.
+    pub fn stub_child(&self, id: &str, parent: &str, key: &str) {
+        Self::lock(&self.stubbed_children).insert(id.to_owned(), (parent.to_owned(), key.to_owned()));
+    }
+
+    /// The parent and key that stubbed a child this request, when it was stubbed.
+    #[must_use]
+    pub fn stubbed_child(&self, id: &str) -> Option<(String, String)> {
+        Self::lock(&self.stubbed_children).get(id).cloned()
+    }
+
+    /// Records the children a parent's normal render no longer met.
+    pub fn record_removed_children(&self, parent: &str) {
+        let previous = self.previous_children(parent);
+        let current = self.children(parent);
+
+        let removed: Vec<String> = previous
+            .into_iter()
+            .filter(|child| !current.iter().any(|now| now.key == child.key || now.id == child.id))
+            .map(|child| child.id)
+            .collect();
+
+        let mut children = Self::lock(&self.removed_children);
+        children.extend(removed);
+    }
+
+    /// Whether a child was removed by its parent in this request, consuming the mark.
+    pub fn take_removed_child(&self, id: &str) -> bool {
+        Self::lock(&self.removed_children).remove(id)
     }
 
     /// Records an asset and its markup once per request, returning whether it is new.

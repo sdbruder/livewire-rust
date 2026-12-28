@@ -4,9 +4,11 @@ use std::sync::Arc;
 
 use laravel::testing::prelude::*;
 use livewire::component::{Call, Params};
+use livewire::error::LivewireError;
+use livewire::snapshot::Snapshot;
 use livewire::testing::Testable;
 use livewire::{ComponentRegistry, LivewireComponent, component};
-use serde_json::{Map, json};
+use serde_json::{Map, Value, json};
 
 #[derive(Default, LivewireComponent)]
 #[livewire(inline = "<p>child</p>")]
@@ -36,6 +38,23 @@ fn app() -> Application {
         .create()
 }
 
+fn snapshot_of(html: &str, name: &str) -> Snapshot {
+    let marker = format!("wire:name=\"{name}\"");
+    let at = html.find(&marker).expect("the component markup");
+    let rest = &html[at + marker.len()..];
+    let start = rest.find("wire:snapshot=\"").expect("the snapshot attribute") + "wire:snapshot=\"".len();
+    let rest = &rest[start..];
+    let end = rest.find('"').expect("the snapshot's closing quote");
+    let raw = rest[..end]
+        .replace("&quot;", "\"")
+        .replace("&amp;", "&")
+        .replace("&#039;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">");
+
+    Snapshot::parse(&raw).expect("a valid snapshot")
+}
+
 #[laravel::test(app = app)]
 async fn a_child_without_a_key_is_stubbed_on_every_update(_app: Application) {
     let mut registry = ComponentRegistry::new(Default::default());
@@ -45,6 +64,17 @@ async fn a_child_without_a_key_is_stubbed_on_every_update(_app: Application) {
     let mut parent = Testable::mount(Arc::new(registry), "parent", Params::default()).expect("mounts");
     let children = parent.snapshot().children();
     assert_eq!(children.len(), 2);
+
+    let key = children
+        .keys()
+        .find(|key| key.ends_with("-0"))
+        .expect("the first child's key");
+    let child_snapshot = snapshot_of(parent.html(), "child");
+    assert_eq!(
+        child_snapshot.memo_value("parent"),
+        Some(&json!([parent.snapshot().id().expect("the parent's ID"), key])),
+        "the child snapshot names its parent and key"
+    );
 
     for _ in 0..2 {
         parent.call("bump", Params::default()).await.expect("updates");
@@ -216,4 +246,193 @@ async fn a_skipped_render_keeps_the_previous_children(_app: Application) {
         children,
         "the next render keeps the same child"
     );
+}
+
+#[laravel::test(app = app)]
+async fn a_tampered_child_map_is_refused(_app: Application) {
+    let mut registry = ComponentRegistry::new(Default::default());
+    registry.register::<Child>("child").expect("registers");
+    registry.register::<Parent>("parent").expect("registers");
+    let registry = Arc::new(registry);
+
+    for (tag, id) in [
+        ("div onclick=alert(1)", "valid-id"),
+        ("div", "id\"><script>alert(1)</script>"),
+    ] {
+        let parent = Testable::mount(Arc::clone(&registry), "parent", Params::default()).expect("mounts");
+        let mut snapshot = parent.snapshot().clone();
+        let key = snapshot.children().keys().next().expect("a child key").clone();
+        if let Some(Value::Object(children)) = snapshot.memo.get_mut("children") {
+            children.insert(key, json!([tag, id]));
+        }
+
+        let error = livewire::render::update(
+            &registry,
+            &snapshot,
+            Map::new(),
+            vec![Call {
+                method: "bump".to_owned(),
+                params: Params::default(),
+                metadata: Map::new(),
+            }],
+            None,
+        )
+        .await
+        .expect_err("a tampered child is refused");
+        assert!(matches!(error, LivewireError::CorruptPayload), "{error:?}");
+    }
+
+    let parent = Testable::mount(Arc::clone(&registry), "parent", Params::default()).expect("mounts");
+    let mut snapshot = parent.snapshot().clone();
+    let key = snapshot.children().keys().next().expect("a child key").clone();
+    if let Some(Value::Object(children)) = snapshot.memo.get_mut("children") {
+        children.insert(key, json!(["my-custom-element", "valid-id-123"]));
+    }
+    let updated = livewire::render::update(
+        &registry,
+        &snapshot,
+        Map::new(),
+        vec![Call {
+            method: "bump".to_owned(),
+            params: Params::default(),
+            metadata: Map::new(),
+        }],
+        None,
+    )
+    .await
+    .expect("a valid custom element is accepted");
+    let html = updated.effects.get("html").and_then(Value::as_str).expect("html");
+    assert!(html.contains("<my-custom-element wire:id=\"valid-id-123\""), "{html}");
+}
+
+#[derive(Default, LivewireComponent)]
+#[livewire(inline = "<div>{% if show %}<livewire:child wire:key=\"kid\" />{% endif %}</div>")]
+struct Removable {
+    show: bool,
+}
+
+#[component]
+impl Removable {
+    pub fn mount(&mut self) {
+        self.show = true;
+    }
+
+    pub fn hide(&mut self) {
+        self.show = false;
+    }
+}
+
+#[laravel::test(app = app)]
+async fn a_child_removed_by_its_parent_skips_its_own_render(_app: Application) {
+    let mut registry = ComponentRegistry::new(Default::default());
+    registry.register::<Child>("child").expect("registers");
+    registry.register::<Removable>("removable").expect("registers");
+    let registry = Arc::new(registry);
+
+    let parent = Testable::mount(Arc::clone(&registry), "removable", Params::default()).expect("mounts");
+    let parent_snapshot = parent.snapshot().clone();
+    let child_snapshot = snapshot_of(parent.html(), "child");
+
+    let parent_updated = livewire::render::update(
+        &registry,
+        &parent_snapshot,
+        Map::new(),
+        vec![Call {
+            method: "hide".to_owned(),
+            params: Params::default(),
+            metadata: Map::new(),
+        }],
+        None,
+    )
+    .await
+    .expect("the parent removes the child");
+    assert!(
+        parent_updated
+            .snapshot
+            .expect("the parent's snapshot")
+            .children()
+            .is_empty()
+    );
+
+    let child_updated = livewire::render::update(
+        &registry,
+        &child_snapshot,
+        Map::new(),
+        vec![Call {
+            method: "$refresh".to_owned(),
+            params: Params::default(),
+            metadata: Map::new(),
+        }],
+        None,
+    )
+    .await
+    .expect("the removed child still answers");
+    assert_eq!(child_updated.effects.get("skipRender"), Some(&json!(true)));
+    assert!(!child_updated.effects.contains_key("html"));
+    assert_eq!(
+        child_updated
+            .snapshot
+            .expect("the child's snapshot")
+            .memo_value("parent"),
+        child_snapshot.memo_value("parent"),
+        "the child keeps its parent memo"
+    );
+}
+
+#[laravel::test(app = app)]
+async fn a_child_must_match_the_parent_that_stubbed_it(_app: Application) {
+    let mut registry = ComponentRegistry::new(Default::default());
+    registry.register::<Child>("child").expect("registers");
+    registry.register::<Parent>("parent").expect("registers");
+    let registry = Arc::new(registry);
+
+    let first = Testable::mount(Arc::clone(&registry), "parent", Params::default()).expect("mounts first");
+    let first_snapshot = first.snapshot().clone();
+    let child_snapshot = snapshot_of(first.html(), "child");
+    let key = first_snapshot
+        .children()
+        .keys()
+        .find(|key| key.ends_with("-0"))
+        .expect("the first child's key")
+        .clone();
+    let child_id = first_snapshot.children()[&key][1]
+        .as_str()
+        .expect("the child's ID")
+        .to_owned();
+
+    let second =
+        livewire::render::mount(&registry, "parent", Params::default(), None, Map::new()).expect("mounts second");
+    let mut second_snapshot = second.snapshot;
+    if let Some(Value::Object(children)) = second_snapshot.memo.get_mut("children") {
+        children.insert(key, json!(["p", child_id]));
+    }
+
+    livewire::render::update(
+        &registry,
+        &second_snapshot,
+        Map::new(),
+        vec![Call {
+            method: "bump".to_owned(),
+            params: Params::default(),
+            metadata: Map::new(),
+        }],
+        None,
+    )
+    .await
+    .expect("the second parent stubs the child");
+
+    let error = livewire::render::update(
+        &registry,
+        &child_snapshot,
+        Map::new(),
+        vec![Call {
+            method: "$refresh".to_owned(),
+            params: Params::default(),
+            metadata: Map::new(),
+        }],
+        None,
+    )
+    .await
+    .expect_err("the child does not match the parent that stubbed it");
+    assert!(matches!(error, LivewireError::CorruptPayload), "{error:?}");
 }
