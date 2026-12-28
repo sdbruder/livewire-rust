@@ -931,9 +931,59 @@ fn hydrate_query(component: &mut dyn Component, fields: &[WireField]) {
                 }
             }
             value => {
-                let _ = component.set_query_field(field.name, value);
+                let merged = if value.is_object() || value.is_array() {
+                    let mut current = Map::new();
+                    component.dehydrate_fields(&mut current);
+
+                    if let Some(original) = current.get(field.name)
+                        && ((original.is_object() && value.is_object()) || (original.is_array() && value.is_array()))
+                    {
+                        merge_query_value(original.clone(), value)
+                    } else {
+                        value
+                    }
+                } else {
+                    value
+                };
+                let _ = component.set_query_field(field.name, merged);
             }
         }
+    }
+}
+
+/// Merges decoded query objects or arrays over a field's default value, upstream's partial merge.
+fn merge_query_value(original: Value, decoded: Value) -> Value {
+    match (original, decoded) {
+        (Value::Object(mut original), Value::Object(decoded)) => {
+            for (key, value) in decoded {
+                let merged = match original.remove(&key) {
+                    Some(existing)
+                        if (existing.is_object() && value.is_object()) || (existing.is_array() && value.is_array()) =>
+                    {
+                        merge_query_value(existing, value)
+                    }
+                    _ => value,
+                };
+                original.insert(key, merged);
+            }
+            Value::Object(original)
+        }
+        (Value::Array(mut original), Value::Array(decoded)) => {
+            for (index, value) in decoded.into_iter().enumerate() {
+                if let Some(existing) = original.get_mut(index) {
+                    if (existing.is_object() && value.is_object()) || (existing.is_array() && value.is_array()) {
+                        let current = std::mem::replace(existing, Value::Null);
+                        *existing = merge_query_value(current, value);
+                    } else {
+                        *existing = value;
+                    }
+                } else {
+                    original.push(value);
+                }
+            }
+            Value::Array(original)
+        }
+        (_, decoded) => decoded,
     }
 }
 

@@ -176,7 +176,7 @@ The mount writes this effect, which the client keeps for the life of the compone
 }
 ```
 
-A page request reads the page's own query string. An update has no query string of its own, so the first value is read from the `Referer` query, which is what upstream reads. Nested and bracketed parameters are decoded, including `form[search]=hello`, `tags[]=a`, and `filters[status]=active`; a repeated key keeps its last value. A text field keeps a value that reads as JSON, such as `?q=2024` or `?q=true`, while an empty or `null` value keeps the default of a nullable non-text field.
+A page request reads the page's own query string. An update has no query string of its own, so the first value is read from the `Referer` query, which is what upstream reads. Nested and bracketed parameters are decoded, including `form[search]=hello`, `tags[]=a`, and `filters[status]=active`; a repeated key keeps its last value, and partial objects or arrays merge over the field's default. A text field keeps a value that reads as JSON, such as `?q=2024` or `?q=true`, while an empty or `null` value keeps the default of a nullable non-text field.
 
 ### Session-backed fields
 

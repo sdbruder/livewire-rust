@@ -51,7 +51,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | `url(as, use, always_show, except)` accepts Rust keywords | done | `tests/ui/pass_component.rs` |
 | Auto-injection that never doubles an explicit helper | done | `tests/livewire.rs` (runtime appears once) |
 | Session-backed properties: render, persist, stay out of the snapshot | done | `tests/livewire.rs` |
-| Query-string properties: read on mount, described to the client; nested/bracketed values and arrays decode, repeated keys keep the last value, and empty or `null` input preserves nullable non-text defaults | done | `tests/query_string.rs`, `tests/livewire.rs` (`as`, `use`, `alwaysShow`, `except`) |
+| Query-string properties: read on mount, described to the client; nested/bracketed values and arrays decode and merge over defaults, repeated keys keep the last value, and empty or `null` input preserves nullable non-text defaults | done | `tests/query_string.rs`, `tests/livewire.rs` (`as`, `use`, `alwaysShow`, `except`) |
 | Downloads: `download` effect with base64 content and no render | done | `tests/livewire.rs` |
 | Computed properties: template-visible, memoized per request, not dispatchable; `computed(cache, persist, seconds, key, tags)` reads the stored value before the render and writes the value it computed; tags key the entry and `livewire::computed::flush_tags` invalidates every value that carries a flushed tag | done | `cargo test --lib computed`, `tests/ui/pass_computed_tags.rs`, `tests/browser/livewire.spec.ts` |
 | Server events: `__dispatch` resolves a declared listener, then the action allowlist | done | `tests/livewire.rs` |
