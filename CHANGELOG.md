@@ -26,6 +26,11 @@ Query strings, keyless children, and child validation.
 - Child snapshots record their parent ID and key, and a child updated beside a parent that stubbed
   it must match them. Child map tags and IDs from the client are validated before use.
 
+### Thanks
+
+- [Morteza Negahi](https://github.com/m-negahi) (`m-negahi`) reported the query-string and
+  keyless-child bugs and contributed the tests.
+
 ## [0.1.22] 2026-12-28
 
 Laravel Rust 0.7.0.

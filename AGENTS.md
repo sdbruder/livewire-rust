@@ -41,6 +41,7 @@ This is a library crate (lib name `livewire`) and its proc-macro crate, consumed
 - Missing behavior is recorded in `STATUS.md` in user terms; it is never stubbed, faked, or hidden behind a placeholder that pretends to work.
 - Documentation lands with the change: `docs/*.html` first, then the agent Markdown with `uv run --with markdownify --with beautifulsoup4 python scripts/docs-md.py` (the `docs/*.md` set is generated, never hand-edited), and `scripts/check.sh` fails when it is stale. `STATUS.md`, the pages it names, the README, and the live-lab text are updated in the same task that alters a feature or a gap. Never leave the site describing an old behavior for a later pass.
 - Releases are grouped. Do not cut a version for each task: keep the change under `CHANGELOG.md`'s `Unreleased` section and cut when the user asks or a meaningful batch is complete.
+- Each release section ends with a `### Thanks` list of external contributors (GitHub name, handle, and what they did); omit it when there are none.
 
 - **Scripted patches fail loudly.** `cargo fmt` reflows text, so a search-and-replace anchor copied from an older read can miss and the patch silently does nothing. Assert each anchor matched (`assert old in text`) before writing, or grep the result after; a no-op must fail the run, not the next test.
 
