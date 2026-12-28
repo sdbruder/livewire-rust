@@ -54,7 +54,7 @@ The section is a `LivewireConfig`. Without one, `LivewireConfig::of` returns the
 | `inject_assets` | `true` | whether HTML responses get the runtime injected |
 | `navigate` | progress bar on, `#2299dd` | how `wire:navigate` presents a visit |
 | `inject_morph_markers` | `true` | morph comments around conditionals and loops |
-| `smart_wire_keys` | `true` | derived keys for components without a key |
+| `smart_wire_keys` | `true` | derived keys for compiled component tags without a key; a direct `livewire(..)` call passes its own key |
 | `pagination_theme` | `Tailwind` | the CSS framework the pagination views target |
 | `release_token` | `"a"` | the token a redeployment changes, which expires old snapshots |
 | `locale` | `"en"` | the request locale a component starts with, stored in `memo.locale` |

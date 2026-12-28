@@ -43,6 +43,8 @@ The parent's snapshot holds one entry per child, keyed by the parent's key for i
 }
 ```
 
+Each child snapshot also records `memo.parent` with the parent's ID and key. A child updated beside a parent that stubbed it must name the same parent and key, and a child map entry with an invalid tag or ID is refused.
+
 On the next render of the parent, each recorded child becomes its stub, and the browser then updates the child with its own request:
 
 ```
@@ -51,7 +53,7 @@ On the next render of the parent, each recorded child becomes its stub, and the 
 
 A key you write always wins. With `smart_wire_keys` enabled (the default), a nested component without a key receives one derived from the template's identity, its position in the source, and each enclosing `loop.index0`. Set `smart_wire_keys = false` in the `livewire` config section to turn that off; the compiler then passes no key.
 
-A normal render records only the children it met, so a child that a conditional no longer renders leaves `memo.children`. A render that is skipped keeps the previous children.
+A normal render records only the children it met, so a child that a conditional no longer renders leaves `memo.children`. A render that is skipped keeps the previous children, and a child removed by its parent in the same request skips its own render. A direct `{{ livewire(..) }}` call takes its key as the third argument; without one it is keyed by render order, which moves if a conditional sibling disappears.
 
 ## Slots
 

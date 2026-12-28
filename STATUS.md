@@ -46,12 +46,12 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | 404 / 419 / 429 / 500 split, production leaks nothing | done | `tests/livewire.rs` |
 | `wire:model` updates and typed action parameters | done | `tests/livewire.rs` |
 | Effects: `html`, `dispatches`, `xjs`, `redirect`, `skipRender` | done | `tests/livewire.rs` |
-| Nested components: mount, record on parent, stub on re-render; keyless children derive compiled keys and removed children leave `memo.children` | done | `tests/children.rs` |
+| Nested components: mount, record on parent, stub on re-render; keyless children derive compiled keys; removed children leave `memo.children` and skip their own render; child snapshots carry and validate `memo.parent`; `memo.children` tags and IDs are validated | done | `tests/children.rs` |
 | Macro compile contract: accepted and rejected forms | done | `tests/macro_contract.rs` with 8 `tests/ui` cases |
 | `url(as, use, always_show, except)` accepts Rust keywords | done | `tests/ui/pass_component.rs` |
 | Auto-injection that never doubles an explicit helper | done | `tests/livewire.rs` (runtime appears once) |
 | Session-backed properties: render, persist, stay out of the snapshot | done | `tests/livewire.rs` |
-| Query-string properties: read on mount, described to the client | done | `tests/query_string.rs`, `tests/livewire.rs` (`as`, `use`, `alwaysShow`, `except`) |
+| Query-string properties: read on mount, described to the client; nested/bracketed values and arrays decode, repeated keys keep the last value, and empty or `null` input preserves nullable non-text defaults | done | `tests/query_string.rs`, `tests/livewire.rs` (`as`, `use`, `alwaysShow`, `except`) |
 | Downloads: `download` effect with base64 content and no render | done | `tests/livewire.rs` |
 | Computed properties: template-visible, memoized per request, not dispatchable; `computed(cache, persist, seconds, key, tags)` reads the stored value before the render and writes the value it computed; tags key the entry and `livewire::computed::flush_tags` invalidates every value that carries a flushed tag | done | `cargo test --lib computed`, `tests/ui/pass_computed_tags.rs`, `tests/browser/livewire.spec.ts` |
 | Server events: `__dispatch` resolves a declared listener, then the action allowlist | done | `tests/livewire.rs` |

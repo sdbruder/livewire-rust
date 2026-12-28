@@ -543,6 +543,16 @@ pub trait LivewireState: Send + Sync + 'static {
     /// Fails when the field is not wire-public, or when the value cannot be assigned.
     fn set_field(&mut self, field: &str, value: Value) -> Result<()>;
 
+    /// Sets one field from a query-string value, reading it as the declared type without the
+    /// wire coercion that turns an empty string into `None`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the field is not wire-public, or when the value cannot be read as its type.
+    fn set_query_field(&mut self, field: &str, value: Value) -> Result<()> {
+        self.set_field(field, value)
+    }
+
     /// The values a template reads, which are the fields as they cross the wire unless the
     /// component shows more.
     ///
