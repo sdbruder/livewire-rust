@@ -46,7 +46,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | 404 / 419 / 429 / 500 split, production leaks nothing | done | `tests/livewire.rs` |
 | `wire:model` updates and typed action parameters | done | `tests/livewire.rs` |
 | Effects: `html`, `dispatches`, `xjs`, `redirect`, `skipRender` | done | `tests/livewire.rs` |
-| Nested components: mount, record on parent, stub on re-render | done | `src/render.rs` |
+| Nested components: mount, record on parent, stub on re-render; keyless children derive compiled keys and removed children leave `memo.children` | done | `tests/children.rs` |
 | Macro compile contract: accepted and rejected forms | done | `tests/macro_contract.rs` with 8 `tests/ui` cases |
 | `url(as, use, always_show, except)` accepts Rust keywords | done | `tests/ui/pass_component.rs` |
 | Auto-injection that never doubles an explicit helper | done | `tests/livewire.rs` (runtime appears once) |

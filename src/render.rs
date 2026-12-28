@@ -515,10 +515,24 @@ pub fn mount_child(
         });
 
     // A parent that renders the same child twice in one request embeds the first render's element
-    // again instead of mounting the child a second time.
-    if let (Some(parent), Some(key)) = (parent.as_deref(), key.as_deref())
-        && let Some(existing) = request.children(parent).into_iter().find(|child| child.key == key)
-    {
+    // again instead of mounting the child a second time. A child the previous snapshot recorded
+    // keeps its ID, so the render records the stub it already has.
+    let existing = match (parent.as_deref(), key.as_deref()) {
+        (Some(parent), Some(key)) => request
+            .children(parent)
+            .into_iter()
+            .find(|child| child.key == key)
+            .or_else(|| {
+                request
+                    .previous_children(parent)
+                    .into_iter()
+                    .find(|child| child.key == key)
+            }),
+        _ => None,
+    };
+
+    if let (Some(parent), Some(key), Some(existing)) = (parent.as_deref(), key.as_deref(), existing) {
+        request.add_child(parent, existing.clone());
         // The child re-renders only if these differ from what it already holds, so the params the
         // parent passes now are kept for its own payload in this batch.
         if let Params::Named(names) = &params {
@@ -642,20 +656,22 @@ fn attribute_value(value: &Value) -> String {
     }
 }
 
-/// A key for a child the template did not give one, stable for the child's position among the
-/// children of the same name.
-///
-/// The recorded children can't be counted instead: an update starts with the ones its snapshot
-/// holds, so the count would skip past the child the browser already has.
+/// A key for a child the template did not give one and the compiler could not key, stable for its
+/// position among the children of the same name rendered so far in this render.
 fn next_child_key(request: &LivewireRequest, parent: &str, name: &str) -> String {
-    let mut position = 0;
-    request.change(parent, |state| {
-        let count = state.unkeyed_children.entry(name.to_owned()).or_default();
-        position = *count;
-        *count += 1;
-    });
+    let prefix = format!("{name}-");
+    let position = request
+        .children(parent)
+        .iter()
+        .filter(|child| {
+            child
+                .key
+                .strip_prefix(&prefix)
+                .is_some_and(|position| !position.is_empty() && position.bytes().all(|byte| byte.is_ascii_digit()))
+        })
+        .count();
 
-    format!("{name}-{position}")
+    format!("{prefix}{position}")
 }
 
 /// Renders one component's view to markup.
@@ -1551,25 +1567,24 @@ pub async fn update(
     }
 
     // The children this component rendered last time are the ones its view will meet again: each
-    // becomes a stub in the new markup, keeping its own ID rather than mounting afresh.
-    for (key, child) in snapshot.children() {
-        let Some(parts) = child.as_array() else { continue };
-        let (Some(tag), Some(child_id)) = (
-            parts.first().and_then(Value::as_str),
-            parts.get(1).and_then(Value::as_str),
-        ) else {
-            continue;
-        };
+    // becomes a stub in the new markup, keeping its own ID rather than mounting afresh. Only the
+    // children this render meets are recorded for the next snapshot.
+    let previous: Vec<Child> = snapshot
+        .children()
+        .into_iter()
+        .filter_map(|(key, child)| {
+            let parts = child.as_array()?;
+            let tag = parts.first().and_then(Value::as_str)?;
+            let child_id = parts.get(1).and_then(Value::as_str)?;
 
-        request.add_child(
-            &id,
-            Child {
+            Some(Child {
                 key,
                 tag: tag.to_owned(),
                 id: child_id.to_owned(),
-            },
-        );
-    }
+            })
+        })
+        .collect();
+    request.set_previous_children(&id, previous);
 
     component.hydrate_legacy_models(&snapshot.data, &mut context).await?;
     component.hydrate_fields(&snapshot.data)?;
@@ -1759,7 +1774,8 @@ pub async fn update(
     if skipping || (redirecting && !config.render_on_redirect) {
         // The state changed even when the markup does not, so the browser still receives a signed
         // snapshot to keep. Only the render is skipped; a missing snapshot would leave the client
-        // parsing `undefined`.
+        // parsing `undefined`. No view met the children, so the previous ones stay recorded.
+        request.keep_previous_children(&id);
         let next = snapshot_for(
             registry,
             &*component,
@@ -1811,8 +1827,14 @@ pub async fn update(
     };
 
     // The browser morphs an island's fragment in place, so the whole component's markup would only
-    // duplicate that work and disturb the islands around it.
-    let island_fragments: Vec<Value> = if request.read(&id, |state| state.island_rendered).unwrap_or(false) {
+    // duplicate that work and disturb the islands around it. An island-only render did not meet
+    // the children outside the island, so they stay recorded like a skipped render keeps them.
+    let island_rendered = request.read(&id, |state| state.island_rendered).unwrap_or(false);
+    if island_rendered {
+        request.keep_previous_children(&id);
+    }
+
+    let island_fragments: Vec<Value> = if island_rendered {
         island_fragments(&html).into_iter().map(Value::from).collect()
     } else {
         islands
