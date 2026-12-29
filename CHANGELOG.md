@@ -5,11 +5,16 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.24] 2026-12-29
+
+Security hardening ported from upstream Livewire's response to GHSA-cj62-77f8-5j8p.
+
 ### Security
 
 - A form object update keeps the synthesizer metadata of the server's previous state. A
   `__meta__` inside an update payload, or a dotted update path through it, no longer reaches a
-  synthesizer's hydration.
+  synthesizer's hydration. The port has no dynamic synthesizer or class selection, so the
+  upstream advisory's class-instantiation path does not exist here.
 - The update endpoint accepts only a JSON media type: `application/json` or an
   `application/*+json` type, with parameters allowed. A content type whose parameters contain
   `/json`, such as a multipart boundary, answers `404`.
