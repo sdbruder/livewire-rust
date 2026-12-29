@@ -34,7 +34,7 @@ Most fields are plain JSON. A field whose JSON form cannot be read back without 
 
 The runtime synthesizer table always holds five keys: `arr`, `std`, `str`, `int`, and `float`. An application adds its own with `registry.register_synth::<S>()` or `register_synth_key`. The registry rejects a second registration under the same key.
 
-**Metadata comes from the verified snapshot, never from the update.** The key is read from the checksum-protected previous snapshot, and the synthesizer is the one the derive named for the field's Rust type. A browser cannot choose which synthesizer reads a field, and no type is ever instantiated from a name in the input.
+**Metadata comes from the server, never from the update.** The key is read from the checksum-protected snapshot, or from the fields a form object held on the server before the update; a browser cannot choose it through a form object update or a dotted path into `__meta__`. The synthesizer is the one the derive named for the field's Rust type, and no type is ever instantiated from a name in the input.
 
 ## Model references
 

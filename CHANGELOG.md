@@ -5,6 +5,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- A form object update keeps the synthesizer metadata of the server's previous state. A
+  `__meta__` inside an update payload, or a dotted update path through it, no longer reaches a
+  synthesizer's hydration.
+- The update endpoint accepts only a JSON media type: `application/json` or an
+  `application/*+json` type, with parameters allowed. A content type whose parameters contain
+  `/json`, such as a multipart boundary, answers `404`.
+
 ## [0.1.23] 2026-12-28
 
 Query strings, keyless children, and child validation.

@@ -88,7 +88,7 @@
     <p>Most fields are plain JSON. A field whose JSON form cannot be read back without a type tag goes through a synthesizer: its value sits in <code>data</code> under the field's name, and its metadata sits in <code>data.__meta__</code> under the same name. The metadata's <code>s</code> key names the synthesizer.</p>
     <p>The runtime synthesizer table always holds five keys: <code>arr</code>, <code>std</code>, <code>str</code>, <code>int</code>, and <code>float</code>. An application adds its own with <code>registry.register_synth::&lt;S&gt;()</code> or <code>register_synth_key</code>. The registry rejects a second registration under the same key.</p>
     <div class="callout">
-      <p><strong>Metadata comes from the verified snapshot, never from the update.</strong> The key is read from the checksum-protected previous snapshot, and the synthesizer is the one the derive named for the field's Rust type. A browser cannot choose which synthesizer reads a field, and no type is ever instantiated from a name in the input.</p>
+      <p><strong>Metadata comes from the server, never from the update.</strong> The key is read from the checksum-protected snapshot, or from the fields a form object held on the server before the update; a browser cannot choose it through a form object update or a dotted path into <code>__meta__</code>. The synthesizer is the one the derive named for the field's Rust type, and no type is ever instantiated from a name in the input.</p>
     </div>
 
     <h2>Model references</h2>

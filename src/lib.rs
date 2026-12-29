@@ -105,6 +105,8 @@ pub mod __private {
     pub use serde_json;
     // The generated `validation_rules` builds these, in the consuming crate's name space.
     pub use laravel::validation::{Rule, Rules};
+    // The generated form setter keeps the server's synthesizer metadata on an update.
+    pub use crate::synthesizers::keep_previous_form_meta;
 }
 pub use self::component::Result;
 pub use self::error::LivewireError;

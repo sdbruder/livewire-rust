@@ -42,7 +42,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | Root-tag injection without reformatting, escaping, root counting | done | `cargo test --lib html` |
 | Frontend assets: paths, cache busting, CSP bundle, script config | done | `cargo test --lib assets`, `--lib frontend` |
 | Asset endpoint serving (`js`, `min.js`, CSP, source maps) | done | `tests/livewire.rs` |
-| Update guards: headers, size, component count, call count, malformed envelopes | done | `tests/livewire.rs` |
+| Update guards: `X-Livewire`, a JSON media type (`application/json` or `application/*+json`, never a header that only contains `/json`), size, component count, call count, malformed envelopes | done | `tests/livewire.rs`, `cargo test --lib handlers` |
 | 404 / 419 / 429 / 500 split, production leaks nothing | done | `tests/livewire.rs` |
 | `wire:model` updates and typed action parameters | done | `tests/livewire.rs` |
 | Effects: `html`, `dispatches`, `xjs`, `redirect`, `skipRender` | done | `tests/livewire.rs` |
@@ -98,7 +98,7 @@ answers with a fresh signed snapshot plus new markup. `/livewire/counter` in
 | A streamed answer is a chunked body with `X-Accel-Buffering: no`; `stream_element` and `stream_ref` write element and ref targets; each frame is sent as the action writes it, before the final payload | done | `tests/livewire.rs`, `tests/browser/livewire.spec.ts` |
 | Upload rules include `dimensions` (PNG/GIF/JPEG/BMP) and exact `size`, in addition to the earlier list | done | `cargo test --lib uploads` |
 | Locale is a request value stored in `memo.locale`, exposed as `{{ locale }}`, and changed with `ComponentContext::set_locale` | done | `tests/lab.rs` |
-| Form fields cross as `[object, {"s":"form"}]`; upload fields use the tagged `File` wrapper | done | `tests/livewire.rs`, `tests/lab.rs` |
+| Form fields cross as `[object, {"s":"form"}]`; a form update keeps the server's synthesizer metadata and ignores an update's `__meta__`; upload fields use the tagged `File` wrapper | done | `tests/livewire.rs`, `tests/lab.rs`, `tests/forms.rs` |
 | Legacy direct `Post`, `Option<Post>`, and `Vec<Post>` hydrate before the synchronous hook when `legacy_model_binding` is on; a default row crosses without a key and hydrates as `Default`, so the first update does not 404 | done | `cargo test --lib models`, `tests/browser/livewire.spec.ts` |
 | Tagged synth wrappers provide `wrbl` and `enm` keys for fields that opt in | done | `cargo test --lib tagged_tests` |
 | A `wire:model` form string reads into a typed field, so `"4"` reaches an `i32` | done | `cargo test --lib coerce`, `tests/browser` |

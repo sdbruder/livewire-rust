@@ -1345,7 +1345,10 @@ fn derive_state(item: &ItemStruct) -> syn::Result<TokenStream2> {
                             ::livewire::__private::serde_json::Value::Array(parts) if parts.len() == 2 => parts[0].clone(),
                             value => value,
                         };
-                        if let ::livewire::__private::serde_json::Value::Object(fields) = value {
+                        if let ::livewire::__private::serde_json::Value::Object(mut fields) = value {
+                            let mut previous = ::livewire::__private::serde_json::Map::new();
+                            <#ty as ::livewire::component::LivewireState>::dehydrate_fields(&self.#ident, &mut previous);
+                            ::livewire::__private::keep_previous_form_meta(&previous, &mut fields);
                             <#ty as ::livewire::component::LivewireState>::hydrate_fields(&mut self.#ident, &fields)?;
                         } else {
                             return ::core::result::Result::Err(::livewire::error::LivewireError::HydrationFailed {

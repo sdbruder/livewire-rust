@@ -98,6 +98,75 @@ pub(crate) fn with_key(key: &'static str, mut meta: Map<String, Value>) -> Map<S
     meta
 }
 
+/// Keeps the server's synthesizer metadata when a form object is hydrated from an update.
+///
+/// A form object crosses as its fields; each synthesized field's metadata names the wire form
+/// the server last held. An update may carry a `__meta__` of its own, either as a consolidated
+/// object or through a dotted path into `__meta__`; the server's metadata replaces it, and nested
+/// form objects recurse. The browser never supplies the type information a synthesizer reads.
+pub fn keep_previous_form_meta(previous: &Map<String, Value>, update: &mut Map<String, Value>) {
+    match previous.get("__meta__") {
+        Some(meta) => {
+            update.insert("__meta__".to_owned(), meta.clone());
+        }
+        None => {
+            update.remove("__meta__");
+        }
+    }
+
+    for (key, previous_value) in previous {
+        if key == "__meta__" {
+            continue;
+        }
+
+        let Some(previous_fields) = form_tuple_fields(previous_value) else {
+            continue;
+        };
+
+        let Some(update_fields) = update.get_mut(key).and_then(form_update_fields_mut) else {
+            continue;
+        };
+
+        keep_previous_form_meta(previous_fields, update_fields);
+    }
+}
+
+/// The fields of a nested form object as the server wrote it: `[fields, {"s":"form"}]`.
+fn form_tuple_fields(value: &Value) -> Option<&Map<String, Value>> {
+    let Value::Array(parts) = value else {
+        return None;
+    };
+    let (Some(Value::Object(fields)), Some(Value::Object(meta))) = (parts.first(), parts.get(1)) else {
+        return None;
+    };
+
+    (meta.get(SYNTH_KEY).and_then(Value::as_str) == Some("form")).then_some(fields)
+}
+
+/// The fields of a nested form object in an update: the browser sends the fields object, and a
+/// raw tuple is accepted the way the form hydrator accepts it.
+fn form_update_fields_mut(value: &mut Value) -> Option<&mut Map<String, Value>> {
+    match value {
+        Value::Object(fields) => Some(fields),
+        Value::Array(parts) => {
+            let is_form = matches!(
+                parts.get(1),
+                Some(Value::Object(meta))
+                    if meta.get(SYNTH_KEY).and_then(Value::as_str) == Some("form")
+            );
+            if !is_form {
+                return None;
+            }
+
+            match parts.first_mut() {
+                Some(Value::Object(fields)) => Some(fields),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
 /// A form object, tagged so the snapshot names its wire form.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Form<T>(pub T);
@@ -388,6 +457,58 @@ mod tests {
         assert_eq!(
             Paginator::<i64>::hydrate(&value, Some(&meta)).expect("hydrates"),
             original
+        );
+    }
+
+    #[test]
+    fn a_form_update_keeps_the_server_metadata() {
+        let previous = Map::from_iter([
+            ("name".to_owned(), serde_json::json!("Ada")),
+            (
+                "__meta__".to_owned(),
+                serde_json::json!({ "stamp": { "s": "wrbl", "class": "server" } }),
+            ),
+            (
+                "nested".to_owned(),
+                serde_json::json!([
+                    { "__meta__": { "stamp": { "s": "wrbl", "class": "inner-server" } } },
+                    { "s": "form" }
+                ]),
+            ),
+        ]);
+        let mut update = Map::from_iter([
+            ("name".to_owned(), serde_json::json!("Grace")),
+            (
+                "__meta__".to_owned(),
+                serde_json::json!({ "stamp": { "s": "wrbl", "class": "attacker" } }),
+            ),
+            (
+                "nested".to_owned(),
+                serde_json::json!({ "__meta__": { "stamp": { "s": "wrbl", "class": "attacker" } } }),
+            ),
+        ]);
+
+        keep_previous_form_meta(&previous, &mut update);
+
+        assert_eq!(
+            update["__meta__"],
+            serde_json::json!({ "stamp": { "s": "wrbl", "class": "server" } })
+        );
+        assert_eq!(
+            update["nested"]["__meta__"],
+            serde_json::json!({ "stamp": { "s": "wrbl", "class": "inner-server" } })
+        );
+        assert_eq!(
+            update["name"],
+            serde_json::json!("Grace"),
+            "the fields stay the update's"
+        );
+
+        let mut bare = Map::from_iter([("__meta__".to_owned(), serde_json::json!({ "stamp": { "s": "wrbl" } }))]);
+        keep_previous_form_meta(&Map::new(), &mut bare);
+        assert!(
+            bare.get("__meta__").is_none(),
+            "no previous metadata removes the forged one"
         );
     }
 }

@@ -18,10 +18,24 @@ use crate::snapshot::Snapshot;
 ///
 /// A request without both answers `404`, so a scanner cannot confirm the endpoint exists.
 fn is_livewire_request(request: &Request) -> bool {
-    request.header("x-livewire").is_some()
-        && request
-            .header("content-type")
-            .is_some_and(|content_type| content_type.starts_with("application/json"))
+    request.header("x-livewire").is_some() && request.header("content-type").is_some_and(is_json_content_type)
+}
+
+/// Whether a `Content-Type` header names JSON: `application/json` or an `application/*+json`
+/// type, with parameters allowed.
+///
+/// The check reads the media type, not the whole header: upstream's `isJson()` matched `/json`
+/// anywhere, so a multipart boundary containing it passed.
+fn is_json_content_type(header: &str) -> bool {
+    let media_type = header.split(';').next().unwrap_or_default().trim();
+    let Some((kind, subtype)) = media_type.split_once('/') else {
+        return false;
+    };
+    let bytes = subtype.as_bytes();
+
+    kind.eq_ignore_ascii_case("application")
+        && (subtype.eq_ignore_ascii_case("json")
+            || (bytes.len() > 5 && bytes[bytes.len() - 5..].eq_ignore_ascii_case(b"+json")))
 }
 
 /// Handles the browser's update request for a batch of components.
@@ -401,4 +415,23 @@ fn app_key() -> Result<Vec<u8>, LivewireError> {
 /// An empty response with a status, which the protocol's rejections use.
 fn empty(status: StatusCode) -> Response {
     Response::new("").with_status(status)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_json_content_type;
+
+    #[test]
+    fn only_a_json_media_type_passes() {
+        assert!(is_json_content_type("application/json"));
+        assert!(is_json_content_type("application/json; charset=utf-8"));
+        assert!(is_json_content_type("APPLICATION/JSON"));
+        assert!(is_json_content_type("application/ld+json"));
+
+        assert!(!is_json_content_type("multipart/form-data; boundary=b/json"));
+        assert!(!is_json_content_type("text/json"));
+        assert!(!is_json_content_type("application/json-seq"));
+        assert!(!is_json_content_type("application/+json"));
+        assert!(!is_json_content_type("json"));
+    }
 }
